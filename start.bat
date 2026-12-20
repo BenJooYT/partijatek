@@ -1,6 +1,8 @@
 @echo off
 cd /d "%~dp0"
-where node >nul 2>nul
+set "NODE=node"
+if exist "%~dp0runtime\node.exe" set "NODE=%~dp0runtime\node.exe"
+"%NODE%" -v >nul 2>nul
 if errorlevel 1 (
   echo Node.js 18+ szukseges: https://nodejs.org
   pause
@@ -13,5 +15,5 @@ if not exist node_modules (
     exit /b 1
   )
 )
-node server.js
+"%NODE%" server.js
 pause

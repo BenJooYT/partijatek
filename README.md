@@ -4,22 +4,33 @@ Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a 
 
 ## Letöltés (házigazda csomag)
 
-A legfrissebb, futtatásra kész csomag a GitHub **Releases** oldaláról tölthető le (`partijatek-host-v1.0.0.zip`).
+A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platformos zip-ek **tartalmazzák a Node.js futtatókörnyezetet és a függőségeket is**, így semmit nem kell telepíteni – csak kicsomagolni és elindítani:
 
-1. Csomagold ki a zip-et egy mappába (a szükséges függőségek már benne vannak).
-2. Kell hozzá **Node.js 18 vagy újabb** ([nodejs.org](https://nodejs.org)).
-3. Indítás:
+| Csomag | Rendszer |
+| --- | --- |
+| `partijatek-host-v1.1.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.1.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.1.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.1.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.1.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.1.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+
+1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
+2. Indítás:
    - **Windows:** kattints duplán a `start.bat` fájlra
-   - **Linux / macOS / Termux:** `./start.sh`
+   - **Linux / macOS:** `./start.sh` (ha nem futtatható: `sh start.sh`)
+   - **Termux:** `./start.sh` a Node nélküli csomaggal (a Termux saját Node.js-ét használja)
 
-Az első indítás automatikusan telepíti a függőségeket. Utána a szerver kiírja a címeket:
+macOS-en a `start.sh` automatikusan feloldja a letöltött futtatókörnyezet karanténját; ha a rendszer mégis figyelmeztet, engedélyezd a futtatást (Rendszerbeállítások → Adatvédelem és biztonság).
+
+Utána a szerver kiírja a címeket:
 
 - **TV (házigazda):** `https://192.168.0.105:3000/`
 - **Telefonok:** `https://192.168.0.105:3000/play`
 
 A tévén nyisd meg a házigazda címet, a telefonokon (Chrome) a `/play` címet – vagy egyszerűen **olvasd be a TV-s lobbyban megjelenő QR-kódot** a telefonoddal. Minden eszköznek ugyanazon a Wi-Fi-n kell lennie.
 
-Kézi indítás forráskódból:
+Kézi indítás forráskódból (Node.js 18+ szükséges):
 
 ```bash
 npm install
