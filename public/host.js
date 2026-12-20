@@ -17,6 +17,74 @@
   let state = null;
   let clockOffset = 0;
   let serverPlayUrl = '';
+  let lastLobbyCount = -1;
+  let lastLogSoundId = 0;
+
+  function sfx(name, ...args) {
+    try {
+      if (window.Sfx && typeof window.Sfx[name] === 'function') window.Sfx[name](...args);
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  function boardLogSound(text) {
+    const s = String(text || '');
+    if (!s) return;
+    if (/^\d+\. kör/.test(s)) return;
+    if (/dobott/.test(s)) return;
+    if (/megvette a csillagot/.test(s)) {
+      sfx('star');
+      return;
+    }
+    if (/nem vette meg a csillagot/.test(s)) {
+      sfx('click');
+      return;
+    }
+    if (/szerencsekártyája/.test(s)) {
+      sfx('chance');
+      return;
+    }
+    if (/\+\d+ érmét kapott/.test(s)) {
+      sfx('coin');
+      return;
+    }
+    if (/-\d+ érmét veszített/.test(s)) {
+      sfx('coinLoss');
+      return;
+    }
+    if (/kevés az érméje/.test(s)) {
+      sfx('coinLoss');
+      return;
+    }
+    if (/kiesett/.test(s)) {
+      sfx('click');
+      return;
+    }
+    sfx('click');
+  }
+
+  let mutedUi = false;
+  try {
+    mutedUi = localStorage.getItem('pm_muted') === '1';
+  } catch (_) {
+    // ignore
+  }
+  const muteBtn = $('mute-btn');
+  const updateMuteBtn = () => {
+    if (muteBtn) muteBtn.textContent = mutedUi ? 'Hang: ki' : 'Hang: be';
+  };
+  if (muteBtn) {
+    updateMuteBtn();
+    muteBtn.addEventListener('click', () => {
+      if (window.Sfx && typeof window.Sfx.toggleMute === 'function') {
+        mutedUi = window.Sfx.toggleMute();
+      } else {
+        mutedUi = !mutedUi;
+      }
+      updateMuteBtn();
+    });
+  }
 
   function serverNow() {
     return Date.now() + clockOffset;
@@ -164,6 +232,7 @@
 
   function startDiceAnimation(lm, moverName) {
     stopDiceTimers();
+    sfx('diceRoll', DICE_ANIM_MS);
     diceAnimSeq = lm.seq;
     diceAnimDone = false;
     const el = $('center-dice');
@@ -335,6 +404,7 @@
       cur = (cur + 1) % BOARD_LEN;
       localPos[pid] = cur;
       renderTokens();
+      sfx('step');
       setTimeout(step, MOVE_STEP_MS);
     };
     setTimeout(step, DICE_ANIM_MS + 150);
@@ -498,6 +568,8 @@
   let potatoData = null;
   let tugData = null;
   let bulbPunches = [];
+  let introSoundCount = null;
+  let startSoundCount = null;
 
   function resetMgEvents() {
     mashCounts = {};
@@ -512,10 +584,14 @@
     potatoData = null;
     tugData = null;
     bulbPunches = [];
+    introSoundCount = null;
+    startSoundCount = null;
   }
 
   function clearArena() {
     arena = null;
+    introSoundCount = null;
+    startSoundCount = null;
     for (const fn of arenaCleanup) {
       try {
         fn();
@@ -859,6 +935,8 @@
         </div>
         <div class="reaction-results" id="reaction-results"></div>
       </div>`;
+    let goRound = 0;
+    let goPlayed = false;
     arena = {
       tick(now) {
         const rr = reactionRound;
@@ -868,10 +946,16 @@
         if (!rr) {
           if (txt) txt.textContent = 'Készülj…';
           if (light) light.className = 'reaction-light';
+          goRound = 0;
+          goPlayed = false;
           setMGTimer(now, mg.startsAt, mg.startsAt);
           return;
         }
         if (lbl) lbl.textContent = `${rr.round} / ${rr.total}. kör`;
+        if (rr.round !== goRound) {
+          goRound = rr.round;
+          goPlayed = false;
+        }
         if (now < rr.signalAt) {
           if (light) light.className = 'reaction-light arm';
           if (txt) txt.textContent = 'VÁRJ…';
@@ -879,6 +963,10 @@
         } else if (now <= rr.windowEnd) {
           if (light) light.className = 'reaction-light go';
           if (txt) txt.textContent = 'MOST!';
+          if (!goPlayed) {
+            goPlayed = true;
+            sfx('go');
+          }
           setMGTimer(now, rr.signalAt, rr.windowEnd);
         } else {
           if (light) light.className = 'reaction-light done';
@@ -944,6 +1032,7 @@
         if (idx !== lastBeat) {
           lastBeat = idx;
           dots.forEach((d, i) => d.classList.toggle('on', i <= idx));
+          sfx('tick');
         }
       },
     };
@@ -1700,12 +1789,12 @@
         ? `A zászló színe: ${rv.color.name.toUpperCase()}`
         : 'Figyeld a zászlót, és nyomd meg a színét a telefonodon!';
     }
-    const lives = (rv && rv.lives) || (r && r.lives);
-    if (lives && state) {
+    const lives = (rv && rv.lives) || (r && r.lives) || null;
+    if (state) {
       const maxLives = (state.minigame && state.minigame.maxLives) || 3;
       const html = state.players
         .map((p) => {
-          const lv = lives[p.id] !== undefined ? lives[p.id] : maxLives;
+          const lv = lives && lives[p.id] !== undefined ? lives[p.id] : maxLives;
           const pips = Array.from({ length: maxLives }, (_, i) => `<span class="flag-pip ${i < lv ? 'on' : ''}"></span>`).join('');
           return `<span class="flag-life-chip ${lv <= 0 ? 'out' : ''}"><span class="dot" style="background:${COLORS[p.colorIndex] || '#888'}"></span><span>${esc(p.name)}</span><span class="flag-pips">${pips}</span></span>`;
         })
@@ -1901,32 +1990,47 @@
     syncClock(d.serverNow);
     reactionRound = d;
     reactionReveal = null;
-    if (mgKey && mgKey.startsWith('reaction:')) updateReactionResults();
+    if (mgKey && mgKey.startsWith('reaction:')) {
+      updateReactionResults();
+      sfx('beep');
+    }
   });
 
   socket.on('mg:reactionReveal', (d) => {
     syncClock(d.serverNow);
     reactionReveal = d;
-    if (mgKey && mgKey.startsWith('reaction:')) updateReactionResults();
+    if (mgKey && mgKey.startsWith('reaction:')) {
+      updateReactionResults();
+      sfx('click');
+    }
   });
 
   socket.on('mg:timingStop', (d) => {
     syncClock(d.serverNow);
     timingStops[d.playerId] = { accuracy: d.accuracy, pos: d.pos };
-    if (mgKey && mgKey.startsWith('timing:')) updateTimingStopVisual(d.playerId);
+    if (mgKey && mgKey.startsWith('timing:')) {
+      updateTimingStopVisual(d.playerId);
+      sfx('click');
+    }
   });
 
   socket.on('mg:colorRound', (d) => {
     syncClock(d.serverNow);
     colorData = d;
     colorRevealData = null;
-    if (mgKey && mgKey.startsWith('color:')) updateColorRoundVisual();
+    if (mgKey && mgKey.startsWith('color:')) {
+      updateColorRoundVisual();
+      sfx('beep');
+    }
   });
 
   socket.on('mg:colorReveal', (d) => {
     syncClock(d.serverNow);
     colorRevealData = d;
-    if (mgKey && mgKey.startsWith('color:')) updateColorRevealVisual();
+    if (mgKey && mgKey.startsWith('color:')) {
+      updateColorRevealVisual();
+      sfx('click');
+    }
   });
 
   socket.on('mg:snapshot', (d) => {
@@ -1938,18 +2042,29 @@
     syncClock(d.serverNow);
     flagRoundData = d;
     flagRevealData = null;
-    if (mgKey && mgKey.startsWith('flag:')) updateFlagArena();
+    if (mgKey && mgKey.startsWith('flag:')) {
+      updateFlagArena();
+      sfx('beep');
+    }
   });
 
   socket.on('mg:flagReveal', (d) => {
     syncClock(d.serverNow);
     flagRevealData = d;
-    if (mgKey && mgKey.startsWith('flag:')) updateFlagArena();
+    if (mgKey && mgKey.startsWith('flag:')) {
+      updateFlagArena();
+      sfx('click');
+    }
   });
 
   socket.on('mg:potato', (d) => {
     syncClock(d.serverNow);
+    const prev = potatoData;
     potatoData = d;
+    if (mgKey && mgKey.startsWith('potato:')) {
+      if (prev && d.holderId && d.holderId !== prev.holderId) sfx('click');
+      if (d.explosion && (!prev || !prev.explosion || prev.explosion.at !== d.explosion.at)) sfx('boom');
+    }
   });
 
   socket.on('mg:tug', (d) => {
@@ -1959,16 +2074,37 @@
 
   socket.on('mg:bulb', (d) => {
     syncClock(d.serverNow);
-    if (d && d.type === 'punch') {
+    if (!d) return;
+    if (d.type === 'attack') sfx('warn');
+    else if (d.type === 'punch') {
       bulbPunches.push({ playerId: d.playerId, perf: performance.now() });
       if (bulbPunches.length > 24) bulbPunches.shift();
-    }
+      sfx('punch');
+    } else if (d.type === 'stun') sfx('stun');
   });
 
   socket.on('state', (st) => {
     syncClock(st.serverNow);
     const prevPhase = state ? state.phase : null;
     const prevCode = state ? state.code : null;
+    if (prevCode !== st.code) {
+      lastLogSoundId = 0;
+      lastLobbyCount = -1;
+    }
+    if (st.phase === 'lobby') {
+      if (prevPhase === 'lobby' && st.players.length > lastLobbyCount) sfx('join');
+      lastLobbyCount = st.players.length;
+    }
+    if (prevPhase !== st.phase) {
+      if (st.phase === 'results') sfx('results');
+      else if (st.phase === 'gameover') sfx('fanfare');
+    }
+    const lastLog = st.logs && st.logs.length ? st.logs[st.logs.length - 1] : null;
+    if (st.phase === 'board' && lastLog && lastLog.id !== lastLogSoundId) {
+      lastLogSoundId = lastLog.id;
+      boardLogSound(lastLog.text);
+    }
+    if (st.prompt && st.prompt.type === 'star' && !(state && state.prompt)) sfx('beep');
     if (st.phase === 'lobby') {
       if (prevPhase !== 'lobby' || prevCode !== st.code) resetBoardLocal();
     } else if (st.phase === 'board') {
@@ -2014,8 +2150,26 @@
       const now = serverNow();
       if (mg.intro) {
         const el = $('mg-intro-count');
-        if (el) el.textContent = String(Math.max(1, Math.ceil((mg.introEndsAt - now) / 1000)));
+        const n = Math.min(6, Math.max(1, Math.ceil((mg.introEndsAt - now) / 1000)));
+        if (el) el.textContent = String(n);
+        if (n !== introSoundCount) {
+          introSoundCount = n;
+          if (n <= 3) sfx('countdown');
+        }
       } else if (arena) {
+        if (mg.startsAt) {
+          const left = mg.startsAt - now;
+          if (left > 0) {
+            const n = Math.ceil(left / 1000);
+            if (n !== startSoundCount) {
+              startSoundCount = n;
+              if (n <= 2) sfx('countdown');
+            }
+          } else if (startSoundCount !== 0) {
+            startSoundCount = 0;
+            sfx('go');
+          }
+        }
         arena.tick(now);
       }
     }

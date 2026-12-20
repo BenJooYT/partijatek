@@ -84,6 +84,7 @@ const PUBLIC_FILES = {
   '/common.css': ['common.css', 'text/css; charset=utf-8'],
   '/host.css': ['host.css', 'text/css; charset=utf-8'],
   '/host.js': ['host.js', 'application/javascript; charset=utf-8'],
+  '/sfx.js': ['sfx.js', 'application/javascript; charset=utf-8'],
   '/player.css': ['player.css', 'text/css; charset=utf-8'],
   '/player.js': ['player.js', 'application/javascript; charset=utf-8'],
   '/fullscreen.js': ['fullscreen.js', 'application/javascript; charset=utf-8'],

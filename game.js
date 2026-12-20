@@ -374,25 +374,25 @@ class Room {
         return;
       }
       this.logPush(`${p.name} a csillagmezőn áll, de kevés az érméje (${STAR_COST} érme kell).`);
-      this.afterResolve(1900);
+      this.afterResolve(3000);
       return;
     }
     const type = this.spaces[p.pos];
     if (type === 'blue' || type === 'start') {
       p.coins += 3;
       this.logPush(`${p.name} +3 érmét kapott.`);
-      this.afterResolve(1700);
+      this.afterResolve(2800);
     } else if (type === 'red') {
       p.coins = Math.max(0, p.coins - 2);
       this.logPush(`${p.name} -2 érmét veszített.`);
-      this.afterResolve(1700);
+      this.afterResolve(2800);
     } else if (type === 'chance') {
       const card = CHANCE_CARDS[Math.floor(Math.random() * CHANCE_CARDS.length)];
       card.apply(this, p);
       this.logPush(`${p.name} szerencsekártyája: ${card.text}`);
-      this.afterResolve(2800);
+      this.afterResolve(4200);
     } else {
-      this.afterResolve(1400);
+      this.afterResolve(2000);
     }
   }
 
@@ -425,7 +425,7 @@ class Room {
     } else {
       this.logPush(`${p.name} nem vette meg a csillagot.`);
     }
-    this.afterResolve(2000);
+    this.afterResolve(3400);
   }
 
   pickMinigame() {

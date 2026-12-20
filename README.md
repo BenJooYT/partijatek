@@ -8,12 +8,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.4.1-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.4.1-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.4.1-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.4.1-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.4.1-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.4.1.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.5.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.5.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.5.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.5.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.5.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.5.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -31,6 +31,8 @@ Utána a szerver kiírja a címeket:
 A tévén nyisd meg a házigazda címet, a telefonokon (Chrome) a `/play` címet – vagy egyszerűen **olvasd be a TV-s lobbyban megjelenő QR-kódot** a telefonoddal. Minden eszköznek ugyanazon a Wi-Fi-n kell lennie.
 
 A TV-s oldal és a telefonos kontroller is automatikusan teljes képernyőre vált (a böngészők csak felhasználói művelet – koppintás, kattintás vagy billentyű – után engedik, ezért az első érintésre lép érvénybe).
+
+A TV-s oldal szintetizált hangeffekteket játszik (kockadobás, lépések, érmék, szerencsekártya, csillag, minijátékok, eredményhirdetés). A telefonok nem játszanak hangot. A TV jobb alsó sarkában lévő **Hang: be / Hang: ki** gombbal bármikor némítható (a beállítás megjegyzésre kerül). Az első kattintásig a böngésző néma maradhat, mert csak felhasználói művelet után engedi a hangot.
 
 Kézi indítás forráskódból (Node.js 18+ szükséges):
 
@@ -83,7 +85,7 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
 | **Buborékbunyó** | Lökd ki a többieket a ringből – maradj utolsóként a porondon | virtuális joystick |
 | **Pörgős bunyó** | Töltsd fel a lökést, és zúdítsd a többiekre – maradj a ringben | joystick + tölthető lökés gomb |
 | **Zászlóparancs** | Figyeld a tévét, és nyomd meg a zászló színét – aki hibázik vagy elkésik, életet veszít | érintés (4 színes gomb) |
-| **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban | érintés (nagy TOVÁBB gomb) |
+| **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban – mindenki 5 élettel indul | érintés (nagy TOVÁBB gomb) |
 | **Billegő bajnokság** | Döntsd a keretet, görgesd a teknőst, és fedd fel az összes lapot elsőként | virtuális joystick |
 | **Zsákmányfogó** | Vedd célba a többieket, lopj érmét, és rázd le, aki megfogott | joystick + MEGRAGAD / SZABADULJ |
 | **Kötélhúzás** | Húzd át a kötelet a saját oldaladra a csapatoddal | érintés (HÚZD! gomb) |
@@ -97,6 +99,7 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 - `game.js` – szoba-/körlogika, pálya, szerencsekártyák, pontozás
 - `minigames.js` – a tizenhét minijáték szerveroldali logikája (a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)
 - `public/host.html`, `host.js`, `host.css` – TV oldal
+- `public/sfx.js` – TV-s hangeffektek (Web Audio szintézis, külső hangfájlok nélkül)
 - `public/play.html`, `player.js`, `player.css` – telefon kontroller
 - `public/common.css` – közös stílusok
 

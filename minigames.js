@@ -198,8 +198,8 @@ function startColor(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
   const totalRounds = 6;
-  const roundMs = 2400;
-  const revealMs = 700;
+  const roundMs = 3000;
+  const revealMs = 1200;
   const stats = {};
   for (const p of room.players) stats[p.id] = { correct: 0, totalTime: 0, answered: 0 };
   let current = null;
@@ -449,7 +449,7 @@ function startReaction(room) {
   const startsAt = now + COUNTDOWN_MS;
   const totalRounds = 3;
   const roundWindow = 1000;
-  const revealMs = 1600;
+  const revealMs = 2600;
   const stats = {};
   for (const p of room.players) stats[p.id] = [];
   let current = null;
@@ -482,13 +482,13 @@ function startReaction(room) {
   }
 
   function runRound(index, at) {
-    const delay = 1800 + Math.floor(Math.random() * 1800);
-    const signalAt = at + delay;
-    const windowEnd = signalAt + roundWindow;
-    current = { index, signalAt, windowEnd, answers: {} };
     room.later(() => {
       if (finished) return;
       const t = Date.now();
+      const delay = 1800 + Math.floor(Math.random() * 1800);
+      const signalAt = t + delay;
+      const windowEnd = signalAt + roundWindow;
+      current = { index, signalAt, windowEnd, answers: {} };
       room.emit('mg:reactionRound', {
         round: index + 1,
         total: totalRounds,
@@ -512,7 +512,7 @@ function startReaction(room) {
           if (index + 1 < totalRounds) runRound(index + 1, Date.now());
           else finishReaction();
         }, revealMs);
-      }, roundWindow);
+      }, delay + roundWindow);
     }, Math.max(0, at - Date.now()));
   }
 
@@ -647,7 +647,7 @@ function startGesture(room) {
   const startsAt = now + COUNTDOWN_MS;
   const commands = 12;
   const wrongPenalty = 500;
-  const deadlineMs = 25000;
+  const deadlineMs = 32000;
   const results = {};
   let finished = false;
 
@@ -1174,7 +1174,7 @@ function startTipsy(room) {
 function startBag(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 16000;
+  const duration = 18000;
   const ARENA_R = 0.9;
   const ACCEL = 4.2;
   const MAX_SPEED = 0.92;
@@ -1445,7 +1445,7 @@ function startFlag(room) {
   }
 
   function runRound(index, at) {
-    const roundMs = Math.max(850, 1900 - index * 70);
+    const roundMs = Math.max(1200, 2300 - index * 70);
     const color = FLAG_COLORS[Math.floor(Math.random() * FLAG_COLORS.length)];
     current = { index, color, startAt: at, endsAt: at + roundMs, answers: {} };
     room.later(() => {
@@ -1485,9 +1485,9 @@ function startFlag(room) {
         });
         const isLast = index + 1 >= totalRounds;
         if (activeCount <= 1 || isLast) {
-          room.later(finishFlag, 650);
+          room.later(finishFlag, 1800);
         } else {
-          room.later(() => { if (!finished) runRound(index + 1, Date.now()); }, 550);
+          room.later(() => { if (!finished) runRound(index + 1, Date.now()); }, 1400);
         }
       }, roundMs);
     }, Math.max(0, at - Date.now()));
@@ -1622,10 +1622,10 @@ function startPotato(room) {
       fuseStartAt = 0;
       fuseEndsAt = 0;
       const alive = aliveIds();
-      if (alive.length > 1) gapUntil = t + 1000;
+      if (alive.length > 1) gapUntil = t + 1400;
       broadcastPotato(t);
       if (alive.length <= 1) {
-        room.later(finishPotato, 900);
+        room.later(finishPotato, 1800);
       }
     }
   }, 50);
@@ -1718,8 +1718,9 @@ function startBulb(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
   const duration = 20000;
-  const ATTACK_WINDOW = 950;
-  const STUN_MS = 1200;
+  const ATTACK_WINDOW = 1200;
+  const ATTACK_GRACE = 250;
+  const STUN_MS = 1300;
   const RUN_TAP = 1.1;
   const players = room.players;
   const lanes = {};
@@ -1727,7 +1728,7 @@ function startBulb(room) {
   const attacks = [];
   let attackSeq = 0;
   let finished = false;
-  let nextAttackAt = 0;
+  let nextAttackAt = startsAt + 1600;
 
   room.publicMinigame = {
     type: 'bulb',
@@ -1778,7 +1779,7 @@ function startBulb(room) {
         const attackId = Number(payload && payload.attackId);
         const idx = attacks.findIndex((a) => a.id === attackId && a.playerId === playerId);
         if (idx < 0) return;
-        if (t > attacks[idx].endsAt + 200) return;
+        if (t > attacks[idx].endsAt + ATTACK_GRACE) return;
         attacks.splice(idx, 1);
         l.punches += 1;
         room.emit('mg:bulb', { type: 'punch', playerId, attackId, serverNow: t });
@@ -1797,7 +1798,7 @@ function startBulb(room) {
 
     for (let i = attacks.length - 1; i >= 0; i--) {
       const a = attacks[i];
-      if (t >= a.endsAt) {
+      if (t >= a.endsAt + ATTACK_GRACE) {
         attacks.splice(i, 1);
         const l = lanes[a.playerId];
         if (l && !l.finished) l.stunnedUntil = t + STUN_MS;

@@ -441,7 +441,7 @@
           <div class="mg-intro-kicker">Minijáték</div>
           <h2 class="mg-p-name">${esc(mg.name)}</h2>
           <p class="mg-p-desc">${esc(mg.desc)}</p>
-          <div class="mg-big-count" data-until="${mg.introEndsAt}">3</div>
+          <div class="mg-big-count" data-until="${mg.introEndsAt}">6</div>
           <div class="mg-intro-note">Nézz a tévére!</div>
         </div>`;
       return;
@@ -953,7 +953,7 @@
       hits += 1;
       countEl.textContent = String(hits);
       clearActive();
-      nextSpawn = perf + 200 + Math.random() * 240;
+      nextSpawn = perf + 240 + Math.random() * 260;
       socket.emit('mg:event', { kind: 'moleProgress', hits });
     });
 
@@ -975,14 +975,14 @@
       hint.textContent = 'Üss rá, amikor kibújik!';
       if (activeHole >= 0 && perf > activeUntil) {
         clearActive();
-        nextSpawn = perf + 220 + Math.random() * 240;
+        nextSpawn = perf + 260 + Math.random() * 260;
       }
       if (activeHole < 0 && perf >= nextSpawn) {
         let idx = Math.floor(Math.random() * 9);
         if (idx === lastHole) idx = (idx + 1 + Math.floor(Math.random() * 8)) % 9;
         lastHole = idx;
         activeHole = idx;
-        activeUntil = perf + 680 + Math.random() * 160;
+        activeUntil = perf + 800 + Math.random() * 180;
         holeEls[idx].classList.add('active');
       }
     };
@@ -1676,7 +1676,7 @@
     potatoUi = { onData: updateUi };
     if (lastPotato) updateUi(lastPotato);
     tickFn = (now) => {
-      if (boomShownAt && performance.now() - boomShownAt > 1400) {
+      if (boomShownAt && performance.now() - boomShownAt > 2400) {
         boomShownAt = 0;
         if (msgEl.textContent.startsWith('BUMM')) msgEl.textContent = '';
       }
@@ -1782,7 +1782,7 @@
       }
       if (currentAttack) {
         const left = Math.max(0, currentAttack.endsAtPerf - performance.now());
-        const total = mg.attackWindowMs || 950;
+        const total = mg.attackWindowMs || 1200;
         alertFill.style.width = `${Math.max(0, Math.min(100, (left / total) * 100))}%`;
         if (left <= 0) hideAttack();
       }
@@ -1932,7 +1932,7 @@
     document.querySelectorAll('[data-until]').forEach((el) => {
       const until = Number(el.dataset.until);
       if (!Number.isFinite(until)) return;
-      const left = Math.max(1, Math.ceil((until - now) / 1000));
+      const left = Math.min(6, Math.max(1, Math.ceil((until - now) / 1000)));
       const txt = String(left);
       if (el.textContent !== txt) el.textContent = txt;
     });
