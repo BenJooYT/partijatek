@@ -8,12 +8,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.1.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.1.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.1.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.1.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.1.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.1.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.1.1-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.1.1-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.1.1-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.1.1-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.1.1-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.1.1.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -29,6 +29,8 @@ Utána a szerver kiírja a címeket:
 - **Telefonok:** `https://192.168.0.105:3000/play`
 
 A tévén nyisd meg a házigazda címet, a telefonokon (Chrome) a `/play` címet – vagy egyszerűen **olvasd be a TV-s lobbyban megjelenő QR-kódot** a telefonoddal. Minden eszköznek ugyanazon a Wi-Fi-n kell lennie.
+
+A TV-s oldal és a telefonos kontroller is automatikusan teljes képernyőre vált (a böngészők csak felhasználói művelet – koppintás, kattintás vagy billentyű – után engedik, ezért az első érintésre lép érvénybe).
 
 Kézi indítás forráskódból (Node.js 18+ szükséges):
 

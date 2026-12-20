@@ -84,6 +84,7 @@ const PUBLIC_FILES = {
   '/host.js': ['host.js', 'application/javascript; charset=utf-8'],
   '/player.css': ['player.css', 'text/css; charset=utf-8'],
   '/player.js': ['player.js', 'application/javascript; charset=utf-8'],
+  '/fullscreen.js': ['fullscreen.js', 'application/javascript; charset=utf-8'],
 };
 
 const qrCache = new Map();
