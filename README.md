@@ -1,0 +1,74 @@
+# PartiMánia
+
+Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a pálya, a telefonok a kontrollerek. 2–8 játékos, teljesen magyar felülettel.
+
+## Letöltés (házigazda csomag)
+
+A legfrissebb, futtatásra kész csomag a GitHub **Releases** oldaláról tölthető le (`partijatek-host-v1.0.0.zip`).
+
+1. Csomagold ki a zip-et egy mappába (a szükséges függőségek már benne vannak).
+2. Kell hozzá **Node.js 18 vagy újabb** ([nodejs.org](https://nodejs.org)).
+3. Indítás:
+   - **Windows:** kattints duplán a `start.bat` fájlra
+   - **Linux / macOS / Termux:** `./start.sh`
+
+Az első indítás automatikusan telepíti a függőségeket. Utána a szerver kiírja a címeket:
+
+- **TV (házigazda):** `https://192.168.0.105:3000/`
+- **Telefonok:** `https://192.168.0.105:3000/play`
+
+A tévén nyisd meg a házigazda címet, a telefonokon (Chrome) a `/play` címet – vagy egyszerűen **olvasd be a TV-s lobbyban megjelenő QR-kódot** a telefonoddal. Minden eszköznek ugyanazon a Wi-Fi-n kell lennie.
+
+Kézi indítás forráskódból:
+
+```bash
+npm install
+npm start
+```
+
+### Tanúsítvány figyelmeztetés (egyszeri)
+
+A szerver saját, önaláírt HTTPS tanúsítványt használ, hogy a telefonok mozgásérzékelője (giroszkóp) működjön – a Chrome csak HTTPS-en engedi. Első megnyitáskor minden eszközön:
+
+1. Kattints a **Speciális / Haladó** lehetőségre
+2. Válaszd a **Tovább a(z) oldalra (nem biztonságos)** gombot
+
+A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változásakor automatikusan újragenerálódik.
+
+## Játékmenet
+
+1. A TV létrehoz egy 4 betűs szobakódot. A telefonokon írd be a kódot, válassz nevet és színt.
+2. A házigazda a TV-n kiválasztja a körök számát (5 / 8 / 10 / 15), majd elindítja a játékot.
+3. Minden körben minden játékos dob egy kockával (1–10), és a pályán lépked:
+   - **Kék mező:** +3 érme
+   - **Piros mező:** −2 érme
+   - **Szerencsekártya:** véletlen hatás (érmék, csillag, csere, adóbeszedés…)
+   - **Csillagmező** (arany ragyogás): 20 érméért csillagot vehetsz; megvásárlás után a csillag új kék mezőre költözik
+4. A kör végén mindenki egyszerre játszik egy minijátékot; a helyezés érméket ér (győztes: +10).
+5. A játék végén a legtöbb csillaggal (majd a legtöbb érmével) rendelkező játékos nyer. A TV-n az „Új játék” gombbal a csatlakozott játékosokkal újrakezdhető.
+
+## Minijátékok
+
+| Minijáték | Leírás | Vezérlés |
+| --- | --- | --- |
+| **Gombnyomás** | Nyomkodd a gombot, amilyen gyorsan csak tudod | érintés |
+| **Időzítés** | Állítsd meg a csúszkát, amikor középen van | érintés |
+| **Színválasztás** | Válaszd ki a kijelzett színt a lehető leggyorsabban | érintés |
+| **Akadálykerülés** | Döntsd a telefont balra-jobbra, és kerüld el a lehulló akadályokat | giroszkóp (vagy ujjal húzható sáv) |
+
+A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a telefont, amíg a visszaszámlálás tart. Ha a mozgásérzékelő nem érhető el, az alsó sávon ujjal is lehet irányítani.
+
+## Fájlok
+
+- `server.js` – HTTPS szerver, szobák, Socket.IO események
+- `game.js` – szoba-/körlogika, pálya, szerencsekártyák, pontozás
+- `minigames.js` – a négy minijáték szerveroldali logikája
+- `public/host.html`, `host.js`, `host.css` – TV oldal
+- `public/play.html`, `player.js`, `player.css` – telefon kontroller
+- `public/common.css` – közös stílusok
+
+## Tippek
+
+- Ha a telefon nem éri el a szervert: ellenőrizd, hogy ugyanazon a Wi-Fi-n van-e, és hogy a router/Windows tűzfal engedi-e a 3000-es portot.
+- A TV oldal és a telefonok is automatikusan újracsatlakoznak hálózati megszakadás esetén (telefonon a szobakód és a játékos azonosító a böngésző munkamenetében marad).
+- Másik port: `PORT=4000 npm start`.

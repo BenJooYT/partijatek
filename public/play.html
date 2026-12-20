@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#070b1e">
+<title>PartiMánia – Kontroller</title>
+<link rel="stylesheet" href="/common.css">
+<link rel="stylesheet" href="/player.css">
+</head>
+<body class="player">
+<div id="app">
+
+  <section id="view-join" class="view">
+    <div class="join-logo">Parti<span>Mánia</span></div>
+    <form id="join-form" class="join-form" autocomplete="off">
+      <label class="field-label" for="inp-code">Szobakód</label>
+      <input id="inp-code" class="input code-input" maxlength="4" placeholder="ABCD" autocapitalize="characters" autocomplete="off" spellcheck="false">
+      <label class="field-label" for="inp-name">Neved</label>
+      <input id="inp-name" class="input" maxlength="14" placeholder="Pl. Anna" autocomplete="off">
+      <div class="field-label">Színed</div>
+      <div id="color-picker" class="color-picker"></div>
+      <div id="join-error" class="join-error"></div>
+      <button id="join-btn" class="btn btn-primary btn-big" type="submit">Csatlakozás</button>
+    </form>
+    <p class="join-note">Írd be a tévén látható szobakódot, és válassz magadnak színt!</p>
+  </section>
+
+  <section id="view-lobby" class="view hidden">
+    <div class="lobby-top">
+      <div class="lobby-hello">Szia, <b id="lob-name"></b>!</div>
+      <div class="lobby-code">Szoba: <b id="lob-code"></b></div>
+    </div>
+    <div id="lob-avatar" class="avatar-big"></div>
+    <div class="lobby-wait">Várj, amíg a házigazda elindítja a játékot…</div>
+    <div class="lobby-rounds" id="lob-rounds"></div>
+    <div id="lob-players" class="lob-players"></div>
+  </section>
+
+  <section id="view-game" class="view hidden">
+    <header id="game-head" class="game-head">
+      <div class="gh-round" id="gh-round"></div>
+      <div class="gh-stats">
+        <span class="stat-coin"><span class="coin-ico">É</span><b id="gh-coins">0</b></span>
+        <span class="stat-star"><span class="star-ico">★</span><b id="gh-stars">0</b></span>
+      </div>
+    </header>
+    <main id="game-main" class="game-main"></main>
+  </section>
+
+  <div id="conn-overlay" class="conn-overlay hidden">Újracsatlakozás…</div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/player.js"></script>
+</body>
+</html>

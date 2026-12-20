@@ -1,0 +1,15 @@
+{
+  "name": "partijatek",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PartiMánia – LAN party game, TV + phones (Hungarian)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "selfsigned": "^2.4.1",
+    "socket.io": "^4.8.1"
+  }
+}

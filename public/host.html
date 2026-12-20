@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PartiMánia – TV</title>
+<link rel="stylesheet" href="/common.css">
+<link rel="stylesheet" href="/host.css">
+</head>
+<body class="host">
+<div id="app">
+
+  <section id="screen-lobby" class="screen hidden">
+    <header class="lobby-head">
+      <h1 class="logo">Parti<span>Mánia</span></h1>
+      <p class="tagline">A tévé a pálya, a telefonod a kontroller!</p>
+    </header>
+    <div class="lobby-grid">
+      <div class="card code-card">
+        <div class="label">Szobakód</div>
+        <div id="room-code" class="code">----</div>
+        <div class="join-url-label">Telefonos csatlakozás:</div>
+        <div id="join-url" class="join-url">https://…/play</div>
+        <div class="qr-wrap">
+          <img id="qr-img" class="qr-img" alt="QR kód a telefonos csatlakozáshoz">
+          <div class="qr-caption">Szkenneld be a telefonoddal!</div>
+        </div>
+      </div>
+      <div class="card players-card">
+        <div class="card-title">Játékosok <span id="player-count" class="pill">0 / 8</span></div>
+        <div id="lobby-players" class="lobby-players"></div>
+        <div class="lobby-controls">
+          <div class="rounds-row">
+            <span class="rounds-label">Körök száma:</span>
+            <div id="rounds-buttons" class="rounds-buttons"></div>
+          </div>
+          <button id="start-btn" class="btn btn-primary btn-xl" disabled>Indítás</button>
+        </div>
+      </div>
+    </div>
+    <div class="howto">
+      <div><b>1.</b> Nyisd meg a telefonod Chrome böngészőjében a fenti címet</div>
+      <div><b>2.</b> Fogadd el a tanúsítvány figyelmeztetést (Speciális → Tovább)</div>
+      <div><b>3.</b> Írd be a szobakódot, válassz színt és nevet</div>
+    </div>
+  </section>
+
+  <section id="screen-board" class="screen hidden">
+    <header class="board-head">
+      <div class="brand">PartiMánia <span id="board-round" class="pill"></span></div>
+      <div class="board-head-right">Szobakód: <b id="board-code"></b></div>
+    </header>
+    <div class="board-layout">
+      <div id="board-wrap">
+        <div id="board">
+          <div id="board-tiles"></div>
+          <div id="board-tokens"></div>
+          <div id="board-center" class="board-center">
+            <div class="center-title">PartiMánia</div>
+            <div id="center-turn" class="center-turn"></div>
+            <div id="center-dice" class="center-dice"></div>
+            <div id="center-log" class="center-log"></div>
+            <div class="center-star">Csillag: <b id="star-hint"></b></div>
+          </div>
+        </div>
+      </div>
+      <aside id="player-cards" class="player-cards"></aside>
+    </div>
+  </section>
+
+  <section id="screen-minigame" class="screen hidden">
+    <header class="mg-head">
+      <div class="mg-title-wrap">
+        <div class="mg-label">Minijáték</div>
+        <h2 id="mg-name" class="mg-name"></h2>
+      </div>
+      <div class="mg-timer-wrap">
+        <div id="mg-timer-text" class="mg-timer-text"></div>
+        <div class="mg-timer-bar"><div id="mg-timer-fill" class="mg-timer-fill"></div></div>
+      </div>
+    </header>
+    <div id="mg-arena" class="mg-arena"></div>
+    <div id="mg-intro" class="mg-intro hidden">
+      <div class="mg-intro-label">Következik</div>
+      <div id="mg-intro-name" class="mg-intro-name"></div>
+      <div id="mg-intro-desc" class="mg-intro-desc"></div>
+      <div id="mg-intro-count" class="mg-intro-count"></div>
+      <div class="mg-intro-hint">Vedd kézbe a telefonod!</div>
+    </div>
+  </section>
+
+  <section id="screen-results" class="screen hidden">
+    <h2 id="results-title" class="results-title"></h2>
+    <div id="results-list" class="results-list"></div>
+    <div class="results-next">Következő kör hamarosan…</div>
+  </section>
+
+  <section id="screen-gameover" class="screen hidden">
+    <div class="winner-banner">
+      <div class="winner-label">A győztes</div>
+      <div id="winner-name" class="winner-name"></div>
+    </div>
+    <div id="final-list" class="final-list"></div>
+    <button id="again-btn" class="btn btn-primary btn-xl">Új játék</button>
+  </section>
+
+  <div id="conn-overlay" class="conn-overlay hidden">Újracsatlakozás…</div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/host.js"></script>
+</body>
+</html>
