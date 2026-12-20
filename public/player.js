@@ -1642,13 +1642,13 @@
     const passBtn = $('potato-pass');
     const msgEl = $('potato-msg');
     let data = null;
-    let myLives = mg.startLives || 2;
+    let myLives = mg.startLives || 5;
     let boomShownAt = 0;
     const updateUi = (d) => {
       data = d;
       const holder = d.holderId ? state.players.find((p) => p.id === d.holderId) : null;
       myLives = d.lives && d.lives[meId] !== undefined ? d.lives[meId] : myLives;
-      const maxL = mg.startLives || 2;
+      const maxL = mg.startLives || 5;
       livesEl.textContent = `Élet: ${'●'.repeat(Math.max(0, myLives))}${'○'.repeat(Math.max(0, maxL - myLives))}`;
       if (myLives <= 0) {
         statusEl.textContent = 'Kiestél!';

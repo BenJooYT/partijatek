@@ -1518,7 +1518,7 @@ function startPotato(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
   const duration = 22000;
-  const startLives = 2;
+  const startLives = 5;
   const players = room.players;
   const lives = {};
   const passes = {};

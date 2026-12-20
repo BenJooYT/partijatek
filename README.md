@@ -8,12 +8,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.4.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.4.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.4.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.4.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.4.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.4.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.4.1-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.4.1-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.4.1-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.4.1-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.4.1-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.4.1.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:

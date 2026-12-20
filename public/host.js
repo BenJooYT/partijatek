@@ -1763,7 +1763,7 @@
       ctx.fillStyle = '#f4f6ff';
       ctx.font = '800 15px system-ui, sans-serif';
       ctx.fillText(p.name, sx, sy + r + 16);
-      for (let k = 0; k < (mg.startLives || 2); k++) {
+      for (let k = 0; k < (mg.startLives || 5); k++) {
         ctx.beginPath();
         ctx.arc(sx - ((mg.startLives - 1) * 7) + k * 14, sy + r + 30, 4.5, 0, Math.PI * 2);
         ctx.fillStyle = k < lv ? '#ffd75e' : 'rgba(255,255,255,0.18)';
