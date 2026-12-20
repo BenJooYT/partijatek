@@ -3,6 +3,12 @@
 
   const COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#ec4899', '#14b8a6'];
   const COLOR_NAMES = ['Piros', 'Kék', 'Zöld', 'Sárga', 'Lila', 'Narancs', 'Rózsaszín', 'Türkiz'];
+  const FLAG_COLORS_PHONE = [
+    { id: 'piros', name: 'Piros', hex: '#e53935' },
+    { id: 'kek', name: 'Kék', hex: '#1e88e5' },
+    { id: 'zold', name: 'Zöld', hex: '#43a047' },
+    { id: 'sarga', name: 'Sárga', hex: '#f9a825' },
+  ];
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) =>
@@ -193,6 +199,13 @@
   let lastColorRound = null;
   let tiltSnapPhone = null;
   let reactionUi = null;
+  let flagUi = null;
+  let lastFlagRound = null;
+  let lastFlagReveal = null;
+  let potatoUi = null;
+  let lastPotato = null;
+  let lastTug = null;
+  let bulbUi = null;
 
   function addCleanup(fn) {
     cleanupFns.push(fn);
@@ -214,6 +227,13 @@
     lastColorRound = null;
     tiltSnapPhone = null;
     reactionUi = null;
+    flagUi = null;
+    lastFlagRound = null;
+    lastFlagReveal = null;
+    potatoUi = null;
+    lastPotato = null;
+    lastTug = null;
+    bulbUi = null;
     playKey = null;
     const gm = $('game-main');
     gm.classList.remove('fixed');
@@ -440,6 +460,14 @@
     else if (mg.type === 'mole') buildMolePhone(mg, me);
     else if (mg.type === 'gesture') buildGesturePhone(mg, me);
     else if (mg.type === 'catch') buildCatchPhone(mg, me);
+    else if (mg.type === 'bumper') buildArenaPhone(mg, me, 'bumper');
+    else if (mg.type === 'brawl') buildArenaPhone(mg, me, 'brawl');
+    else if (mg.type === 'flag') buildFlagPhone(mg, me);
+    else if (mg.type === 'potato') buildPotatoPhone(mg, me);
+    else if (mg.type === 'tipsy') buildTipsyPhone(mg, me);
+    else if (mg.type === 'bag') buildBagPhone(mg, me);
+    else if (mg.type === 'tug') buildTugPhone(mg, me);
+    else if (mg.type === 'bulb') buildBulbPhone(mg, me);
   }
 
   function buildMashPhone(mg, me) {
@@ -1186,6 +1214,600 @@
     };
   }
 
+  /* ---------- arena minigames ---------- */
+
+  function createJoystick(pad, knob) {
+    let vec = { x: 0, y: 0 };
+    let activeId = null;
+    let lastNonZero = { x: 0, y: 0 };
+    const update = (e) => {
+      const rect = pad.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const maxR = Math.max(24, rect.width / 2 - 18);
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      const nx = dx / maxR;
+      const ny = dy / maxR;
+      const mag = Math.hypot(nx, ny);
+      vec = mag > 1
+        ? { x: +(nx / mag).toFixed(3), y: +(ny / mag).toFixed(3) }
+        : { x: +nx.toFixed(3), y: +ny.toFixed(3) };
+      if (vec.x !== 0 || vec.y !== 0) lastNonZero = { ...vec };
+      knob.style.left = `${50 + nx * 50}%`;
+      knob.style.top = `${50 + ny * 50}%`;
+    };
+    const down = (e) => {
+      if (e.preventDefault) e.preventDefault();
+      activeId = e.pointerId;
+      try {
+        pad.setPointerCapture(e.pointerId);
+      } catch (_) {
+        // ignore
+      }
+      update(e);
+    };
+    const move = (e) => {
+      if (activeId !== e.pointerId) return;
+      if (e.preventDefault) e.preventDefault();
+      update(e);
+    };
+    const up = (e) => {
+      if (activeId !== e.pointerId) return;
+      activeId = null;
+      vec = { x: 0, y: 0 };
+      knob.style.left = '50%';
+      knob.style.top = '50%';
+    };
+    pad.addEventListener('pointerdown', down);
+    pad.addEventListener('pointermove', move);
+    pad.addEventListener('pointerup', up);
+    pad.addEventListener('pointercancel', up);
+    return { get: () => vec, last: () => lastNonZero };
+  }
+
+  function makeMoveSender(mg, joy) {
+    let lastSent = 0;
+    return (now) => {
+      if (now < mg.startsAt) return;
+      if (now - lastSent < 50) return;
+      lastSent = now;
+      const v = joy.get();
+      socket.emit('mg:event', { kind: 'move', x: v.x, y: v.y });
+    };
+  }
+
+  function buildArenaPhone(mg, me, type) {
+    const isBrawl = type === 'brawl';
+    $('game-main').innerHTML = `
+      <div class="arena-phone">
+        <div class="arena-title">${esc(mg.name)}</div>
+        <div class="arena-status" id="arena-status">Készülj…</div>
+        <div class="joy-wrap"><div class="joy-pad" id="joy-pad"><div class="joy-knob" id="joy-knob"></div></div></div>
+        ${isBrawl ? `
+        <div class="charge-wrap">
+          <div class="charge-bar"><div class="charge-fill" id="charge-fill"></div></div>
+          <button id="charge-btn" class="btn btn-red charge-btn">TÖLTÉS + LÖKÉS</button>
+        </div>` : ''}
+        <div class="arena-hint">${isBrawl ? 'Tölts, majd engedd el a lökést a korong irányába!' : 'Húzd az ujjad a korongon – lökd ki a többieket a ringből!'}</div>
+      </div>`;
+    const status = $('arena-status');
+    const joy = createJoystick($('joy-pad'), $('joy-knob'));
+    const sendMove = makeMoveSender(mg, joy);
+    let eliminated = false;
+    let chargeStart = 0;
+    let charging = false;
+    let cooldownUntil = 0;
+    let chargeBtn = null;
+    let chargeFill = null;
+    if (isBrawl) {
+      chargeBtn = $('charge-btn');
+      chargeFill = $('charge-fill');
+      const release = (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        if (!charging) return;
+        charging = false;
+        const held = performance.now() - chargeStart;
+        const power = Math.max(0, Math.min(1, held / 1100));
+        const v = joy.get();
+        const dir = Math.hypot(v.x, v.y) >= 0.05 ? v : joy.last();
+        socket.emit('mg:event', { kind: 'dash', power: Number(power.toFixed(2)), x: dir.x, y: dir.y });
+        cooldownUntil = performance.now() + 1100;
+        chargeBtn.classList.remove('charging');
+      };
+      chargeBtn.addEventListener('pointerdown', (e) => {
+        if (eliminated) return;
+        if (e && e.preventDefault) e.preventDefault();
+        if (performance.now() < cooldownUntil || charging) return;
+        charging = true;
+        chargeStart = performance.now();
+        chargeBtn.classList.add('charging');
+      });
+      chargeBtn.addEventListener('pointerup', release);
+      chargeBtn.addEventListener('pointercancel', release);
+    }
+    tickFn = (now) => {
+      sendMove(now);
+      if (tiltSnapPhone && tiltSnapPhone.lanes) {
+        const lane = tiltSnapPhone.lanes[me.id];
+        if (lane) {
+          if (!lane.alive && !eliminated) {
+            eliminated = true;
+            status.textContent = 'Kiestél! Szurkolj a többieknek…';
+            if (chargeBtn) chargeBtn.disabled = true;
+          } else if (lane.alive && now >= mg.startsAt) {
+            status.textContent = lane.boost ? 'LÖKÉS!' : 'Maradj a ringben!';
+          }
+        }
+      }
+      if (now < mg.startsAt) status.textContent = 'Készülj…';
+      if (isBrawl && chargeFill && chargeBtn) {
+        if (charging) {
+          chargeFill.style.width = `${Math.min(100, ((performance.now() - chargeStart) / 1100) * 100)}%`;
+        } else {
+          const cd = Math.max(0, cooldownUntil - performance.now());
+          chargeFill.style.width = cd > 0 ? `${100 - (cd / 1100) * 100}%` : '0%';
+          chargeBtn.disabled = eliminated || cd > 0;
+        }
+      }
+    };
+  }
+
+  function buildTipsyPhone(mg, me) {
+    $('game-main').innerHTML = `
+      <div class="arena-phone">
+        <div class="arena-title">${esc(mg.name)}</div>
+        <div class="arena-status" id="arena-status">Készülj…</div>
+        <div class="joy-wrap"><div class="joy-pad" id="joy-pad"><div class="joy-knob" id="joy-knob"></div></div></div>
+        <div class="arena-hint">Döntsd a keretet a koronggal – fedd fel mind a 16 lapot!</div>
+      </div>`;
+    const status = $('arena-status');
+    const joy = createJoystick($('joy-pad'), $('joy-knob'));
+    const sendMove = makeMoveSender(mg, joy);
+    let done = false;
+    tickFn = (now) => {
+      if (done) return;
+      sendMove(now);
+      if (now < mg.startsAt) {
+        status.textContent = 'Készülj…';
+        return;
+      }
+      if (tiltSnapPhone && tiltSnapPhone.lanes) {
+        const lane = tiltSnapPhone.lanes[me.id];
+        if (lane) {
+          if (lane.done) {
+            done = true;
+            status.textContent = `KÉSZ! ${(lane.doneMs / 1000).toFixed(1)} mp`;
+            return;
+          }
+          const total = (mg.grid || 4) * (mg.grid || 4);
+          status.textContent = `${lane.count} / ${total} lap felfedve`;
+        }
+      }
+    };
+  }
+
+  function buildBagPhone(mg, me) {
+    $('game-main').innerHTML = `
+      <div class="arena-phone bag-phone">
+        <div class="arena-title">${esc(mg.name)}</div>
+        <div class="bag-stats"><span>Érméd: <b id="bag-coins">10</b></span><span id="bag-state" class="bag-state">Készülj…</span></div>
+        <div class="joy-wrap"><div class="joy-pad" id="joy-pad"><div class="joy-knob" id="joy-knob"></div></div></div>
+        <button id="bag-action" class="btn btn-red bag-action">MEGRAGAD!</button>
+        <div class="arena-hint" id="bag-hint">Menj oda valakihez, és ragadd meg – lopd az érméit!</div>
+      </div>`;
+    const joy = createJoystick($('joy-pad'), $('joy-knob'));
+    const sendMove = makeMoveSender(mg, joy);
+    const coinsEl = $('bag-coins');
+    const stateEl = $('bag-state');
+    const actionBtn = $('bag-action');
+    const hint = $('bag-hint');
+    const escapeNeed = (mg.constants && mg.constants.escapeNeed) || 3;
+    let grabbedBy = null;
+    let nearTarget = false;
+    let done = false;
+    const refreshAction = () => {
+      if (done) return;
+      if (grabbedBy) {
+        actionBtn.textContent = 'SZABADULJ!';
+        actionBtn.classList.add('escape-mode');
+        actionBtn.classList.add('ready');
+      } else {
+        actionBtn.textContent = nearTarget ? 'MEGRAGAD!' : 'KÖZELÍTS!';
+        actionBtn.classList.toggle('ready', nearTarget);
+        actionBtn.classList.remove('escape-mode');
+      }
+    };
+    actionBtn.addEventListener('pointerdown', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (done || serverNow() < mg.startsAt) return;
+      if (grabbedBy) socket.emit('mg:event', { kind: 'escape' });
+      else socket.emit('mg:event', { kind: 'grab' });
+    });
+    tickFn = (now) => {
+      sendMove(now);
+      if (now < mg.startsAt) {
+        stateEl.textContent = 'Készülj…';
+        return;
+      }
+      if (now > mg.startsAt + mg.duration) {
+        stateEl.textContent = 'Vége!';
+        return;
+      }
+      if (!tiltSnapPhone || !tiltSnapPhone.lanes) return;
+      const myLane = tiltSnapPhone.lanes[me.id];
+      if (!myLane) return;
+      coinsEl.textContent = String(myLane.coins);
+      const prevGrabbed = grabbedBy;
+      grabbedBy = myLane.grabbedBy || null;
+      let near = false;
+      for (const id of Object.keys(tiltSnapPhone.lanes)) {
+        if (id === me.id) continue;
+        const o = tiltSnapPhone.lanes[id];
+        if (o.grabbedBy || o.grabId) continue;
+        const d = Math.hypot(o.x - myLane.x, o.y - myLane.y);
+        if (d < ((mg.constants && mg.constants.grabRange) || 0.26)) {
+          near = true;
+          break;
+        }
+      }
+      nearTarget = near;
+      if (grabbedBy) {
+        stateEl.textContent = `FOGVA! Szabadulj (${myLane.escape || 0}/${escapeNeed})`;
+        hint.textContent = 'Nyomkodd gyorsan a SZABADULJ-t!';
+      } else {
+        stateEl.textContent = near ? 'Valaki a közelben!' : 'Keresd az áldozatot…';
+        hint.textContent = near
+          ? 'Nyomd meg a MEGRAGAD-ot!'
+          : 'Menj oda valakihez, és ragadd meg – lopd az érméit!';
+      }
+      if (prevGrabbed !== grabbedBy || actionBtn.classList.contains('ready') !== (near || !!grabbedBy)) {
+        refreshAction();
+      }
+    };
+    refreshAction();
+  }
+
+  function buildTugPhone(mg, me) {
+    const team = mg.teams ? mg.teams[me.id] : 0;
+    const teamName = (mg.teamNames && mg.teamNames[team]) || (team === 0 ? 'Bal csapat' : 'Jobb csapat');
+    $('game-main').innerHTML = `
+      <div class="tug-phone ${team === 0 ? 'team-left' : 'team-right'}">
+        <div class="tug-phone-team">${esc(teamName)}</div>
+        <div class="tug-phone-meter"><div class="tug-phone-center"></div><div id="tug-phone-knot" class="tug-phone-knot"></div></div>
+        <div class="tug-phone-status" id="tug-phone-status">Készülj…</div>
+        <button id="tug-btn" class="btn tug-btn">HÚZD!</button>
+        <div class="tug-phone-count"><b id="tug-count">0</b> húzás</div>
+      </div>`;
+    const btn = $('tug-btn');
+    const countEl = $('tug-count');
+    const knot = $('tug-phone-knot');
+    const status = $('tug-phone-status');
+    let pulls = 0;
+    let ended = false;
+    btn.addEventListener('pointerdown', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (ended) return;
+      const t = serverNow();
+      if (t < mg.startsAt || t > mg.startsAt + mg.duration) return;
+      pulls += 1;
+      countEl.textContent = String(pulls);
+      socket.emit('mg:event', { kind: 'tugPull' });
+    });
+    tickFn = (now) => {
+      const d = lastTug;
+      if (d && knot) knot.style.left = `${(50 - d.pos * 36).toFixed(2)}%`;
+      if (now < mg.startsAt) {
+        status.textContent = `Készülj… ${((mg.startsAt - now) / 1000).toFixed(1)}`;
+      } else if (now > mg.startsAt + mg.duration) {
+        status.textContent = 'Vége!';
+        if (!ended) {
+          ended = true;
+          btn.disabled = true;
+        }
+      } else {
+        status.textContent = d
+          ? d.pos > 0.05
+            ? 'A bal csapat húz!'
+            : d.pos < -0.05
+              ? 'A jobb csapat húz!'
+              : 'Félúton a kötél!'
+          : 'Húzd! Húzd!';
+      }
+    };
+  }
+
+  function buildFlagPhone(mg, me) {
+    $('game-main').innerHTML = `
+      <div class="flag-phone">
+        <div class="flag-phone-top"><span id="flag-lives-phone"></span><span id="flag-phone-status">Készülj…</span></div>
+        <div class="flag-phone-title">Figyeld a tévét!</div>
+        <div class="flag-phone-timer"><div id="flag-phone-timer-fill"></div></div>
+        <div class="flag-grid" id="flag-grid">
+          ${FLAG_COLORS_PHONE.map(
+            (c) => `<button class="flag-color-btn" data-color="${c.id}" style="background:${c.hex}" aria-label="${esc(c.name)}"></button>`
+          ).join('')}
+        </div>
+        <div class="flag-phone-feedback" id="flag-phone-feedback">Nyomd meg a zászló színét!</div>
+      </div>`;
+    const grid = $('flag-grid');
+    const statusEl = $('flag-phone-status');
+    const livesEl = $('flag-lives-phone');
+    const fb = $('flag-phone-feedback');
+    const timerFill = $('flag-phone-timer-fill');
+    const btns = Array.from(grid.querySelectorAll('.flag-color-btn'));
+    let roundRecvPerf = 0;
+    let activeRound = 0;
+    let answered = false;
+    let endsAt = 0;
+    let myLives = mg.maxLives || 3;
+    const renderLives = () => {
+      const lv = Math.max(0, Math.min(mg.maxLives || 3, myLives));
+      livesEl.textContent = `Élet: ${'●'.repeat(lv)}${'○'.repeat((mg.maxLives || 3) - lv)}`;
+      livesEl.className = lv <= 0 ? 'flag-lives-out' : '';
+    };
+    renderLives();
+    flagUi = {
+      onRound(d) {
+        activeRound = d.round;
+        roundRecvPerf = performance.now();
+        answered = false;
+        endsAt = d.endsAt;
+        myLives = d.lives && d.lives[meId] !== undefined ? d.lives[meId] : myLives;
+        renderLives();
+        if (myLives <= 0) {
+          statusEl.textContent = 'Kiestél!';
+          fb.textContent = 'Vége a számodra – szurkolj!';
+          fb.className = 'flag-phone-feedback bad';
+          btns.forEach((b) => { b.disabled = true; });
+          return;
+        }
+        btns.forEach((b) => {
+          b.disabled = false;
+          b.classList.remove('chosen');
+        });
+        statusEl.textContent = `${d.round} / ${d.total}. kör`;
+        fb.textContent = 'Nyomd meg a tévén látható szín gombját!';
+        fb.className = 'flag-phone-feedback';
+        if (navigator.vibrate) {
+          try { navigator.vibrate(10); } catch (_) {}
+        }
+      },
+      onReveal(d) {
+        const mine = d.results.find((r) => r.playerId === meId);
+        if (!mine) return;
+        btns.forEach((b) => { b.disabled = true; });
+        myLives = mine.lives;
+        renderLives();
+        const colorName = d.color.name;
+        if (mine.status === 'ok') {
+          fb.textContent = `Helyes! (${colorName})`;
+          fb.className = 'flag-phone-feedback good';
+        } else if (mine.status === 'wrong') {
+          fb.textContent = `Rossz szín! A helyes: ${colorName}`;
+          fb.className = 'flag-phone-feedback bad';
+        } else if (mine.status === 'late') {
+          fb.textContent = `Elkéstél! A helyes: ${colorName}`;
+          fb.className = 'flag-phone-feedback bad';
+        } else {
+          fb.textContent = 'Kiestél!';
+          fb.className = 'flag-phone-feedback bad';
+        }
+        if (myLives <= 0) {
+          statusEl.textContent = 'Kiestél!';
+          btns.forEach((b) => { b.disabled = true; });
+        }
+      },
+    };
+    btns.forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        if (answered || !activeRound || myLives <= 0) return;
+        if (serverNow() > endsAt + 150) return;
+        answered = true;
+        btns.forEach((b) => { b.disabled = true; });
+        btn.classList.add('chosen');
+        const rt = Math.max(0, Math.round(performance.now() - roundRecvPerf));
+        socket.emit('mg:event', { kind: 'flag', round: activeRound, colorId: btn.dataset.color, rtMs: rt });
+      });
+    });
+    tickFn = (now) => {
+      if (!activeRound) return;
+      const total = Math.max(1, endsAt - (lastFlagRound ? lastFlagRound.serverNow : now));
+      const left = Math.max(0, endsAt - now);
+      timerFill.style.width = `${Math.max(0, Math.min(100, (left / total) * 100))}%`;
+      timerFill.style.background = left < 450 ? '#ff5b6e' : '#ffd75e';
+    };
+  }
+
+  function buildPotatoPhone(mg, me) {
+    $('game-main').innerHTML = `
+      <div class="potato-phone">
+        <div class="arena-title">${esc(mg.name)}</div>
+        <div class="potato-lives" id="potato-lives">Élet: ●●</div>
+        <div class="potato-status" id="potato-status">Készülj…</div>
+        <div class="potato-fuse"><div id="potato-fuse-fill"></div></div>
+        <button id="potato-pass" class="btn btn-red potato-pass hidden">TOVÁBB!</button>
+        <div class="potato-msg" id="potato-msg"></div>
+        <div class="arena-hint">Ha nálad van a bomba, add tovább gyorsan!</div>
+      </div>`;
+    const livesEl = $('potato-lives');
+    const statusEl = $('potato-status');
+    const fuseFill = $('potato-fuse-fill');
+    const passBtn = $('potato-pass');
+    const msgEl = $('potato-msg');
+    let data = null;
+    let myLives = mg.startLives || 2;
+    let boomShownAt = 0;
+    const updateUi = (d) => {
+      data = d;
+      const holder = d.holderId ? state.players.find((p) => p.id === d.holderId) : null;
+      myLives = d.lives && d.lives[meId] !== undefined ? d.lives[meId] : myLives;
+      const maxL = mg.startLives || 2;
+      livesEl.textContent = `Élet: ${'●'.repeat(Math.max(0, myLives))}${'○'.repeat(Math.max(0, maxL - myLives))}`;
+      if (myLives <= 0) {
+        statusEl.textContent = 'Kiestél!';
+        passBtn.classList.add('hidden');
+      } else if (d.holderId === meId) {
+        statusEl.textContent = 'NÁLAD VAN A BOMBA!';
+        passBtn.classList.remove('hidden');
+      } else {
+        passBtn.classList.add('hidden');
+        statusEl.textContent = holder ? `${holder.name} tartja a bombát…` : 'Új bomba készül…';
+      }
+      if (d.explosion) {
+        boomShownAt = performance.now();
+        const victim = state.players.find((p) => p.id === d.explosion.playerId);
+        msgEl.textContent = `BUMM! ${victim ? victim.name : ''} kapott egy találatot`;
+      }
+    };
+    passBtn.addEventListener('pointerdown', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      const t = serverNow();
+      if (t < mg.startsAt) return;
+      if (!data || data.holderId !== meId) return;
+      socket.emit('mg:event', { kind: 'potatoPass' });
+    });
+    potatoUi = { onData: updateUi };
+    if (lastPotato) updateUi(lastPotato);
+    tickFn = (now) => {
+      if (boomShownAt && performance.now() - boomShownAt > 1400) {
+        boomShownAt = 0;
+        if (msgEl.textContent.startsWith('BUMM')) msgEl.textContent = '';
+      }
+      if (now < mg.startsAt) {
+        statusEl.textContent = 'Készülj…';
+        return;
+      }
+      if (!data) return;
+      if (data.holderId) {
+        const total = Math.max(1, data.fuseEndsAt - data.fuseStartAt);
+        const left = Math.max(0, data.fuseEndsAt - now);
+        fuseFill.style.width = `${Math.max(0, Math.min(100, (left / total) * 100))}%`;
+        fuseFill.style.background = left < 800 ? '#ff5b6e' : '#ffb347';
+      } else {
+        fuseFill.style.width = '0%';
+      }
+    };
+  }
+
+  function buildBulbPhone(mg, me) {
+    $('game-main').innerHTML = `
+      <div class="bulb-phone" id="bulb-phone">
+        <div class="bulb-top">
+          <span id="bulb-progress-text">0%</span>
+          <span id="bulb-punch-count">0 ütés</span>
+        </div>
+        <div class="bulb-track"><div class="bulb-track-fill" id="bulb-track-fill"></div><div class="bulb-runner-dot" id="bulb-runner-dot"></div></div>
+        <div class="bulb-alert hidden" id="bulb-alert">
+          <div class="bulb-alert-text">BOO TÁMAD! ÜSS!</div>
+          <div class="bulb-alert-bar"><div id="bulb-alert-fill"></div></div>
+        </div>
+        <div class="bulb-actions">
+          <button id="bulb-run" class="btn btn-primary bulb-run-btn">FUTÁS!</button>
+          <button id="bulb-punch" class="btn btn-red bulb-punch-btn">ÜTÉS!</button>
+        </div>
+        <div class="bulb-hint" id="bulb-hint">Koppints a FUTÁS-ra az előrehaladáshoz – és üss, ha Boo támad!</div>
+      </div>`;
+    const progressEl = $('bulb-progress-text');
+    const punchCountEl = $('bulb-punch-count');
+    const runnerDot = $('bulb-runner-dot');
+    const trackFill = $('bulb-track-fill');
+    const alertEl = $('bulb-alert');
+    const alertFill = $('bulb-alert-fill');
+    const runBtn = $('bulb-run');
+    const punchBtn = $('bulb-punch');
+    const hint = $('bulb-hint');
+    let currentAttack = null;
+    let completed = false;
+    const setProgress = (pos) => {
+      progressEl.textContent = `${Math.round(pos)}%`;
+      const pct = Math.max(0, Math.min(100, pos));
+      runnerDot.style.left = `${pct}%`;
+      trackFill.style.width = `${pct}%`;
+    };
+    const showAttack = (d) => {
+      if (completed) return;
+      currentAttack = {
+        id: d.attackId,
+        endsAtPerf: performance.now() + Math.max(0, d.endsAt - serverNow()),
+      };
+      alertEl.classList.remove('hidden');
+      punchBtn.classList.add('ready');
+      hint.textContent = 'BOO közeledik – nyomd meg az ÜTÉS-t időben!';
+      if (navigator.vibrate) {
+        try { navigator.vibrate([30, 40, 30]); } catch (_) {}
+      }
+    };
+    const hideAttack = () => {
+      currentAttack = null;
+      alertEl.classList.add('hidden');
+      punchBtn.classList.remove('ready');
+    };
+    bulbUi = {
+      attack: showAttack,
+      punch: (d) => {
+        if (d.playerId === meId) {
+          hideAttack();
+          hint.textContent = 'Szép ütés!';
+        }
+      },
+      stun: (d) => {
+        if (d.playerId === meId) {
+          hideAttack();
+          hint.textContent = 'Kábult vagy! Várj egy kicsit…';
+        }
+      },
+    };
+    runBtn.addEventListener('pointerdown', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (completed) return;
+      const t = serverNow();
+      if (t < mg.startsAt || t > mg.startsAt + mg.duration) return;
+      socket.emit('mg:event', { kind: 'run' });
+    });
+    punchBtn.addEventListener('pointerdown', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!currentAttack || completed) return;
+      socket.emit('mg:event', { kind: 'punch', attackId: currentAttack.id });
+    });
+    tickFn = (now) => {
+      if (now < mg.startsAt) {
+        hint.textContent = `Készülj… ${((mg.startsAt - now) / 1000).toFixed(1)}`;
+      }
+      if (currentAttack) {
+        const left = Math.max(0, currentAttack.endsAtPerf - performance.now());
+        const total = mg.attackWindowMs || 950;
+        alertFill.style.width = `${Math.max(0, Math.min(100, (left / total) * 100))}%`;
+        if (left <= 0) hideAttack();
+      }
+      if (tiltSnapPhone && tiltSnapPhone.lanes) {
+        const lane = tiltSnapPhone.lanes[me.id];
+        if (lane) {
+          setProgress(lane.pos);
+          punchCountEl.textContent = `${lane.punches} ütés`;
+          if (lane.finished) {
+            completed = true;
+            hideAttack();
+            progressEl.textContent = 'CÉL!';
+            runBtn.disabled = true;
+            punchBtn.disabled = true;
+            hint.textContent = `Célba értél ${(lane.finishMs / 1000).toFixed(1)} mp alatt!`;
+          } else if (lane.stunned) {
+            hint.textContent = 'Kábult vagy! Várj egy kicsit…';
+          } else if (!currentAttack && now >= mg.startsAt) {
+            hint.textContent = 'Koppints a FUTÁS-ra az előrehaladáshoz – és üss, ha Boo támad!';
+          }
+        }
+      }
+    };
+  }
+
   /* ---------- results / gameover ---------- */
 
   function renderResultsPhone(st, me) {
@@ -1268,6 +1890,38 @@
   socket.on('mg:reactionReveal', (d) => {
     syncClock(d.serverNow);
     if (reactionUi) reactionUi.onReveal(d);
+  });
+
+  socket.on('mg:flagRound', (d) => {
+    syncClock(d.serverNow);
+    lastFlagRound = d;
+    lastFlagReveal = null;
+    if (flagUi) flagUi.onRound(d);
+  });
+
+  socket.on('mg:flagReveal', (d) => {
+    syncClock(d.serverNow);
+    lastFlagReveal = d;
+    if (flagUi) flagUi.onReveal(d);
+  });
+
+  socket.on('mg:potato', (d) => {
+    syncClock(d.serverNow);
+    lastPotato = d;
+    if (potatoUi) potatoUi.onData(d);
+  });
+
+  socket.on('mg:tug', (d) => {
+    syncClock(d.serverNow);
+    lastTug = d;
+  });
+
+  socket.on('mg:bulb', (d) => {
+    syncClock(d.serverNow);
+    if (!bulbUi) return;
+    if (d.type === 'attack' && d.playerId === meId) bulbUi.attack(d);
+    else if (d.type === 'punch') bulbUi.punch(d);
+    else if (d.type === 'stun') bulbUi.stun(d);
   });
 
   /* ---------- frame loop ---------- */

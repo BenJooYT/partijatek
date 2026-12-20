@@ -493,6 +493,11 @@
   let tiltSnap = null;
   let reactionRound = null;
   let reactionReveal = null;
+  let flagRoundData = null;
+  let flagRevealData = null;
+  let potatoData = null;
+  let tugData = null;
+  let bulbPunches = [];
 
   function resetMgEvents() {
     mashCounts = {};
@@ -502,6 +507,11 @@
     tiltSnap = null;
     reactionRound = null;
     reactionReveal = null;
+    flagRoundData = null;
+    flagRevealData = null;
+    potatoData = null;
+    tugData = null;
+    bulbPunches = [];
   }
 
   function clearArena() {
@@ -1122,6 +1132,719 @@
     }
   }
 
+  function setupCanvasArena(mg, drawFn) {
+    arenaEl.innerHTML = '<canvas id="mg-canvas" class="tilt-canvas"></canvas>';
+    const canvas = $('mg-canvas');
+    const ctx = canvas.getContext('2d');
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(200, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    arenaCleanup.push(() => window.removeEventListener('resize', resize));
+    arena = {
+      tick(now) {
+        setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
+        drawFn(now, ctx, canvas);
+      },
+    };
+  }
+
+  function drawCountdownOverlay(ctx, W, H, now, startsAt) {
+    if (now < startsAt) {
+      ctx.fillStyle = 'rgba(5,8,22,0.62)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#35e0ff';
+      ctx.font = '900 64px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(Math.max(1, Math.ceil((startsAt - now) / 1000))), W / 2, H / 2);
+    }
+  }
+
+  function buildBumperArena(st, mg) {
+    setupCanvasArena(mg, (now, ctx, canvas) => drawBumper(now, ctx, canvas, st, mg));
+  }
+
+  function drawBumper(now, ctx, canvas, st, mg) {
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    if (!W || !H) return;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#070c22';
+    ctx.fillRect(0, 0, W, H);
+    const snap = tiltSnap;
+    const c = mg.constants || { ballR: 0.085, ringStart: 1 };
+    const cx = W / 2;
+    const cy = H / 2 + 4;
+    const scale = Math.min(W * 0.43, H * 0.43);
+    const ringR = (snap && snap.ringRadius ? snap.ringRadius : c.ringStart) * scale;
+    const grad = ctx.createRadialGradient(cx, cy, ringR * 0.05, cx, cy, ringR);
+    grad.addColorStop(0, mg.type === 'brawl' ? '#3b2552' : '#222b66');
+    grad.addColorStop(0.72, mg.type === 'brawl' ? '#231a44' : '#141c45');
+    grad.addColorStop(1, '#0a102c');
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = mg.type === 'brawl' ? '#ff7aa8' : '#ffd75e';
+    ctx.shadowColor = mg.type === 'brawl' ? 'rgba(255,122,168,0.6)' : 'rgba(255,215,94,0.55)';
+    ctx.shadowBlur = 22;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringR * 0.55, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (snap && snap.lanes) {
+      const ageSec = Math.max(0, Math.min(0.15, (performance.now() - snap.recvPerf) / 1000));
+      const R = Math.max(14, c.ballR * scale);
+      for (const p of st.players) {
+        const l = snap.lanes[p.id];
+        if (!l || !l.alive) continue;
+        const x = cx + (l.x + l.vx * ageSec) * scale;
+        const y = cy + (l.y + l.vy * ageSec) * scale;
+        const color = COLORS[p.colorIndex] || '#888';
+        ctx.save();
+        if (l.boost) {
+          ctx.shadowColor = color;
+          ctx.shadowBlur = 28;
+        }
+        ctx.beginPath();
+        ctx.arc(x, y, R, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.arc(x - R * 0.3, y - R * 0.35, R * 0.28, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.round(R * 0.95)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText((p.name[0] || '?').toUpperCase(), x, y + 1);
+      }
+    }
+    drawCountdownOverlay(ctx, W, H, now, mg.startsAt);
+  }
+
+  function buildTipsyArena(st, mg) {
+    setupCanvasArena(mg, (now, ctx, canvas) => drawTipsy(now, ctx, canvas, st, mg));
+  }
+
+  function drawTipsy(now, ctx, canvas, st, mg) {
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    if (!W || !H) return;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#070c22';
+    ctx.fillRect(0, 0, W, H);
+    const snap = tiltSnap;
+    const players = st.players;
+    const GRID = mg.grid || 4;
+    const n = Math.max(1, players.length);
+    const cols = Math.min(4, n);
+    const rows = Math.ceil(n / cols);
+    const pad = 14;
+    const cellW = (W - pad * (cols + 1)) / cols;
+    const cellH = (H - pad * (rows + 1)) / rows;
+    const ageSec = snap ? Math.max(0, Math.min(0.15, (performance.now() - snap.recvPerf) / 1000)) : 0;
+    players.forEach((p, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const px = pad + col * (cellW + pad);
+      const py = pad + row * (cellH + pad);
+      const lane = snap && snap.lanes ? snap.lanes[p.id] : null;
+      const color = COLORS[p.colorIndex] || '#888';
+      roundRect(ctx, px, py, cellW, cellH, 14);
+      ctx.fillStyle = 'rgba(255,255,255,0.045)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = lane && lane.done ? '#34d399' : 'rgba(255,255,255,0.12)';
+      ctx.stroke();
+      const headH = Math.min(34, cellH * 0.13);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(px + 16, py + headH / 2 + 4, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f4f6ff';
+      ctx.font = `800 ${Math.max(12, Math.min(18, cellH * 0.07))}px system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const maxChars = Math.max(4, Math.floor((cellW - 90) / 10));
+      const nm = p.name.length > maxChars ? p.name.slice(0, maxChars - 1) + '…' : p.name;
+      ctx.fillText(nm, px + 30, py + headH / 2 + 4);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = lane && lane.done ? '#34d399' : '#ffd75e';
+      ctx.fillText(lane ? `${lane.count}/${GRID * GRID}` : `0/${GRID * GRID}`, px + cellW - 12, py + headH / 2 + 4);
+
+      const gridTop = py + headH + 10;
+      const availW = cellW - 24;
+      const availH = cellH - headH - 22;
+      const side = Math.max(40, Math.min(availW, availH));
+      const gx0 = px + (cellW - side) / 2;
+      const gy0 = gridTop + Math.max(0, (availH - side) / 2);
+      const gap = 4;
+      const tile = (side - gap * (GRID - 1)) / GRID;
+      for (let t = 0; t < GRID * GRID; t++) {
+        const tc = t % GRID;
+        const tr = Math.floor(t / GRID);
+        const tx = gx0 + tc * (tile + gap);
+        const ty = gy0 + tr * (tile + gap);
+        const uncovered = lane && (lane.mask & (1 << t));
+        roundRect(ctx, tx, ty, tile, tile, 5);
+        if (uncovered) {
+          ctx.fillStyle = (tc + tr) % 2 ? '#ffd75e' : '#ffb347';
+          ctx.fill();
+          ctx.fillStyle = 'rgba(27,33,69,0.75)';
+          ctx.beginPath();
+          ctx.arc(tx + tile / 2, ty + tile / 2, tile * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = '#1b2452';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.16)';
+          ctx.font = `800 ${Math.round(tile * 0.45)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('?', tx + tile / 2, ty + tile / 2 + 1);
+        }
+      }
+      if (lane) {
+        const lx = Math.max(-1, Math.min(1, lane.x + (lane.vx || 0) * ageSec));
+        const ly = Math.max(-1, Math.min(1, lane.y + (lane.vy || 0) * ageSec));
+        const sx = gx0 + ((lx + 1) / 2) * side;
+        const sy = gy0 + ((ly + 1) / 2) * side;
+        ctx.beginPath();
+        ctx.arc(sx, sy, Math.max(7, tile * 0.26), 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        if (lane.done) {
+          roundRect(ctx, px, py, cellW, cellH, 14);
+          ctx.fillStyle = 'rgba(5,8,22,0.5)';
+          ctx.fill();
+          ctx.fillStyle = '#7dffa0';
+          ctx.font = `900 ${Math.max(20, Math.min(34, cellH * 0.14))}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`KÉSZ ${(lane.doneMs / 1000).toFixed(1)} mp`, px + cellW / 2, py + cellH / 2);
+        }
+      }
+    });
+    drawCountdownOverlay(ctx, W, H, now, mg.startsAt);
+  }
+
+  function buildBagArena(st, mg) {
+    setupCanvasArena(mg, (now, ctx, canvas) => drawBag(now, ctx, canvas, st, mg));
+  }
+
+  function drawBag(now, ctx, canvas, st, mg) {
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    if (!W || !H) return;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#070c22';
+    ctx.fillRect(0, 0, W, H);
+    const snap = tiltSnap;
+    const c = mg.constants || { arenaR: 0.9, escapeNeed: 3 };
+    const cx = W / 2;
+    const cy = H / 2;
+    const scale = Math.min(W * 0.43, H * 0.43);
+    const arenaR = (c.arenaR || 0.9) * scale;
+    const grad = ctx.createRadialGradient(cx, cy, arenaR * 0.05, cx, cy, arenaR);
+    grad.addColorStop(0, '#2f2359');
+    grad.addColorStop(0.75, '#1c1740');
+    grad.addColorStop(1, '#0b0d24');
+    ctx.beginPath();
+    ctx.arc(cx, cy, arenaR, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#b08cff';
+    ctx.shadowColor = 'rgba(176,140,255,0.5)';
+    ctx.shadowBlur = 18;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    if (snap && snap.lanes) {
+      const ageSec = Math.max(0, Math.min(0.15, (performance.now() - snap.recvPerf) / 1000));
+      const posOf = (l) => ({ x: cx + (l.x + l.vx * ageSec) * scale, y: cy + (l.y + l.vy * ageSec) * scale });
+      ctx.save();
+      ctx.setLineDash([10, 8]);
+      ctx.lineDashOffset = -(performance.now() / 40) % 18;
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#ff7aa8';
+      for (const p of st.players) {
+        const l = snap.lanes[p.id];
+        if (!l || l.grabId === null || l.grabId === undefined) continue;
+        const v = snap.lanes[l.grabId];
+        if (!v) continue;
+        const a = posOf(l);
+        const b = posOf(v);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const R = Math.max(16, 0.07 * scale);
+      for (const p of st.players) {
+        const l = snap.lanes[p.id];
+        if (!l) continue;
+        const pos = posOf(l);
+        const color = COLORS[p.colorIndex] || '#888';
+        ctx.save();
+        if (l.flash) {
+          ctx.shadowColor = '#ffd75e';
+          ctx.shadowBlur = 26;
+        }
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, R, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+        if (l.grabbedBy) {
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, R + 8, 0, Math.PI * 2);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#ff5b6e';
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.round(R * 0.95)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText((p.name[0] || '?').toUpperCase(), pos.x, pos.y + 1);
+        ctx.font = '800 15px system-ui, sans-serif';
+        ctx.fillStyle = '#f4f6ff';
+        ctx.fillText(p.name, pos.x, pos.y - R - 16);
+        ctx.fillStyle = '#ffd75e';
+        ctx.fillText(`${l.coins} érme`, pos.x, pos.y + R + 18);
+        if (l.grabbedBy) {
+          const need = c.escapeNeed || 3;
+          for (let k = 0; k < need; k++) {
+            ctx.beginPath();
+            ctx.arc(pos.x - ((need - 1) * 12) / 2 + k * 12, pos.y - R - 36, 4.5, 0, Math.PI * 2);
+            ctx.fillStyle = k < (l.escape || 0) ? '#ff8a96' : 'rgba(255,255,255,0.22)';
+            ctx.fill();
+          }
+        }
+      }
+    }
+    drawCountdownOverlay(ctx, W, H, now, mg.startsAt);
+  }
+
+  function buildBulbArena(st, mg) {
+    setupCanvasArena(mg, (now, ctx, canvas) => drawBulb(now, ctx, canvas, st, mg));
+  }
+
+  function drawBulb(now, ctx, canvas, st, mg) {
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    if (!W || !H) return;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#070c22';
+    ctx.fillRect(0, 0, W, H);
+    const snap = tiltSnap;
+    const players = st.players;
+    const n = Math.max(1, players.length);
+    const padTop = 4;
+    const laneH = (H - padTop * 2) / n;
+    const x0 = W * 0.19;
+    const x1 = W * 0.9;
+    const attacks = (snap && snap.attacks) || [];
+    players.forEach((p, i) => {
+      const py = padTop + i * laneH;
+      const midY = py + laneH / 2;
+      const lane = snap && snap.lanes ? snap.lanes[p.id] : null;
+      const color = COLORS[p.colorIndex] || '#888';
+      if (i % 2 === 0) {
+        ctx.fillStyle = 'rgba(255,255,255,0.025)';
+        ctx.fillRect(0, py, W, laneH);
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(0, py);
+      ctx.lineTo(W, py);
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(18, midY - 7, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f4f6ff';
+      ctx.font = `800 ${Math.max(12, Math.min(17, laneH * 0.2))}px system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const room = x0 - 40;
+      const chars = Math.max(3, Math.floor(room / 10));
+      const nm = p.name.length > chars ? p.name.slice(0, chars - 1) + '…' : p.name;
+      ctx.fillText(nm, 30, midY - 7);
+      ctx.fillStyle = '#9aa4c7';
+      ctx.font = `700 ${Math.max(10, Math.min(14, laneH * 0.16))}px system-ui, sans-serif`;
+      ctx.fillText(lane ? `${Math.round(lane.pos)}% · ${lane.punches} ütés` : '0%', 12, midY + 13);
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x0, midY);
+      ctx.lineTo(x1, midY);
+      ctx.stroke();
+
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,215,94,0.8)';
+      ctx.shadowBlur = 18;
+      ctx.fillStyle = '#ffd75e';
+      ctx.beginPath();
+      ctx.arc(x1, midY, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.fillStyle = '#9aa4c7';
+      ctx.fillRect(x1 - 4, midY + 9, 8, 6);
+
+      const R = Math.max(13, Math.min(21, laneH * 0.3));
+      const rx = x0 + (lane ? Math.max(0, Math.min(100, lane.pos)) / 100 : 0) * (x1 - x0);
+      if (lane) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x0, midY);
+        ctx.lineTo(rx, midY);
+        ctx.stroke();
+        const shake = lane.stunned ? Math.sin(now / 28) * 3 : 0;
+        ctx.save();
+        if (lane.stunned) {
+          ctx.shadowColor = '#b08cff';
+          ctx.shadowBlur = 22;
+        }
+        ctx.beginPath();
+        ctx.arc(rx + shake, midY, R, 0, Math.PI * 2);
+        ctx.fillStyle = lane.stunned ? '#6f5bd6' : color;
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.round(R * 0.95)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lane.finished ? '✓' : (p.name[0] || '?').toUpperCase(), rx + shake, midY + 1);
+        if (lane.finished) {
+          ctx.fillStyle = '#7dffa0';
+          ctx.font = '800 13px system-ui, sans-serif';
+          ctx.fillText('CÉL!', rx, midY - R - 12);
+        }
+        const atk = attacks.find((a) => a.playerId === p.id);
+        if (atk) {
+          const left = Math.max(0, atk.endsAt - now);
+          const pulse = 1 + 0.18 * Math.sin(now / 70);
+          ctx.beginPath();
+          ctx.arc(rx + shake, midY, (R + 9) * pulse, 0, Math.PI * 2);
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#ff5b6e';
+          ctx.stroke();
+          const bx = rx + shake;
+          const by = midY - R - 20 + Math.sin(now / 100) * 3;
+          ctx.fillStyle = '#f4f6ff';
+          ctx.beginPath();
+          ctx.arc(bx, by, 11, Math.PI, 0);
+          ctx.lineTo(bx + 11, by + 12);
+          ctx.lineTo(bx + 6, by + 8);
+          ctx.lineTo(bx + 2, by + 12);
+          ctx.lineTo(bx - 3, by + 8);
+          ctx.lineTo(bx - 7, by + 12);
+          ctx.lineTo(bx - 11, by + 8);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#1b1233';
+          ctx.beginPath();
+          ctx.arc(bx - 4, by - 2, 2.2, 0, Math.PI * 2);
+          ctx.arc(bx + 4, by - 2, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          if (left < 320) {
+            ctx.fillStyle = '#ff8a96';
+            ctx.font = '900 14px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('!', bx, by - 18);
+          }
+        }
+      }
+      const perfNow = performance.now();
+      for (const fx of bulbPunches) {
+        if (fx.playerId !== p.id) continue;
+        const age = perfNow - fx.perf;
+        if (age > 360) continue;
+        const alpha = 1 - age / 360;
+        ctx.fillStyle = `rgba(255,215,94,${alpha.toFixed(3)})`;
+        ctx.font = '900 20px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('PUM!', rx, midY - R - 16 - age * 0.04);
+      }
+    });
+    drawCountdownOverlay(ctx, W, H, now, mg.startsAt);
+  }
+
+  function buildTugArena(st, mg) {
+    const teams = mg.teams || {};
+    const chips = (list) =>
+      list
+        .map(
+          (p) =>
+            `<div class="tug-chip"><span class="dot" style="background:${COLORS[p.colorIndex] || '#888'}"></span><span>${esc(p.name)}</span></div>`
+        )
+        .join('');
+    const left = st.players.filter((p) => teams[p.id] === 0);
+    const right = st.players.filter((p) => teams[p.id] === 1);
+    arenaEl.innerHTML = `
+      <div class="tug-stage">
+        <div class="tug-team tug-left">
+          <div class="tug-team-title">Bal csapat</div>
+          <div class="tug-members">${chips(left)}</div>
+          <div class="tug-pulls" id="tug-left-pulls">0 húzás</div>
+        </div>
+        <div class="tug-center">
+          <div class="tug-rope">
+            <div class="tug-center-line"></div>
+            <div class="tug-knot" id="tug-knot"></div>
+          </div>
+          <div class="tug-caption">Húzd át a kötelet a saját oldaladra!</div>
+        </div>
+        <div class="tug-team tug-right">
+          <div class="tug-team-title">Jobb csapat</div>
+          <div class="tug-members">${chips(right)}</div>
+          <div class="tug-pulls" id="tug-right-pulls">0 húzás</div>
+        </div>
+      </div>`;
+    const knot = $('tug-knot');
+    const lp = $('tug-left-pulls');
+    const rp = $('tug-right-pulls');
+    arena = {
+      tick(now) {
+        setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
+        const d = tugData;
+        const pos = d ? d.pos : 0;
+        if (knot) knot.style.left = `${(50 - pos * 36).toFixed(2)}%`;
+        if (lp) lp.textContent = `${d ? d.teamPulls[0] : 0} húzás`;
+        if (rp) rp.textContent = `${d ? d.teamPulls[1] : 0} húzás`;
+      },
+    };
+  }
+
+  function buildFlagArena(st, mg) {
+    arenaEl.innerHTML = `
+      <div class="flag-stage">
+        <div class="flag-round" id="flag-round-label">Készülj…</div>
+        <div class="flag-pole-wrap">
+          <div class="flag-pole"></div>
+          <div class="flag-cloth" id="flag-cloth"></div>
+        </div>
+        <div class="flag-caption" id="flag-caption">Figyeld a zászlót, és nyomd meg a színét a telefonodon!</div>
+        <div class="flag-lives" id="flag-lives"></div>
+      </div>`;
+    arena = {
+      tick(now) {
+        const r = flagRoundData;
+        if (!r) {
+          setMGTimer(now, mg.startsAt, mg.startsAt);
+          return;
+        }
+        if (now <= r.endsAt) {
+          setMGTimer(now, r.serverNow, r.endsAt);
+        } else {
+          $('mg-timer-text').textContent = '';
+          $('mg-timer-fill').style.width = '0%';
+        }
+      },
+    };
+    updateFlagArena();
+  }
+
+  function updateFlagArena() {
+    const cloth = $('flag-cloth');
+    const roundLbl = $('flag-round-label');
+    const caption = $('flag-caption');
+    const livesEl = $('flag-lives');
+    if (!cloth || !roundLbl || !livesEl) return;
+    const r = flagRoundData;
+    const rv = flagRevealData;
+    if (r) {
+      cloth.style.background = r.color.hex;
+      roundLbl.textContent = `${r.round} / ${r.total}. kör`;
+    }
+    if (caption) {
+      caption.textContent = rv
+        ? `A zászló színe: ${rv.color.name.toUpperCase()}`
+        : 'Figyeld a zászlót, és nyomd meg a színét a telefonodon!';
+    }
+    const lives = (rv && rv.lives) || (r && r.lives);
+    if (lives && state) {
+      const maxLives = (state.minigame && state.minigame.maxLives) || 3;
+      const html = state.players
+        .map((p) => {
+          const lv = lives[p.id] !== undefined ? lives[p.id] : maxLives;
+          const pips = Array.from({ length: maxLives }, (_, i) => `<span class="flag-pip ${i < lv ? 'on' : ''}"></span>`).join('');
+          return `<span class="flag-life-chip ${lv <= 0 ? 'out' : ''}"><span class="dot" style="background:${COLORS[p.colorIndex] || '#888'}"></span><span>${esc(p.name)}</span><span class="flag-pips">${pips}</span></span>`;
+        })
+        .join('');
+      setHTML(livesEl, html);
+    }
+  }
+
+  function buildPotatoArena(st, mg) {
+    setupCanvasArena(mg, (now, ctx, canvas) => drawPotato(now, ctx, canvas, st, mg));
+  }
+
+  function drawPotato(now, ctx, canvas, st, mg) {
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    if (!W || !H) return;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#070c22';
+    ctx.fillRect(0, 0, W, H);
+    const players = st.players;
+    const n = Math.max(1, players.length);
+    const cx = W / 2;
+    const cy = H / 2;
+    const R = Math.min(W * 0.3, H * 0.29);
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * 0.75, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    const d = potatoData;
+    players.forEach((p, i) => {
+      const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+      const sx = cx + Math.cos(ang) * R;
+      const sy = cy + Math.sin(ang) * R;
+      const lv = d && d.lives && d.lives[p.id] !== undefined ? d.lives[p.id] : mg.startLives;
+      const out = lv <= 0;
+      const color = COLORS[p.colorIndex] || '#888';
+      const r = Math.max(24, Math.min(42, R * 0.17));
+      ctx.save();
+      ctx.globalAlpha = out ? 0.32 : 1;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `900 ${Math.round(r * 0.9)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText((p.name[0] || '?').toUpperCase(), sx, sy + 1);
+      ctx.fillStyle = '#f4f6ff';
+      ctx.font = '800 15px system-ui, sans-serif';
+      ctx.fillText(p.name, sx, sy + r + 16);
+      for (let k = 0; k < (mg.startLives || 2); k++) {
+        ctx.beginPath();
+        ctx.arc(sx - ((mg.startLives - 1) * 7) + k * 14, sy + r + 30, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = k < lv ? '#ffd75e' : 'rgba(255,255,255,0.18)';
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (d && d.holderId === p.id && !d.explosion) {
+        const frac = d.fuseEndsAt && d.fuseEndsAt > d.fuseStartAt
+          ? Math.max(0, Math.min(1, (d.fuseEndsAt - now) / (d.fuseEndsAt - d.fuseStartAt)))
+          : 0;
+        const br = r * 0.58 * (1 + 0.05 * Math.sin(now / 90));
+        ctx.beginPath();
+        ctx.arc(sx, sy, r + 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+        ctx.lineWidth = 5;
+        ctx.strokeStyle = '#ff8a96';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sx, sy, br, 0, Math.PI * 2);
+        ctx.fillStyle = '#1b1233';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#000000';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(sx - br * 0.3, sy - br * 0.3, br * 0.2, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fill();
+        const fuseLen = br * 0.9;
+        ctx.strokeStyle = '#d9b26a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(sx + br * 0.25, sy - br * 0.85);
+        ctx.quadraticCurveTo(sx + br * 0.9, sy - br * 1.3, sx + br * 0.6, sy - br * 1.65);
+        ctx.stroke();
+        const sparkR = 4 + 2 * Math.abs(Math.sin(now / 45));
+        ctx.beginPath();
+        ctx.arc(sx + br * 0.6, sy - br * 1.65, sparkR, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffb347';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(sx + br * 0.6, sy - br * 1.65, sparkR * 0.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#fff3c4';
+        ctx.fill();
+      }
+      if (d && d.explosion && d.explosion.playerId === p.id) {
+        const age = now - d.serverNow;
+        if (age >= 0 && age < 750) {
+          const k = 1 - age / 750;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, k);
+          ctx.strokeStyle = '#ffd75e';
+          ctx.lineWidth = 5;
+          for (let ray = 0; ray < 10; ray++) {
+            const a2 = (ray / 10) * Math.PI * 2;
+            const r1 = r * (1.15 + (1 - k) * 0.9);
+            const r2 = r * (1.5 + (1 - k) * 1.4);
+            ctx.beginPath();
+            ctx.moveTo(sx + Math.cos(a2) * r1, sy + Math.sin(a2) * r1);
+            ctx.lineTo(sx + Math.cos(a2) * r2, sy + Math.sin(a2) * r2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#ff8a96';
+          ctx.font = `900 ${Math.round(r * 0.9)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('BUMM!', sx, sy);
+          ctx.restore();
+        }
+      }
+    });
+    if (d && d.gapUntil > 0 && now < d.gapUntil) {
+      ctx.fillStyle = '#ffe9a8';
+      ctx.font = '800 24px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Új bomba készül…', cx, cy);
+    }
+    drawCountdownOverlay(ctx, W, H, now, mg.startsAt);
+  }
+
   function buildArenaFor(st, mg) {
     if (mg.type === 'mash') buildMashArena(st, mg);
     else if (mg.type === 'timing') buildTimingArena(st, mg);
@@ -1132,6 +1855,13 @@
     else if (mg.type === 'mole') buildMoleArena(st, mg);
     else if (mg.type === 'gesture') buildGestureArena(st, mg);
     else if (mg.type === 'catch') buildCatchArena(st, mg);
+    else if (mg.type === 'bumper' || mg.type === 'brawl') buildBumperArena(st, mg);
+    else if (mg.type === 'flag') buildFlagArena(st, mg);
+    else if (mg.type === 'potato') buildPotatoArena(st, mg);
+    else if (mg.type === 'tipsy') buildTipsyArena(st, mg);
+    else if (mg.type === 'bag') buildBagArena(st, mg);
+    else if (mg.type === 'tug') buildTugArena(st, mg);
+    else if (mg.type === 'bulb') buildBulbArena(st, mg);
   }
 
   function renderMinigame(st) {
@@ -1202,6 +1932,37 @@
   socket.on('mg:snapshot', (d) => {
     syncClock(d.serverNow);
     tiltSnap = { ...d, recvPerf: performance.now() };
+  });
+
+  socket.on('mg:flagRound', (d) => {
+    syncClock(d.serverNow);
+    flagRoundData = d;
+    flagRevealData = null;
+    if (mgKey && mgKey.startsWith('flag:')) updateFlagArena();
+  });
+
+  socket.on('mg:flagReveal', (d) => {
+    syncClock(d.serverNow);
+    flagRevealData = d;
+    if (mgKey && mgKey.startsWith('flag:')) updateFlagArena();
+  });
+
+  socket.on('mg:potato', (d) => {
+    syncClock(d.serverNow);
+    potatoData = d;
+  });
+
+  socket.on('mg:tug', (d) => {
+    syncClock(d.serverNow);
+    tugData = d;
+  });
+
+  socket.on('mg:bulb', (d) => {
+    syncClock(d.serverNow);
+    if (d && d.type === 'punch') {
+      bulbPunches.push({ playerId: d.playerId, perf: performance.now() });
+      if (bulbPunches.length > 24) bulbPunches.shift();
+    }
   });
 
   socket.on('state', (st) => {

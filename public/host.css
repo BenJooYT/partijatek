@@ -1151,6 +1151,235 @@ body.host {
   max-width: 80%;
 }
 
+/* ---------- TUG O' WAR ---------- */
+
+.tug-stage {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 1.5vw;
+  width: 100%;
+  padding: 1vh 0.5vw;
+}
+
+.tug-team {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2vh;
+  border-radius: 22px;
+  padding: 1.5vh 1vw;
+  border: 2px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.tug-left {
+  border-color: rgba(53, 224, 255, 0.35);
+  background: linear-gradient(180deg, rgba(53, 224, 255, 0.12), rgba(53, 224, 255, 0.02));
+}
+
+.tug-right {
+  border-color: rgba(255, 122, 168, 0.35);
+  background: linear-gradient(180deg, rgba(255, 122, 168, 0.12), rgba(255, 122, 168, 0.02));
+}
+
+.tug-team-title {
+  font-size: clamp(16px, 1.6vw, 28px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.tug-left .tug-team-title {
+  color: var(--cyan);
+}
+
+.tug-right .tug-team-title {
+  color: #ff7aa8;
+}
+
+.tug-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.tug-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  font-weight: 800;
+  font-size: clamp(13px, 1.2vw, 20px);
+}
+
+.tug-pulls {
+  font-size: clamp(18px, 2vw, 34px);
+  font-weight: 900;
+  color: #ffe9a8;
+}
+
+.tug-center {
+  flex: 1.4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2vh;
+}
+
+.tug-rope {
+  position: relative;
+  width: 86%;
+  height: 26px;
+  border-radius: 999px;
+  background: repeating-linear-gradient(90deg, #b98a4a 0 14px, #8e6531 14px 28px);
+  box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.25), 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.tug-center-line {
+  position: absolute;
+  left: 50%;
+  top: -24px;
+  bottom: -24px;
+  width: 4px;
+  margin-left: -2px;
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 2px;
+}
+
+.tug-knot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #ffb347 65%, #d97706);
+  border: 4px solid #fff;
+  box-shadow: 0 0 24px rgba(255, 179, 71, 0.7);
+  transition: left 0.1s linear;
+}
+
+.tug-caption {
+  color: var(--muted);
+  font-size: clamp(14px, 1.4vw, 24px);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- FLAG (Shy Guy Says) ---------- */
+
+.flag-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.6vh;
+  width: 100%;
+}
+
+.flag-round {
+  font-size: clamp(15px, 1.5vw, 24px);
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.flag-pole-wrap {
+  display: flex;
+  align-items: flex-start;
+}
+
+.flag-pole {
+  width: 14px;
+  height: clamp(140px, 24vh, 260px);
+  border-radius: 7px;
+  background: linear-gradient(90deg, #d9b26a, #8e6531);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.flag-cloth {
+  width: clamp(230px, 34vh, 400px);
+  height: clamp(130px, 19vh, 210px);
+  margin-top: 14px;
+  border-radius: 6px 26px 26px 6px;
+  background: #888;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 6px rgba(255, 255, 255, 0.18);
+  transform-origin: left center;
+  animation: flagWave 1.4s ease-in-out infinite alternate;
+  transition: background 0.12s;
+}
+
+.flag-caption {
+  color: #ffe9a8;
+  font-size: clamp(15px, 1.5vw, 26px);
+  font-weight: 800;
+  text-align: center;
+  max-width: 90%;
+  min-height: 1.4em;
+}
+
+.flag-lives {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  justify-content: center;
+  max-width: 92%;
+}
+
+.flag-life-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--line);
+  font-weight: 800;
+  font-size: clamp(13px, 1.2vw, 20px);
+  transition: opacity 0.2s;
+}
+
+.flag-life-chip.out {
+  opacity: 0.35;
+}
+
+.flag-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.flag-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.flag-pip.on {
+  background: #ff5b6e;
+  box-shadow: 0 0 8px rgba(255, 91, 110, 0.7);
+}
+
+@keyframes flagWave {
+  from {
+    transform: rotate(-1.6deg) skewY(-1.5deg);
+  }
+  to {
+    transform: rotate(1.8deg) skewY(1.8deg);
+  }
+}
+
 /* ---------- RESULTS ---------- */
 
 #screen-results {

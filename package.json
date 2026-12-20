@@ -1,6 +1,6 @@
 {
   "name": "partijatek",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
   "description": "PartiMánia – LAN party game, TV + phones (Hungarian)",
   "main": "server.js",

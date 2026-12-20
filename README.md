@@ -8,12 +8,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.3.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.3.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.3.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.3.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.3.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.3.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.4.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.4.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.4.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.4.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.4.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.4.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -80,6 +80,14 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
 | **Vakondütés** | Üsd meg a felbukkanó vakondokat 10 másodperc alatt | érintés |
 | **Ujjtorna** | Kövesd a nyilakat: húzd az ujjad a jelzett irányba, vagy koppints – az idő számít, rossz mozdulat = +0,5 mp | érintés (húzás) |
 | **Csillagfogó** | Döntsd a telefont, és kapd el a hulló csillagokat – kerüld a bombákat | giroszkóp (vagy ujjal húzható sáv) |
+| **Buborékbunyó** | Lökd ki a többieket a ringből – maradj utolsóként a porondon | virtuális joystick |
+| **Pörgős bunyó** | Töltsd fel a lökést, és zúdítsd a többiekre – maradj a ringben | joystick + tölthető lökés gomb |
+| **Zászlóparancs** | Figyeld a tévét, és nyomd meg a zászló színét – aki hibázik vagy elkésik, életet veszít | érintés (4 színes gomb) |
+| **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban | érintés (nagy TOVÁBB gomb) |
+| **Billegő bajnokság** | Döntsd a keretet, görgesd a teknőst, és fedd fel az összes lapot elsőként | virtuális joystick |
+| **Zsákmányfogó** | Vedd célba a többieket, lopj érmét, és rázd le, aki megfogott | joystick + MEGRAGAD / SZABADULJ |
+| **Kötélhúzás** | Húzd át a kötelet a saját oldaladra a csapatoddal | érintés (HÚZD! gomb) |
+| **Izzófutás** | Fuss az izzóval a szellemek elől a foglalatig – üss, ha Boo támad | érintés (FUTÁS! / ÜTÉS!) |
 
 A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a telefont, amíg a visszaszámlálás tart. Ha a mozgásérzékelő nem érhető el, az alsó sávon ujjal is lehet irányítani.
 
@@ -87,7 +95,7 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 
 - `server.js` – HTTPS szerver, szobák, Socket.IO események
 - `game.js` – szoba-/körlogika, pálya, szerencsekártyák, pontozás
-- `minigames.js` – a kilenc minijáték szerveroldali logikája (a reakcióidős játékok mérése kliensoldali)
+- `minigames.js` – a tizenhét minijáték szerveroldali logikája (a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)
 - `public/host.html`, `host.js`, `host.css` – TV oldal
 - `public/play.html`, `player.js`, `player.css` – telefon kontroller
 - `public/common.css` – közös stílusok

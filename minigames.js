@@ -37,6 +37,38 @@ const MINIGAMES = {
     name: 'Csillagfogó',
     desc: 'Döntsd a telefont, és kapd el a hulló csillagokat – kerüld a bombákat!',
   },
+  bumper: {
+    name: 'Buborékbunyó',
+    desc: 'Lökd ki a többieket a ringből – maradj utolsóként a porondon!',
+  },
+  brawl: {
+    name: 'Pörgős bunyó',
+    desc: 'Töltsd fel a lökést, és zúdítsd a többiekre – maradj a ringben!',
+  },
+  flag: {
+    name: 'Zászlóparancs',
+    desc: 'Figyeld a tévét, és nyomd meg a zászló színét – aki hibázik vagy elkésik, életet veszít!',
+  },
+  potato: {
+    name: 'Forró krumpli',
+    desc: 'Add tovább a bombát, mielőtt rajtad robban!',
+  },
+  tipsy: {
+    name: 'Billegő bajnokság',
+    desc: 'Döntsd a keretet, görgesd a teknőst, és fedd fel az összes lapot elsőként!',
+  },
+  bag: {
+    name: 'Zsákmányfogó',
+    desc: 'Vedd célba a többieket, lopj érmét, és rázd le, aki megfogott!',
+  },
+  tug: {
+    name: 'Kötélhúzás',
+    desc: 'Húzd át a kötelet a saját oldaladra a csapatoddal!',
+  },
+  bulb: {
+    name: 'Izzófutás',
+    desc: 'Fuss az izzóval a szellemek elől a foglalatig – üss, ha Boo támad!',
+  },
 };
 
 const COLOR_PALETTE = [
@@ -795,6 +827,1031 @@ function startCatch(room) {
   room.broadcast();
 }
 
+const FLAG_COLORS = [
+  { id: 'piros', name: 'Piros', hex: '#e53935' },
+  { id: 'kek', name: 'Kék', hex: '#1e88e5' },
+  { id: 'zold', name: 'Zöld', hex: '#43a047' },
+  { id: 'sarga', name: 'Sárga', hex: '#f9a825' },
+];
+
+function startBumperGame(room, type) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const isBrawl = type === 'brawl';
+  const duration = isBrawl ? 16000 : 18000;
+  const ringStart = isBrawl ? 0.86 : 1;
+  const ringEnd = isBrawl ? 0.8 : 0.68;
+  const ACCEL = isBrawl ? 4.4 : 4.0;
+  const MAX_SPEED = isBrawl ? 1.0 : 0.85;
+  const FRICTION = 2.6;
+  const RESTITUTION = isBrawl ? 1.35 : 1.15;
+  const BALL_R = 0.085;
+  const players = room.players;
+  const lanes = {};
+  const n = Math.max(1, players.length);
+  players.forEach((p, i) => {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    lanes[p.id] = {
+      x: Math.cos(ang) * 0.58,
+      y: Math.sin(ang) * 0.58,
+      vx: 0,
+      vy: 0,
+      ix: 0,
+      iy: 0,
+      inputAt: 0,
+      alive: true,
+      survMs: duration,
+      dashUntil: 0,
+      dashNextAt: 0,
+    };
+  });
+  let finished = false;
+  let ringRadius = ringStart;
+
+  room.publicMinigame = {
+    type,
+    name: MINIGAMES[type].name,
+    desc: MINIGAMES[type].desc,
+    startsAt,
+    duration,
+    serverNow: now,
+    constants: { ballR: BALL_R, ringStart, ringEnd, dash: isBrawl },
+  };
+
+  function snapshot(t, elapsed) {
+    const snap = {};
+    for (const p of players) {
+      const l = lanes[p.id];
+      snap[p.id] = {
+        x: Math.round(l.x * 1000) / 1000,
+        y: Math.round(l.y * 1000) / 1000,
+        vx: Math.round(l.vx * 1000) / 1000,
+        vy: Math.round(l.vy * 1000) / 1000,
+        alive: l.alive,
+        boost: t < l.dashUntil,
+      };
+    }
+    room.emit('mg:snapshot', {
+      lanes: snap,
+      ringRadius: Math.round(ringRadius * 1000) / 1000,
+      timeLeftMs: Math.max(0, duration - elapsed),
+      serverNow: t,
+    });
+  }
+
+  function finishGame(t, elapsed) {
+    if (finished) return;
+    finished = true;
+    const scores = {};
+    const details = {};
+    for (const p of players) {
+      const l = lanes[p.id];
+      if (l.alive) {
+        scores[p.id] = elapsed + 2000 + Math.max(0, Math.round((ringRadius - Math.hypot(l.x, l.y)) * 10));
+        details[p.id] = `${(elapsed / 1000).toFixed(1)} mp · ringben maradt`;
+      } else {
+        scores[p.id] = Math.max(0, Math.round(l.survMs));
+        details[p.id] = `kiesett ${(l.survMs / 1000).toFixed(1)} mp`;
+      }
+    }
+    room.finishMinigame(type, scores, details);
+  }
+
+  room.mgHandler = {
+    event(playerId, kind, payload) {
+      const l = lanes[playerId];
+      if (!l || !l.alive || finished) return;
+      const t = Date.now();
+      if (t < startsAt) return;
+      if (kind === 'move') {
+        let x = Number(payload && payload.x);
+        let y = Number(payload && payload.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        const m = Math.hypot(x, y);
+        if (m > 1) { x /= m; y /= m; }
+        l.ix = x; l.iy = y; l.inputAt = t;
+      } else if (kind === 'dash' && isBrawl) {
+        if (t < l.dashNextAt) return;
+        let x = Number(payload && payload.x);
+        let y = Number(payload && payload.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y) || Math.hypot(x, y) < 0.05) {
+          x = l.ix; y = l.iy;
+        }
+        let m = Math.hypot(x, y);
+        if (m < 0.05) { x = 1; y = 0; m = 1; }
+        x /= m; y /= m;
+        const power = Math.max(0, Math.min(1, Number(payload && payload.power) || 0));
+        const impulse = 0.75 + 1.5 * power;
+        l.vx += x * impulse;
+        l.vy += y * impulse;
+        l.dashUntil = t + 320;
+        l.dashNextAt = t + 1100;
+      }
+    },
+  };
+
+  let lastTick = Date.now();
+  let lastSnap = 0;
+  room.every(() => {
+    if (finished) return;
+    const t = Date.now();
+    if (t < startsAt) { lastTick = t; return; }
+    const dt = Math.min(0.1, Math.max(0.001, (t - lastTick) / 1000));
+    lastTick = t;
+    const elapsed = t - startsAt;
+    if (elapsed >= duration) { finishGame(t, elapsed); return; }
+
+    const prog = Math.max(0, Math.min(1, (elapsed - 2000) / Math.max(1, duration - 2000)));
+    ringRadius = ringStart + (ringEnd - ringStart) * prog;
+
+    for (const p of players) {
+      const l = lanes[p.id];
+      if (!l.alive) continue;
+      const hasInput = t - l.inputAt <= 600;
+      const ix = hasInput ? l.ix : 0;
+      const iy = hasInput ? l.iy : 0;
+      l.vx += ix * ACCEL * dt;
+      l.vy += iy * ACCEL * dt;
+      const fr = Math.exp(-FRICTION * dt);
+      l.vx *= fr; l.vy *= fr;
+      const sp = Math.hypot(l.vx, l.vy);
+      if (sp > MAX_SPEED) { const k = MAX_SPEED / sp; l.vx *= k; l.vy *= k; }
+      l.x += l.vx * dt;
+      l.y += l.vy * dt;
+    }
+
+    for (let i = 0; i < players.length; i++) {
+      for (let j = i + 1; j < players.length; j++) {
+        const a = lanes[players[i].id];
+        const b = lanes[players[j].id];
+        if (!a.alive || !b.alive) continue;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        const minD = BALL_R * 2;
+        if (d >= minD || d === 0) continue;
+        const nx = dx / d;
+        const ny = dy / d;
+        const overlap = (minD - d) / 2;
+        a.x -= nx * overlap; a.y -= ny * overlap;
+        b.x += nx * overlap; b.y += ny * overlap;
+        const rvx = b.vx - a.vx;
+        const rvy = b.vy - a.vy;
+        const vn = rvx * nx + rvy * ny;
+        if (vn < 0) {
+          const jimp = (-(1 + RESTITUTION) * vn) / 2;
+          a.vx -= nx * jimp; a.vy -= ny * jimp;
+          b.vx += nx * jimp; b.vy += ny * jimp;
+        }
+      }
+    }
+
+    let aliveCount = 0;
+    for (const p of players) {
+      const l = lanes[p.id];
+      if (!l.alive) continue;
+      if (Math.hypot(l.x, l.y) > ringRadius) {
+        l.alive = false;
+        l.survMs = elapsed;
+        l.vx = 0; l.vy = 0;
+      } else {
+        aliveCount += 1;
+      }
+    }
+    if (aliveCount <= 1) {
+      snapshot(t, elapsed);
+      finishGame(t, elapsed);
+      return;
+    }
+    if (t - lastSnap >= 100) {
+      lastSnap = t;
+      snapshot(t, elapsed);
+    }
+  }, 50);
+
+  room.broadcast();
+}
+
+function startBumper(room) { startBumperGame(room, 'bumper'); }
+function startBrawl(room) { startBumperGame(room, 'brawl'); }
+
+function startTipsy(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const duration = 24000;
+  const GRID = 4;
+  const COVER_R = 0.3;
+  const SHELL_R = 0.09;
+  const ACCEL = 4.6;
+  const MAX_SPEED = 1.15;
+  const FRICTION = 2.7;
+  const lanes = {};
+  for (const p of room.players) {
+    lanes[p.id] = { x: 0, y: 0, vx: 0, vy: 0, ix: 0, iy: 0, inputAt: 0, mask: 0, count: 0, done: false, doneMs: duration };
+  }
+  let finished = false;
+  room.publicMinigame = {
+    type: 'tipsy',
+    name: MINIGAMES.tipsy.name,
+    desc: MINIGAMES.tipsy.desc,
+    startsAt,
+    duration,
+    grid: GRID,
+    serverNow: now,
+  };
+
+  const tileCenter = (idx) => ({
+    x: -0.75 + (idx % GRID) * 0.5,
+    y: -0.75 + Math.floor(idx / GRID) * 0.5,
+  });
+
+  function finishTipsy() {
+    if (finished) return;
+    finished = true;
+    const scores = {};
+    const details = {};
+    for (const p of room.players) {
+      const l = lanes[p.id];
+      if (l.done) {
+        scores[p.id] = 1000000 - Math.round(l.doneMs);
+        details[p.id] = `${l.count}/${GRID * GRID} · ${(l.doneMs / 1000).toFixed(1)} mp`;
+      } else {
+        scores[p.id] = l.count * 1000;
+        details[p.id] = `${l.count}/${GRID * GRID} lap`;
+      }
+    }
+    room.finishMinigame('tipsy', scores, details);
+  }
+
+  room.mgHandler = {
+    event(playerId, kind, payload) {
+      const l = lanes[playerId];
+      if (!l || l.done || finished) return;
+      if (Date.now() < startsAt) return;
+      if (kind === 'move') {
+        let x = Number(payload && payload.x);
+        let y = Number(payload && payload.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        const m = Math.hypot(x, y);
+        if (m > 1) { x /= m; y /= m; }
+        l.ix = x; l.iy = y; l.inputAt = Date.now();
+      }
+    },
+  };
+
+  let lastTick = Date.now();
+  let lastSnap = 0;
+  room.every(() => {
+    if (finished) return;
+    const t = Date.now();
+    if (t < startsAt) { lastTick = t; return; }
+    const dt = Math.min(0.1, Math.max(0.001, (t - lastTick) / 1000));
+    lastTick = t;
+    const elapsed = t - startsAt;
+    if (elapsed >= duration) { finishTipsy(); return; }
+    let allDone = true;
+    for (const p of room.players) {
+      const l = lanes[p.id];
+      if (l.done) continue;
+      allDone = false;
+      const hasInput = t - l.inputAt <= 600;
+      const ix = hasInput ? l.ix : 0;
+      const iy = hasInput ? l.iy : 0;
+      l.vx += ix * ACCEL * dt;
+      l.vy += iy * ACCEL * dt;
+      const fr = Math.exp(-FRICTION * dt);
+      l.vx *= fr; l.vy *= fr;
+      const sp = Math.hypot(l.vx, l.vy);
+      if (sp > MAX_SPEED) { const k = MAX_SPEED / sp; l.vx *= k; l.vy *= k; }
+      l.x += l.vx * dt;
+      l.y += l.vy * dt;
+      const lim = 1 - SHELL_R;
+      if (l.x > lim) { l.x = lim; l.vx = -Math.abs(l.vx) * 0.3; }
+      if (l.x < -lim) { l.x = -lim; l.vx = Math.abs(l.vx) * 0.3; }
+      if (l.y > lim) { l.y = lim; l.vy = -Math.abs(l.vy) * 0.3; }
+      if (l.y < -lim) { l.y = -lim; l.vy = Math.abs(l.vy) * 0.3; }
+      for (let i = 0; i < GRID * GRID; i++) {
+        if (l.mask & (1 << i)) continue;
+        const c = tileCenter(i);
+        if (Math.abs(l.x - c.x) <= COVER_R && Math.abs(l.y - c.y) <= COVER_R) {
+          l.mask |= (1 << i);
+          l.count += 1;
+        }
+      }
+      if (l.count >= GRID * GRID) {
+        l.done = true;
+        l.doneMs = elapsed;
+      }
+    }
+    if (allDone) { finishTipsy(); return; }
+    if (t - lastSnap >= 100) {
+      lastSnap = t;
+      const snap = {};
+      for (const p of room.players) {
+        const l = lanes[p.id];
+        snap[p.id] = {
+          x: Math.round(l.x * 1000) / 1000,
+          y: Math.round(l.y * 1000) / 1000,
+          vx: Math.round(l.vx * 1000) / 1000,
+          vy: Math.round(l.vy * 1000) / 1000,
+          mask: l.mask,
+          count: l.count,
+          done: l.done,
+          doneMs: l.done ? Math.round(l.doneMs) : 0,
+        };
+      }
+      room.emit('mg:snapshot', {
+        lanes: snap,
+        timeLeftMs: Math.max(0, duration - elapsed),
+        serverNow: t,
+      });
+    }
+  }, 50);
+
+  room.broadcast();
+}
+
+function startBag(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const duration = 16000;
+  const ARENA_R = 0.9;
+  const ACCEL = 4.2;
+  const MAX_SPEED = 0.92;
+  const FRICTION = 3.0;
+  const GRAB_RANGE = 0.26;
+  const STEAL_MS = 520;
+  const MAX_GRAB_MS = 3200;
+  const ESCAPE_NEED = 3;
+  const players = room.players;
+  const n = Math.max(1, players.length);
+  const lanes = {};
+  players.forEach((p, i) => {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    lanes[p.id] = {
+      x: Math.cos(ang) * 0.58,
+      y: Math.sin(ang) * 0.58,
+      vx: 0,
+      vy: 0,
+      ix: 0,
+      iy: 0,
+      inputAt: 0,
+      coins: 10,
+      steals: 0,
+      grabId: null,
+      grabbedBy: null,
+      grabStart: 0,
+      stealAt: 0,
+      escapeCount: 0,
+      immuneUntil: 0,
+      grabCooldownUntil: 0,
+      flashUntil: 0,
+    };
+  });
+  let finished = false;
+
+  room.publicMinigame = {
+    type: 'bag',
+    name: MINIGAMES.bag.name,
+    desc: MINIGAMES.bag.desc,
+    startsAt,
+    duration,
+    serverNow: now,
+    constants: { arenaR: ARENA_R, grabRange: GRAB_RANGE, escapeNeed: ESCAPE_NEED },
+  };
+
+  function releaseGrab(grabberId, knockback) {
+    const g = lanes[grabberId];
+    if (!g || g.grabId === null) return;
+    const vId = g.grabId;
+    const victim = lanes[vId];
+    g.grabId = null;
+    if (victim && victim.grabbedBy === grabberId) {
+      victim.grabbedBy = null;
+      victim.escapeCount = 0;
+      victim.immuneUntil = Date.now() + 800;
+    }
+    g.grabCooldownUntil = Date.now() + 500;
+    if (knockback && victim) {
+      const dx = victim.x - g.x;
+      const dy = victim.y - g.y;
+      const d = Math.hypot(dx, dy) || 1;
+      victim.vx += (dx / d) * 0.6; victim.vy += (dy / d) * 0.6;
+      g.vx -= (dx / d) * 0.5; g.vy -= (dy / d) * 0.5;
+    }
+  }
+
+  function finishBag() {
+    if (finished) return;
+    finished = true;
+    const scores = {};
+    const details = {};
+    for (const p of players) {
+      const l = lanes[p.id];
+      scores[p.id] = l.coins;
+      details[p.id] = `${l.coins} érme · ${l.steals} lopás`;
+    }
+    room.finishMinigame('bag', scores, details);
+  }
+
+  room.mgHandler = {
+    event(playerId, kind, payload) {
+      if (finished) return;
+      const l = lanes[playerId];
+      if (!l) return;
+      const t = Date.now();
+      if (t < startsAt) return;
+      if (kind === 'move') {
+        if (l.grabbedBy !== null) { l.ix = 0; l.iy = 0; return; }
+        let x = Number(payload && payload.x);
+        let y = Number(payload && payload.y);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        const m = Math.hypot(x, y);
+        if (m > 1) { x /= m; y /= m; }
+        l.ix = x; l.iy = y; l.inputAt = t;
+      } else if (kind === 'grab') {
+        if (l.grabbedBy !== null || l.grabId !== null || t < l.grabCooldownUntil) return;
+        let best = null;
+        let bestD = GRAB_RANGE;
+        for (const p of players) {
+          if (p.id === playerId) continue;
+          const o = lanes[p.id];
+          if (o.grabbedBy !== null || o.grabId !== null || t < o.immuneUntil) continue;
+          const d = Math.hypot(o.x - l.x, o.y - l.y);
+          if (d < bestD) { bestD = d; best = p.id; }
+        }
+        if (best === null) return;
+        const victim = lanes[best];
+        l.grabId = best;
+        l.grabStart = t;
+        l.stealAt = t + 420;
+        victim.grabbedBy = playerId;
+        victim.escapeCount = 0;
+        victim.vx = 0; victim.vy = 0;
+        l.flashUntil = t + 250;
+      } else if (kind === 'escape') {
+        if (l.grabbedBy === null) return;
+        const gid = l.grabbedBy;
+        l.escapeCount += 1;
+        if (l.escapeCount >= ESCAPE_NEED && gid) {
+          releaseGrab(gid, true);
+        }
+      }
+    },
+  };
+
+  let lastTick = Date.now();
+  let lastSnap = 0;
+  room.every(() => {
+    if (finished) return;
+    const t = Date.now();
+    if (t < startsAt) { lastTick = t; return; }
+    const dt = Math.min(0.1, Math.max(0.001, (t - lastTick) / 1000));
+    lastTick = t;
+    const elapsed = t - startsAt;
+    if (elapsed >= duration) { finishBag(); return; }
+
+    for (const p of players) {
+      const l = lanes[p.id];
+      const grabbed = l.grabbedBy !== null;
+      const grabbing = l.grabId !== null;
+      const hasInput = t - l.inputAt <= 600;
+      const speedMul = grabbed ? 0 : grabbing ? 0.45 : 1;
+      const ix = grabbed ? 0 : (hasInput ? l.ix : 0);
+      const iy = grabbed ? 0 : (hasInput ? l.iy : 0);
+      l.vx += ix * ACCEL * speedMul * dt;
+      l.vy += iy * ACCEL * speedMul * dt;
+      const fr = Math.exp(-FRICTION * dt);
+      l.vx *= fr; l.vy *= fr;
+      const sp = Math.hypot(l.vx, l.vy);
+      const maxSp = MAX_SPEED * (grabbing ? 0.5 : 1);
+      if (sp > maxSp) { const k = maxSp / sp; l.vx *= k; l.vy *= k; }
+      l.x += l.vx * dt;
+      l.y += l.vy * dt;
+      const d = Math.hypot(l.x, l.y);
+      const lim = ARENA_R - 0.06;
+      if (d > lim) {
+        l.x = (l.x / d) * lim;
+        l.y = (l.y / d) * lim;
+        l.vx *= 0.2; l.vy *= 0.2;
+      }
+    }
+
+    for (let i = 0; i < players.length; i++) {
+      for (let j = i + 1; j < players.length; j++) {
+        const a = lanes[players[i].id];
+        const b = lanes[players[j].id];
+        if (a.grabId === players[j].id || b.grabId === players[i].id) continue;
+        let dx = b.x - a.x;
+        let dy = b.y - a.y;
+        const d = Math.hypot(dx, dy);
+        const minD = 0.13;
+        if (d < minD && d > 0) {
+          const push = (minD - d) / 2;
+          dx /= d; dy /= d;
+          a.x -= dx * push; a.y -= dy * push;
+          b.x += dx * push; b.y += dy * push;
+        }
+      }
+    }
+
+    for (const p of players) {
+      const g = lanes[p.id];
+      if (g.grabId === null) continue;
+      const v = lanes[g.grabId];
+      if (!v || v.grabbedBy !== p.id) { g.grabId = null; continue; }
+      if (t - g.grabStart > MAX_GRAB_MS) { releaseGrab(p.id, true); continue; }
+      if (t >= g.stealAt) {
+        if (v.coins > 0) {
+          v.coins -= 1;
+          g.coins += 1;
+          g.steals += 1;
+          g.flashUntil = t + 220;
+          v.flashUntil = t + 220;
+          g.stealAt = t + STEAL_MS;
+          if (v.coins <= 0) releaseGrab(p.id, false);
+        } else {
+          releaseGrab(p.id, false);
+        }
+      }
+    }
+
+    if (t - lastSnap >= 100) {
+      lastSnap = t;
+      const snap = {};
+      for (const p of players) {
+        const l = lanes[p.id];
+        snap[p.id] = {
+          x: Math.round(l.x * 1000) / 1000,
+          y: Math.round(l.y * 1000) / 1000,
+          vx: Math.round(l.vx * 1000) / 1000,
+          vy: Math.round(l.vy * 1000) / 1000,
+          coins: l.coins,
+          grabbedBy: l.grabbedBy,
+          grabId: l.grabId,
+          escape: l.escapeCount,
+          flash: t < l.flashUntil,
+        };
+      }
+      room.emit('mg:snapshot', {
+        lanes: snap,
+        timeLeftMs: Math.max(0, duration - elapsed),
+        serverNow: t,
+      });
+    }
+  }, 50);
+
+  room.broadcast();
+}
+
+function startFlag(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const totalRounds = 15;
+  const maxLives = 3;
+  const stats = {};
+  for (const p of room.players) stats[p.id] = { lives: maxLives, correct: 0, rtSum: 0 };
+  let current = null;
+  let finished = false;
+
+  room.publicMinigame = {
+    type: 'flag',
+    name: MINIGAMES.flag.name,
+    desc: MINIGAMES.flag.desc,
+    startsAt,
+    totalRounds,
+    maxLives,
+    serverNow: now,
+  };
+
+  const livesMap = () => {
+    const m = {};
+    for (const p of room.players) m[p.id] = stats[p.id].lives;
+    return m;
+  };
+
+  function finishFlag() {
+    if (finished) return;
+    finished = true;
+    const scores = {};
+    const details = {};
+    for (const p of room.players) {
+      const s = stats[p.id];
+      const avg = s.correct > 0 ? s.rtSum / s.correct : 5000;
+      scores[p.id] = s.lives * 1000000 + Math.max(0, Math.round((5000 - Math.min(5000, avg)) * 20));
+      details[p.id] = `${s.lives} élet · ${s.correct} találat · átlag ${Math.round(avg)} ms`;
+    }
+    room.finishMinigame('flag', scores, details);
+  }
+
+  function runRound(index, at) {
+    const roundMs = Math.max(850, 1900 - index * 70);
+    const color = FLAG_COLORS[Math.floor(Math.random() * FLAG_COLORS.length)];
+    current = { index, color, startAt: at, endsAt: at + roundMs, answers: {} };
+    room.later(() => {
+      if (finished) return;
+      const t = Date.now();
+      current.startAt = t;
+      current.endsAt = t + roundMs;
+      room.emit('mg:flagRound', {
+        round: index + 1,
+        total: totalRounds,
+        color,
+        endsAt: current.endsAt,
+        lives: livesMap(),
+        serverNow: t,
+      });
+      room.later(() => {
+        if (finished) return;
+        const results = [];
+        let activeCount = 0;
+        for (const p of room.players) {
+          const s = stats[p.id];
+          if (s.lives <= 0) { results.push({ playerId: p.id, status: 'out', lives: 0 }); continue; }
+          const ans = current.answers[p.id];
+          let status = 'ok';
+          if (ans === undefined) { s.lives -= 1; status = 'late'; }
+          else if (ans.correct) { s.correct += 1; s.rtSum += ans.rt; }
+          else { s.lives -= 1; status = 'wrong'; }
+          results.push({ playerId: p.id, status, lives: Math.max(0, s.lives) });
+          if (s.lives > 0) activeCount += 1;
+        }
+        room.emit('mg:flagReveal', {
+          round: index + 1,
+          color,
+          results,
+          lives: livesMap(),
+          serverNow: Date.now(),
+        });
+        const isLast = index + 1 >= totalRounds;
+        if (activeCount <= 1 || isLast) {
+          room.later(finishFlag, 650);
+        } else {
+          room.later(() => { if (!finished) runRound(index + 1, Date.now()); }, 550);
+        }
+      }, roundMs);
+    }, Math.max(0, at - Date.now()));
+  }
+
+  room.mgHandler = {
+    event(playerId, kind, payload) {
+      if (finished || !current || kind !== 'flag') return;
+      const s = stats[playerId];
+      if (!s || s.lives <= 0) return;
+      if (Number(payload && payload.round) !== current.index + 1) return;
+      if (playerId in current.answers) return;
+      const t = Date.now();
+      if (t > current.endsAt + 300) return;
+      const colorId = String(payload && payload.colorId);
+      let rt = Number(payload && payload.rtMs);
+      if (!Number.isFinite(rt)) rt = Math.max(0, t - current.startAt);
+      rt = Math.max(0, Math.min(5000, Math.round(rt)));
+      current.answers[playerId] = { correct: colorId === current.color.id, rt };
+    },
+  };
+
+  runRound(0, startsAt);
+  room.broadcast();
+}
+
+function startPotato(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const duration = 22000;
+  const startLives = 2;
+  const players = room.players;
+  const lives = {};
+  const passes = {};
+  for (const p of players) { lives[p.id] = startLives; passes[p.id] = 0; }
+  let holderId = null;
+  let fuseStartAt = 0;
+  let fuseEndsAt = 0;
+  let gapUntil = 0;
+  let explosion = null;
+  let finished = false;
+
+  room.publicMinigame = {
+    type: 'potato',
+    name: MINIGAMES.potato.name,
+    desc: MINIGAMES.potato.desc,
+    startsAt,
+    duration,
+    startLives,
+    serverNow: now,
+  };
+
+  const aliveIds = () => players.filter((p) => lives[p.id] > 0).map((p) => p.id);
+
+  function broadcastPotato(t) {
+    room.emit('mg:potato', {
+      holderId,
+      fuseStartAt,
+      fuseEndsAt,
+      lives: { ...lives },
+      passes: { ...passes },
+      explosion,
+      gapUntil,
+      serverNow: t,
+    });
+  }
+
+  function pickHolder(excludeId) {
+    const alive = aliveIds();
+    if (alive.length === 0) return null;
+    let pool = alive;
+    if (excludeId && alive.length > 1) pool = alive.filter((x) => x !== excludeId);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function startBomb(t, excludeId) {
+    holderId = pickHolder(excludeId);
+    fuseStartAt = t;
+    fuseEndsAt = t + 1800 + Math.floor(Math.random() * 1500);
+    gapUntil = 0;
+    explosion = null;
+    broadcastPotato(t);
+  }
+
+  function finishPotato() {
+    if (finished) return;
+    finished = true;
+    const scores = {};
+    const details = {};
+    for (const p of players) {
+      const lv = lives[p.id] || 0;
+      const ps = passes[p.id] || 0;
+      scores[p.id] = lv * 100000 + Math.min(99999, ps * 10);
+      details[p.id] = `${lv} élet · ${ps} továbbítás`;
+    }
+    room.finishMinigame('potato', scores, details);
+  }
+
+  room.mgHandler = {
+    event(playerId, kind, payload) {
+      if (finished || kind !== 'potatoPass') return;
+      const t = Date.now();
+      if (t < startsAt) return;
+      if (holderId !== playerId) return;
+      if (lives[playerId] <= 0) return;
+      passes[playerId] += 1;
+      const order = players.map((p) => p.id);
+      const startIdx = order.indexOf(playerId);
+      for (let step = 1; step <= order.length; step++) {
+        const cand = order[(startIdx + step) % order.length];
+        if (lives[cand] > 0) { holderId = cand; break; }
+      }
+      broadcastPotato(t);
+    },
+  };
+
+  room.every(() => {
+    if (finished) return;
+    const t = Date.now();
+    if (t < startsAt) return;
+    const elapsed = t - startsAt;
+    if (elapsed >= duration) { finishPotato(); return; }
+    if (gapUntil > 0) {
+      if (t >= gapUntil) startBomb(t, explosion ? explosion.playerId : null);
+      return;
+    }
+    if (holderId && t >= fuseEndsAt) {
+      const victim = holderId;
+      lives[victim] = Math.max(0, (lives[victim] || 0) - 1);
+      explosion = { playerId: victim, at: t };
+      holderId = null;
+      fuseStartAt = 0;
+      fuseEndsAt = 0;
+      const alive = aliveIds();
+      if (alive.length > 1) gapUntil = t + 1000;
+      broadcastPotato(t);
+      if (alive.length <= 1) {
+        room.later(finishPotato, 900);
+      }
+    }
+  }, 50);
+
+  room.later(() => {
+    if (!finished) startBomb(Date.now(), null);
+  }, startsAt - now + 1);
+
+  room.broadcast();
+}
+
+function startTug(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const duration = 12000;
+  const TAP_PULL = 0.12;
+  const players = room.players;
+  const teams = {};
+  const teamIds = [[], []];
+  players.forEach((p, i) => {
+    const team = i % 2;
+    teams[p.id] = team;
+    teamIds[team].push(p.id);
+  });
+  const teamSize = teamIds.map((t) => Math.max(1, t.length));
+  const teamPulls = [0, 0];
+  const pulls = {};
+  for (const p of players) pulls[p.id] = 0;
+  let pos = 0;
+  let finished = false;
+  const endsAt = startsAt + duration;
+
+  room.publicMinigame = {
+    type: 'tug',
+    name: MINIGAMES.tug.name,
+    desc: MINIGAMES.tug.desc,
+    startsAt,
+    duration,
+    teams,
+    teamNames: ['Bal csapat', 'Jobb csapat'],
+    serverNow: now,
+  };
+
+  function finishTug() {
+    if (finished) return;
+    finished = true;
+    const winnerTeam = pos > 0.01 ? 0 : pos < -0.01 ? 1 : null;
+    const scores = {};
+    const details = {};
+    for (const p of players) {
+      const myTeam = teams[p.id];
+      const won = winnerTeam !== null && myTeam === winnerTeam;
+      scores[p.id] = (won ? 1000000 : 0) + (pulls[p.id] || 0);
+      details[p.id] = `${pulls[p.id] || 0} húzás · ${winnerTeam === null ? 'döntetlen' : won ? 'győztes csapat' : 'vesztes csapat'}`;
+    }
+    room.finishMinigame('tug', scores, details);
+  }
+
+  room.mgHandler = {
+    event(playerId, kind, payload) {
+      if (finished || kind !== 'tugPull') return;
+      if (!(playerId in teams)) return;
+      if (Date.now() < startsAt) return;
+      const team = teams[playerId];
+      pulls[playerId] += 1;
+      teamPulls[team] += 1;
+      pos += (team === 0 ? 1 : -1) * (TAP_PULL / teamSize[team]);
+      if (pos > 1) pos = 1;
+      if (pos < -1) pos = -1;
+      if (Math.abs(pos) >= 1) {
+        room.emit('mg:tug', { pos, teamPulls: [...teamPulls], endsAt, serverNow: Date.now() });
+        finishTug();
+      }
+    },
+  };
+
+  room.every(() => {
+    if (finished) return;
+    const t = Date.now();
+    if (t < startsAt) return;
+    if (t >= endsAt) { finishTug(); return; }
+    room.emit('mg:tug', { pos: Math.round(pos * 1000) / 1000, teamPulls: [...teamPulls], endsAt, serverNow: t });
+  }, 100);
+
+  room.later(finishTug, endsAt - now);
+  room.broadcast();
+}
+
+function startBulb(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const duration = 20000;
+  const ATTACK_WINDOW = 950;
+  const STUN_MS = 1200;
+  const RUN_TAP = 1.1;
+  const players = room.players;
+  const lanes = {};
+  for (const p of players) lanes[p.id] = { pos: 0, stunnedUntil: 0, finished: false, finishMs: duration, punches: 0 };
+  const attacks = [];
+  let attackSeq = 0;
+  let finished = false;
+  let nextAttackAt = 0;
+
+  room.publicMinigame = {
+    type: 'bulb',
+    name: MINIGAMES.bulb.name,
+    desc: MINIGAMES.bulb.desc,
+    startsAt,
+    duration,
+    attackWindowMs: ATTACK_WINDOW,
+    serverNow: now,
+  };
+
+  function finishBulb() {
+    if (finished) return;
+    finished = true;
+    const scores = {};
+    const details = {};
+    for (const p of players) {
+      const l = lanes[p.id];
+      if (l.finished) {
+        scores[p.id] = 1000000 - Math.round(l.finishMs);
+        details[p.id] = `célba ért ${(l.finishMs / 1000).toFixed(1)} mp · ${l.punches} ütés`;
+      } else {
+        scores[p.id] = Math.round(l.pos * 1000);
+        details[p.id] = `${Math.round(l.pos)}% · ${l.punches} ütés`;
+      }
+    }
+    room.finishMinigame('bulb', scores, details);
+  }
+
+  const hasAttack = (playerId) => attacks.some((a) => a.playerId === playerId);
+
+  room.mgHandler = {
+    event(playerId, kind, payload) {
+      if (finished) return;
+      const l = lanes[playerId];
+      if (!l) return;
+      const t = Date.now();
+      if (t < startsAt) return;
+      if (kind === 'run') {
+        if (l.finished || t < l.stunnedUntil) return;
+        l.pos = Math.min(100, l.pos + RUN_TAP);
+        if (l.pos >= 100) {
+          l.finished = true;
+          l.finishMs = t - startsAt;
+          if (players.every((p) => lanes[p.id].finished)) finishBulb();
+        }
+      } else if (kind === 'punch') {
+        const attackId = Number(payload && payload.attackId);
+        const idx = attacks.findIndex((a) => a.id === attackId && a.playerId === playerId);
+        if (idx < 0) return;
+        if (t > attacks[idx].endsAt + 200) return;
+        attacks.splice(idx, 1);
+        l.punches += 1;
+        room.emit('mg:bulb', { type: 'punch', playerId, attackId, serverNow: t });
+      }
+    },
+  };
+
+  let lastTick = Date.now();
+  let lastSnap = 0;
+  room.every(() => {
+    if (finished) return;
+    const t = Date.now();
+    if (t < startsAt) { lastTick = t; return; }
+    const elapsed = t - startsAt;
+    if (elapsed >= duration) { finishBulb(); return; }
+
+    for (let i = attacks.length - 1; i >= 0; i--) {
+      const a = attacks[i];
+      if (t >= a.endsAt) {
+        attacks.splice(i, 1);
+        const l = lanes[a.playerId];
+        if (l && !l.finished) l.stunnedUntil = t + STUN_MS;
+        room.emit('mg:bulb', { type: 'stun', playerId: a.playerId, stunMs: STUN_MS, serverNow: t });
+      }
+    }
+
+    if (t >= nextAttackAt) {
+      const eligible = players.filter((p) => {
+        const l = lanes[p.id];
+        return p.connected && !l.finished && t >= l.stunnedUntil && !hasAttack(p.id);
+      });
+      if (eligible.length > 0) {
+        const target = eligible[Math.floor(Math.random() * eligible.length)];
+        const attack = { id: ++attackSeq, playerId: target.id, endsAt: t + ATTACK_WINDOW };
+        attacks.push(attack);
+        nextAttackAt = t + 850 + Math.floor(Math.random() * 700);
+        room.emit('mg:bulb', {
+          type: 'attack',
+          attackId: attack.id,
+          playerId: target.id,
+          endsAt: attack.endsAt,
+          serverNow: t,
+        });
+      } else {
+        nextAttackAt = t + 250;
+      }
+    }
+
+    if (t - lastSnap >= 100) {
+      lastSnap = t;
+      const snap = {};
+      for (const p of players) {
+        const l = lanes[p.id];
+        snap[p.id] = {
+          pos: Math.round(l.pos * 100) / 100,
+          stunned: t < l.stunnedUntil,
+          finished: l.finished,
+          finishMs: l.finished ? Math.round(l.finishMs) : 0,
+          punches: l.punches,
+        };
+      }
+      room.emit('mg:snapshot', {
+        lanes: snap,
+        attacks: attacks.map((a) => ({ id: a.id, playerId: a.playerId, endsAt: a.endsAt })),
+        timeLeftMs: Math.max(0, duration - elapsed),
+        serverNow: t,
+      });
+    }
+  }, 50);
+
+  room.broadcast();
+}
+
 const MINIGAME_START = {
   mash: startMash,
   timing: startTiming,
@@ -805,6 +1862,14 @@ const MINIGAME_START = {
   mole: startMole,
   gesture: startGesture,
   catch: startCatch,
+  bumper: startBumper,
+  brawl: startBrawl,
+  flag: startFlag,
+  potato: startPotato,
+  tipsy: startTipsy,
+  bag: startBag,
+  tug: startTug,
+  bulb: startBulb,
 };
 
 module.exports = { MINIGAMES, MINIGAME_START, COLOR_PALETTE };
