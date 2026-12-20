@@ -30,6 +30,8 @@ const COLOR_PALETTE = [
   { id: 'barna', name: 'Barna', hex: '#795548' },
 ];
 
+const COUNTDOWN_MS = 2400;
+
 function shuffle(arr) {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -46,7 +48,7 @@ function triPos(elapsed, period) {
 
 function startMash(room) {
   const now = Date.now();
-  const startsAt = now + 1200;
+  const startsAt = now + COUNTDOWN_MS;
   const duration = 8000;
   const counts = {};
   for (const p of room.players) counts[p.id] = 0;
@@ -91,8 +93,9 @@ function startMash(room) {
 
 function startTiming(room) {
   const now = Date.now();
-  const startsAt = now + 1200;
+  const startsAt = now + COUNTDOWN_MS;
   const duration = 8000;
+  const GRACE_MS = 500;
   const period = 1500;
   const targetCenter = 0.5;
   const targetHalf = 0.12;
@@ -111,11 +114,13 @@ function startTiming(room) {
   };
 
   room.mgHandler = {
-    stop(playerId) {
+    stop(playerId, payload) {
       const t = Date.now();
-      if (t < startsAt || t > startsAt + duration) return;
+      if (t < startsAt || t > startsAt + duration + GRACE_MS) return;
       if (stops[playerId] !== undefined) return;
-      const pos = triPos(t - startsAt, period);
+      const rawPos = Number(payload && payload.pos);
+      if (!Number.isFinite(rawPos)) return;
+      const pos = Math.max(0, Math.min(1, rawPos));
       const err = Math.abs(pos - targetCenter);
       const accuracy = Math.max(0, Math.min(100, Math.round((1 - err / 0.5) * 100)));
       stops[playerId] = { accuracy, pos };
@@ -132,19 +137,19 @@ function startTiming(room) {
       details[p.id] = s ? `${s.accuracy}%` : 'nem állította meg';
     }
     room.finishMinigame('timing', scores, details);
-  }, startsAt - now + duration);
+  }, startsAt - now + duration + GRACE_MS);
 
   room.broadcast();
 }
 
 function startColor(room) {
   const now = Date.now();
-  const startsAt = now + 1200;
+  const startsAt = now + COUNTDOWN_MS;
   const totalRounds = 6;
   const roundMs = 2400;
   const revealMs = 700;
   const stats = {};
-  for (const p of room.players) stats[p.id] = { correct: 0, time: 0 };
+  for (const p of room.players) stats[p.id] = { correct: 0, totalTime: 0, answered: 0 };
   let current = null;
   let finished = false;
 
@@ -199,8 +204,10 @@ function startColor(room) {
     const details = {};
     for (const p of room.players) {
       const s = stats[p.id];
-      scores[p.id] = s.correct * 100000 - s.time;
-      details[p.id] = `${s.correct}/${totalRounds} találat`;
+      const unanswered = Math.max(0, totalRounds - s.answered);
+      const avg = (s.totalTime + unanswered * roundMs) / totalRounds;
+      scores[p.id] = Math.max(0, Math.round((roundMs - avg) * 100));
+      details[p.id] = `${s.correct}/${totalRounds} találat · átlag ${(avg / 1000).toFixed(2)} mp`;
     }
     room.finishMinigame('color', scores, details);
   }
@@ -211,12 +218,17 @@ function startColor(room) {
       const t = Date.now();
       if (t < current.roundStart || t > current.endsAt) return;
       if (current.answered[playerId]) return;
+      const s = stats[playerId];
+      if (!s) return;
       const correct = colorId === current.target.id;
-      const rt = Math.max(0, t - current.roundStart);
+      const rt = Math.max(0, Math.min(roundMs, t - current.roundStart));
       current.answered[playerId] = { correct, rt };
+      s.answered += 1;
       if (correct) {
-        stats[playerId].correct += 1;
-        stats[playerId].time += rt;
+        s.correct += 1;
+        s.totalTime += rt;
+      } else {
+        s.totalTime += roundMs;
       }
     },
   };
@@ -227,7 +239,7 @@ function startColor(room) {
 
 function startTilt(room) {
   const now = Date.now();
-  const startsAt = now + 1200;
+  const startsAt = now + COUNTDOWN_MS;
   const duration = 15000;
   const SPEED = 0.62;
   const SPAWN_MS = 640;
@@ -276,7 +288,7 @@ function startTilt(room) {
       if (!l) return;
       const v = Number(value);
       if (!Number.isFinite(v)) return;
-      l.target = Math.max(0, Math.min(1, v));
+      l.target = Math.max(0, Math.min(1, (v + 1) / 2));
     },
   };
 

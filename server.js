@@ -9,6 +9,8 @@ const { Server } = require('socket.io');
 const selfsigned = require('selfsigned');
 const QRCode = require('qrcode');
 const { Room } = require('./game');
+const { runStartupUpdate } = require('./updater');
+const pkg = require('./package.json');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -295,9 +297,9 @@ io.on('connection', (socket) => {
     if (c) c.room.handleMgEvent(c.playerId, 'tap');
   });
 
-  socket.on('mg:stop', () => {
+  socket.on('mg:stop', (data = {}) => {
     const c = playerContext(socket);
-    if (c) c.room.handleMgEvent(c.playerId, 'stop');
+    if (c) c.room.handleMgEvent(c.playerId, 'stop', data);
   });
 
   socket.on('mg:color', (data = {}) => {
@@ -329,17 +331,23 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  const first = ips[0] || 'localhost';
-  console.log('');
-  console.log('  PartiMánia szerver fut!');
-  console.log('  -------------------------------');
-  console.log(`  TV (házigazda):   https://${first}:${PORT}/`);
-  ips.forEach((ip) => {
-    console.log(`  Telefonok:        https://${ip}:${PORT}/play`);
+async function main() {
+  const updateState = await runStartupUpdate({ appDir: __dirname, version: pkg.version });
+  if (updateState === 'restarting') return;
+  server.listen(PORT, '0.0.0.0', () => {
+    const first = ips[0] || 'localhost';
+    console.log('');
+    console.log(`  PartiMánia szerver fut! (v${pkg.version})`);
+    console.log('  -------------------------------');
+    console.log(`  TV (házigazda):   https://${first}:${PORT}/`);
+    ips.forEach((ip) => {
+      console.log(`  Telefonok:        https://${ip}:${PORT}/play`);
+    });
+    console.log('  -------------------------------');
+    console.log('  A telefonokon egyszer engedélyezd a tanúsítvány figyelmeztetést:');
+    console.log('  Speciális / Haladó → Tovább a(z) oldalra (nem biztonságos)');
+    console.log('');
   });
-  console.log('  -------------------------------');
-  console.log('  A telefonokon egyszer engedélyezd a tanúsítvány figyelmeztetést:');
-  console.log('  Speciális / Haladó → Tovább a(z) oldalra (nem biztonságos)');
-  console.log('');
-});
+}
+
+main();

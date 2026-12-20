@@ -9,9 +9,11 @@ const STAR_COST = 20;
 const START_COINS = 10;
 const STAR_HOME = 12;
 const ROUND_OPTIONS = [5, 8, 10, 15];
-const INTRO_MS = 3200;
-const RESULTS_MS = 7000;
+const INTRO_MS = 6400;
+const RESULTS_MS = 14000;
 const STAR_PROMPT_MS = 12000;
+const DICE_ANIM_MS = 2400;
+const MOVE_STEP_MS = 140;
 
 const BOARD_SPACES = [
   'start', 'blue', 'blue', 'red', 'chance', 'blue', 'blue', 'red',
@@ -353,7 +355,7 @@ class Room {
     this.logPush(`${p.name} dobott ${dice}-t.`);
     this.step = 'moving';
     this.broadcast();
-    this.later(() => this.resolveLanding(playerId), 450 + dice * 160);
+    this.later(() => this.resolveLanding(playerId), DICE_ANIM_MS + 150 + dice * MOVE_STEP_MS + 300);
   }
 
   resolveLanding(playerId) {
@@ -554,7 +556,7 @@ class Room {
     const p = this.getPlayer(playerId);
     if (!p || !p.connected) return;
     if (kind === 'tap') this.mgHandler.tap?.(playerId);
-    else if (kind === 'stop') this.mgHandler.stop?.(playerId);
+    else if (kind === 'stop') this.mgHandler.stop?.(playerId, payload);
     else if (kind === 'color') this.mgHandler.colorChoice?.(playerId, String(payload ?? ''));
     else if (kind === 'tilt') this.mgHandler.tilt?.(playerId, payload);
   }

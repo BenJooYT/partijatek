@@ -127,6 +127,72 @@
   let tileEls = new Map();
   const tokenEls = new Map();
 
+  const DICE_ANIM_MS = 2400;
+  const MOVE_STEP_MS = 140;
+  const DICE_FACES = ['front', 'back', 'right', 'left', 'top', 'bottom'];
+  let diceAnimSeq = -1;
+  let diceAnimDone = false;
+  let diceFaceTimer = null;
+  let diceEndTimer = null;
+
+  function stopDiceTimers() {
+    if (diceFaceTimer) {
+      clearInterval(diceFaceTimer);
+      diceFaceTimer = null;
+    }
+    if (diceEndTimer) {
+      clearTimeout(diceEndTimer);
+      diceEndTimer = null;
+    }
+  }
+
+  function diceFaceValues(value) {
+    return DICE_FACES.map((_, i) => ((value - 1 + i) % 10) + 1);
+  }
+
+  function diceCubeHtml(value, rolling) {
+    const vals = diceFaceValues(value);
+    const faces = DICE_FACES.map(
+      (f, i) => `<div class="dice-face dice-${f}"><span>${rolling ? '?' : vals[i]}</span></div>`
+    ).join('');
+    return `<div class="dice-scene"><div class="dice-cube ${rolling ? 'rolling' : ''}">${faces}</div></div>`;
+  }
+
+  function diceResultHtml(value, moverName) {
+    return `${diceCubeHtml(value, false)}<span class="dice-caption">${esc(moverName)} dobott</span>`;
+  }
+
+  function startDiceAnimation(lm, moverName) {
+    stopDiceTimers();
+    diceAnimSeq = lm.seq;
+    diceAnimDone = false;
+    const el = $('center-dice');
+    el.dataset.html = '';
+    el.innerHTML = `${diceCubeHtml(lm.dice, true)}<span class="dice-caption">${esc(moverName)} dob…</span>`;
+    const cube = el.querySelector('.dice-cube');
+    const setFaces = (vals) => {
+      if (!cube) return;
+      cube.querySelectorAll('.dice-face span').forEach((s, i) => {
+        s.textContent = String(vals[i % vals.length]);
+      });
+    };
+    diceFaceTimer = setInterval(() => {
+      setFaces(Array.from({ length: DICE_FACES.length }, () => 1 + Math.floor(Math.random() * 10)));
+    }, 85);
+    diceEndTimer = setTimeout(() => {
+      stopDiceTimers();
+      diceAnimDone = true;
+      if (cube && cube.isConnected) {
+        cube.classList.remove('rolling');
+        setFaces(diceFaceValues(lm.dice));
+      }
+      if (state && state.lastMove && state.lastMove.seq === lm.seq) {
+        const mover = state.players.find((p) => p.id === lm.playerId);
+        setHTML(el, diceResultHtml(lm.dice, mover ? mover.name : ''));
+      }
+    }, DICE_ANIM_MS);
+  }
+
   function pctForIndex(i) {
     let col;
     let row;
@@ -150,6 +216,9 @@
     boardGen += 1;
     localPos = {};
     lastMoveSeq = -1;
+    stopDiceTimers();
+    diceAnimSeq = -1;
+    diceAnimDone = false;
     tokenEls.forEach((el) => el.remove());
     tokenEls.clear();
     tileEls.clear();
@@ -266,9 +335,9 @@
       cur = (cur + 1) % BOARD_LEN;
       localPos[pid] = cur;
       renderTokens();
-      setTimeout(step, 140);
+      setTimeout(step, MOVE_STEP_MS);
     };
-    setTimeout(step, 160);
+    setTimeout(step, DICE_ANIM_MS + 150);
   }
 
   /* ---------- phase renderers ---------- */
@@ -349,12 +418,14 @@
     }
     setHTML($('center-turn'), turnHtml);
 
+    const lm = st.lastMove;
+    const diceRolling = lm && diceAnimSeq === lm.seq && !diceAnimDone;
     let diceHtml = '';
-    if (st.lastMove) {
-      const mover = st.players.find((p) => p.id === st.lastMove.playerId);
-      diceHtml = `<span class="dice-big">${st.lastMove.dice}</span><span class="dice-caption">${esc(mover ? mover.name : '')} dobott</span>`;
+    if (lm) {
+      const mover = st.players.find((p) => p.id === lm.playerId);
+      diceHtml = diceResultHtml(lm.dice, mover ? mover.name : '');
     }
-    setHTML($('center-dice'), diceHtml);
+    if (!diceRolling) setHTML($('center-dice'), diceHtml);
 
     const lastLog = st.logs.length ? st.logs[st.logs.length - 1] : null;
     setHTML($('center-log'), lastLog ? `<span>${esc(lastLog.text)}</span>` : '');
@@ -842,6 +913,8 @@
         lastMoveSeq = st.lastMove ? st.lastMove.seq : -1;
       } else if (st.lastMove && st.lastMove.seq !== lastMoveSeq) {
         lastMoveSeq = st.lastMove.seq;
+        const mover = st.players.find((p) => p.id === st.lastMove.playerId);
+        startDiceAnimation(st.lastMove, mover ? mover.name : '');
         animateMove(st.lastMove);
       }
     }

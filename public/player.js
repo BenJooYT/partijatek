@@ -13,6 +13,37 @@
     return ph < 0.5 ? ph * 2 : 2 - ph * 2;
   }
 
+  const DICE_ANIM_MS = 2400;
+  const DICE_FACES = ['front', 'back', 'right', 'left', 'top', 'bottom'];
+  let phoneDiceSeq = -1;
+  let phoneDiceStartedAt = 0;
+  let phoneDiceDoneSeq = -1;
+  let phoneDiceTick = null;
+  let phoneDiceTimer = null;
+
+  function stopPhoneDiceTimers() {
+    if (phoneDiceTick) {
+      clearInterval(phoneDiceTick);
+      phoneDiceTick = null;
+    }
+    if (phoneDiceTimer) {
+      clearTimeout(phoneDiceTimer);
+      phoneDiceTimer = null;
+    }
+  }
+
+  function phoneDiceFaceValues(value) {
+    return DICE_FACES.map((_, i) => ((value - 1 + i) % 10) + 1);
+  }
+
+  function phoneDiceHtml(value, rolling) {
+    const vals = phoneDiceFaceValues(value);
+    const faces = DICE_FACES.map(
+      (f, i) => `<div class="pdice-face pdice-${f}"><span>${rolling ? '?' : vals[i]}</span></div>`
+    ).join('');
+    return `<div class="pdice-scene"><div class="pdice-cube ${rolling ? 'rolling' : ''}">${faces}</div></div>`;
+  }
+
   const socket = io();
   let state = null;
   let meId = null;
@@ -167,6 +198,7 @@
   }
 
   function resetPlayUI() {
+    stopPhoneDiceTimers();
     for (const fn of cleanupFns) {
       try {
         fn();
@@ -290,7 +322,8 @@
       let rollHtml = '';
       if (lm) {
         const mover = st.players.find((p) => p.id === lm.playerId);
-        rollHtml = `<div class="roll-result"><div class="mini-die">${lm.dice}</div><div>${esc(mover ? mover.name : '')} dobott</div></div>`;
+        const rolling = lm.seq !== phoneDiceDoneSeq;
+        rollHtml = `<div class="roll-result">${phoneDiceHtml(lm.dice, rolling)}<div>${esc(mover ? mover.name : '')} dobott</div></div>`;
       }
       mainHtml = `
         <div class="wait-card">
@@ -312,6 +345,38 @@
 
     const gm = $('game-main');
     gm.innerHTML = `<div class="board-status">${mainHtml}<div class="standings">${standings}</div></div>`;
+
+    stopPhoneDiceTimers();
+    const lmNow = st.lastMove;
+    if (lmNow && lmNow.seq !== phoneDiceDoneSeq) {
+      if (phoneDiceSeq !== lmNow.seq) {
+        phoneDiceSeq = lmNow.seq;
+        phoneDiceStartedAt = Date.now();
+      }
+      const remaining = Math.max(0, DICE_ANIM_MS - (Date.now() - phoneDiceStartedAt));
+      const setFaces = (vals) => {
+        document.querySelectorAll('.pdice-cube .pdice-face span').forEach((el, i) => {
+          el.textContent = String(vals[i % vals.length]);
+        });
+      };
+      const finishDice = () => {
+        stopPhoneDiceTimers();
+        phoneDiceDoneSeq = lmNow.seq;
+        const cube = document.querySelector('.pdice-cube');
+        if (cube) {
+          cube.classList.remove('rolling');
+          setFaces(phoneDiceFaceValues(lmNow.dice));
+        }
+      };
+      if (remaining <= 0) {
+        finishDice();
+      } else {
+        phoneDiceTick = setInterval(() => {
+          setFaces(Array.from({ length: DICE_FACES.length }, () => 1 + Math.floor(Math.random() * 10)));
+        }, 85);
+        phoneDiceTimer = setTimeout(finishDice, remaining);
+      }
+    }
 
     const rollBtn = $('btn-roll');
     if (rollBtn) {
@@ -428,18 +493,21 @@
     let stopped = false;
     let lastPos = 0;
 
-    const stop = () => {
+    const stop = (e) => {
+      if (e && e.preventDefault) e.preventDefault();
       if (stopped) return;
       const t = serverNow();
       if (t < mg.startsAt || t > mg.startsAt + mg.duration) return;
       stopped = true;
       stopBtn.disabled = true;
       stopBtn.textContent = 'Megállítva';
-      marker.style.left = `${lastPos * 100}%`;
+      const pos = triPos(t - mg.startsAt, mg.period);
+      lastPos = pos;
+      marker.style.left = `${pos * 100}%`;
       headline.textContent = 'Várj az eredményre…';
-      socket.emit('mg:stop');
+      socket.emit('mg:stop', { pos });
     };
-    stopBtn.addEventListener('click', stop);
+    stopBtn.addEventListener('pointerdown', stop);
 
     timingUi = {
       setStopped(d) {
