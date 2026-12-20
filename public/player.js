@@ -192,6 +192,7 @@
   let colorUi = null;
   let lastColorRound = null;
   let tiltSnapPhone = null;
+  let reactionUi = null;
 
   function addCleanup(fn) {
     cleanupFns.push(fn);
@@ -212,6 +213,7 @@
     colorUi = null;
     lastColorRound = null;
     tiltSnapPhone = null;
+    reactionUi = null;
     playKey = null;
     const gm = $('game-main');
     gm.classList.remove('fixed');
@@ -433,6 +435,11 @@
     else if (mg.type === 'timing') buildTimingPhone(mg, me);
     else if (mg.type === 'color') buildColorPhone(mg, me);
     else if (mg.type === 'tilt') buildTiltPhone(mg, me);
+    else if (mg.type === 'reaction') buildReactionPhone(mg, me);
+    else if (mg.type === 'beat') buildBeatPhone(mg, me);
+    else if (mg.type === 'mole') buildMolePhone(mg, me);
+    else if (mg.type === 'gesture') buildGesturePhone(mg, me);
+    else if (mg.type === 'catch') buildCatchPhone(mg, me);
   }
 
   function buildMashPhone(mg, me) {
@@ -718,6 +725,467 @@
     };
   }
 
+  function buildReactionPhone(mg, me) {
+    $('game-main').innerHTML = `
+      <div class="reaction-phone" id="reaction-phone">
+        <div class="react-round" id="react-round">1 / ${mg.totalRounds}</div>
+        <div class="react-circle" id="react-circle"><span id="react-text">Készülj…</span></div>
+        <div class="react-result" id="react-result"></div>
+        <div class="react-hint" id="react-hint">Várj a zöldre, és koppints a leggyorsabban!</div>
+      </div>`;
+    const root = $('reaction-phone');
+    const circle = $('react-circle');
+    const text = $('react-text');
+    const resultEl = $('react-result');
+    const hint = $('react-hint');
+    const roundEl = $('react-round');
+    let roundNum = 0;
+    let localSignalPerf = 0;
+    let armed = false;
+    let answered = false;
+    let green = false;
+
+    const onRound = (d) => {
+      roundNum = d.round;
+      localSignalPerf = performance.now() + Math.max(0, d.signalAt - serverNow());
+      armed = true;
+      answered = false;
+      green = false;
+      roundEl.textContent = `${d.round} / ${d.total}`;
+      circle.className = 'react-circle arm';
+      text.textContent = 'VÁRJ…';
+      resultEl.textContent = `Kör ${d.round}`;
+      hint.textContent = 'Ne koppints, amíg piros! Zöldnél azonnal!';
+    };
+    const onReveal = (d) => {
+      const mine = d.results.find((r) => r.playerId === meId);
+      if (!mine) return;
+      armed = false;
+      if (!answered) {
+        circle.className = 'react-circle done';
+        text.textContent = 'Kör vége';
+      }
+      if (mine.early) resultEl.textContent = 'Korai koppintás – büntetés!';
+      else if (answered) resultEl.textContent = `${mine.ms} ms`;
+      else resultEl.textContent = `Nem koppintottál (${mine.ms} ms)`;
+    };
+    reactionUi = { onRound, onReveal };
+
+    root.addEventListener('pointerdown', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!armed || answered) return;
+      const perf = performance.now();
+      answered = true;
+      if (perf < localSignalPerf) {
+        socket.emit('mg:event', { kind: 'react', round: roundNum, early: true });
+        circle.className = 'react-circle early';
+        text.textContent = 'KORÁN!';
+        resultEl.textContent = 'Büntetés (max idő)';
+        hint.textContent = 'Várd meg a zöldet!';
+        return;
+      }
+      const ms = Math.round(perf - localSignalPerf);
+      socket.emit('mg:event', { kind: 'react', round: roundNum, ms });
+      circle.className = 'react-circle go hit';
+      text.textContent = `${ms} ms`;
+      resultEl.textContent = `${ms} ms`;
+      hint.textContent = 'Várd a következő kört…';
+    });
+
+    tickFn = () => {
+      if (!armed || answered || green) return;
+      if (performance.now() >= localSignalPerf) {
+        green = true;
+        circle.className = 'react-circle go';
+        text.textContent = 'MOST!';
+        hint.textContent = 'KOPPINTS MOST!';
+        if (navigator.vibrate) {
+          try {
+            navigator.vibrate(25);
+          } catch (_) {
+            // ignore
+          }
+        }
+      }
+    };
+  }
+
+  function buildBeatPhone(mg, me) {
+    $('game-main').innerHTML = `
+      <div class="beat-phone">
+        <div class="beat-info"><span id="beat-progress">0 / ${mg.beats}</span><span id="beat-feedback" class="beat-feedback"></span></div>
+        <button id="beat-btn" class="beat-btn">
+          <span class="beat-pulse" id="beat-pulse"></span>
+          <span class="beat-btn-label" id="beat-btn-label">KOPP!</span>
+        </button>
+        <div class="beat-hint">Koppints a ritmusra!</div>
+      </div>`;
+    const btn = $('beat-btn');
+    const pulse = $('beat-pulse');
+    const label = $('beat-btn-label');
+    const progress = $('beat-progress');
+    const feedback = $('beat-feedback');
+    const localStartPerf = performance.now() + Math.max(0, mg.startsAt - serverNow());
+    const hits = new Array(mg.beats).fill(false);
+    let hitCount = 0;
+    let fbTimer = null;
+    let ended = false;
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (ended) return;
+      const perf = performance.now();
+      const elapsed = perf - localStartPerf;
+      if (elapsed < -mg.maxError || elapsed > mg.duration) return;
+      const beat = Math.max(0, Math.min(mg.beats - 1, Math.round(elapsed / mg.interval)));
+      const err = Math.abs(elapsed - beat * mg.interval);
+      if (hits[beat]) return;
+      if (err > mg.maxError) {
+        pulse.classList.remove('miss');
+        void pulse.offsetWidth;
+        pulse.classList.add('miss');
+        return;
+      }
+      hits[beat] = true;
+      hitCount += 1;
+      progress.textContent = `${hitCount} / ${mg.beats}`;
+      socket.emit('mg:event', { kind: 'beat', beat, errorMs: Math.round(err) });
+      feedback.textContent = `${Math.round(err)} ms`;
+      feedback.className = `beat-feedback ${err <= 60 ? 'great' : err <= 140 ? 'ok' : 'off'}`;
+      if (fbTimer) clearTimeout(fbTimer);
+      fbTimer = setTimeout(() => {
+        feedback.textContent = '';
+      }, 650);
+      if (hitCount >= mg.beats) {
+        ended = true;
+        label.textContent = 'KÉSZ!';
+      }
+    });
+
+    tickFn = () => {
+      const perf = performance.now();
+      const elapsed = perf - localStartPerf;
+      if (elapsed < 0) {
+        label.textContent = String(Math.max(1, Math.ceil(-elapsed / 1000)));
+        pulse.style.transform = 'scale(0.8)';
+        pulse.style.opacity = '0.5';
+        return;
+      }
+      if (elapsed > mg.duration) {
+        if (!ended) {
+          ended = true;
+          label.textContent = 'VÉGE';
+        }
+        return;
+      }
+      if (ended) return;
+      const phase = (elapsed % mg.interval) / mg.interval;
+      const s = 1 + 0.55 * Math.pow(1 - phase, 3);
+      pulse.style.transform = `scale(${s.toFixed(3)})`;
+      pulse.style.opacity = '1';
+      if (label.textContent !== 'KOPP!') label.textContent = 'KOPP!';
+    };
+  }
+
+  function buildMolePhone(mg, me) {
+    const holes = Array.from(
+      { length: 9 },
+      (_, i) => `<button class="hole" data-hole="${i}" aria-label="Vakond ${i + 1}"><span class="mole"></span></button>`
+    ).join('');
+    $('game-main').innerHTML = `
+      <div class="mole-phone" id="mole-phone">
+        <div class="mole-info"><span><b id="mole-count">0</b> találat</span><span id="mole-hint" class="mole-hint">Készülj…</span></div>
+        <div class="mole-grid" id="mole-grid">${holes}</div>
+      </div>`;
+    const grid = $('mole-grid');
+    const countEl = $('mole-count');
+    const hint = $('mole-hint');
+    const holeEls = Array.from(grid.querySelectorAll('.hole'));
+    const localStartPerf = performance.now() + Math.max(0, mg.startsAt - serverNow());
+    const endPerf = localStartPerf + mg.duration;
+    let hits = 0;
+    let activeHole = -1;
+    let activeUntil = 0;
+    let nextSpawn = localStartPerf + 250;
+    let finalSent = false;
+    let lastHole = -1;
+
+    const clearActive = () => {
+      if (activeHole >= 0) holeEls[activeHole].classList.remove('active');
+      activeHole = -1;
+    };
+    grid.addEventListener('pointerdown', (e) => {
+      const holeBtn = e.target && e.target.closest ? e.target.closest('.hole') : null;
+      if (!holeBtn) return;
+      if (e.preventDefault) e.preventDefault();
+      const perf = performance.now();
+      if (perf < localStartPerf || perf > endPerf) return;
+      const idx = Number(holeBtn.dataset.hole);
+      if (idx !== activeHole || perf > activeUntil) return;
+      hits += 1;
+      countEl.textContent = String(hits);
+      clearActive();
+      nextSpawn = perf + 200 + Math.random() * 240;
+      socket.emit('mg:event', { kind: 'moleProgress', hits });
+    });
+
+    tickFn = () => {
+      const perf = performance.now();
+      if (perf < localStartPerf) {
+        hint.textContent = `Készülj… ${((localStartPerf - perf) / 1000).toFixed(1)}`;
+        return;
+      }
+      if (perf >= endPerf) {
+        clearActive();
+        if (!finalSent) {
+          finalSent = true;
+          socket.emit('mg:event', { kind: 'moleFinal', hits });
+          hint.textContent = 'Vége! Várd az eredményt…';
+        }
+        return;
+      }
+      hint.textContent = 'Üss rá, amikor kibújik!';
+      if (activeHole >= 0 && perf > activeUntil) {
+        clearActive();
+        nextSpawn = perf + 220 + Math.random() * 240;
+      }
+      if (activeHole < 0 && perf >= nextSpawn) {
+        let idx = Math.floor(Math.random() * 9);
+        if (idx === lastHole) idx = (idx + 1 + Math.floor(Math.random() * 8)) % 9;
+        lastHole = idx;
+        activeHole = idx;
+        activeUntil = perf + 680 + Math.random() * 160;
+        holeEls[idx].classList.add('active');
+      }
+    };
+  }
+
+  function buildGesturePhone(mg, me) {
+    $('game-main').innerHTML = `
+      <div class="gesture-phone" id="gesture-phone">
+        <div class="gesture-top">
+          <span id="gesture-progress">0 / ${mg.commands}</span>
+          <span id="gesture-penalty" class="gesture-penalty"></span>
+        </div>
+        <div class="gesture-cmd dim" id="gesture-cmd">
+          <span class="gesture-arrow" id="gesture-arrow">↑</span>
+          <span class="gesture-word" id="gesture-word">FEL</span>
+        </div>
+        <div class="gesture-pad" id="gesture-pad"><span class="gesture-pad-label">Húzd az ujjad a nyíl irányába</span></div>
+        <div class="gesture-hint" id="gesture-hint">Készülj…</div>
+      </div>`;
+    const cmds = ['up', 'down', 'left', 'right', 'tap'];
+    const arrows = { up: '↑', down: '↓', left: '←', right: '→', tap: '●' };
+    const words = { up: 'FEL', down: 'LE', left: 'BAL', right: 'JOBB', tap: 'KOPP' };
+    const seq = [];
+    for (let i = 0; i < mg.commands; i++) {
+      let c = cmds[Math.floor(Math.random() * cmds.length)];
+      if (i > 0 && c === seq[i - 1]) c = cmds[(cmds.indexOf(c) + 1) % cmds.length];
+      seq.push(c);
+    }
+    const cmdEl = $('gesture-cmd');
+    const arrowEl = $('gesture-arrow');
+    const wordEl = $('gesture-word');
+    const pad = $('gesture-pad');
+    const progress = $('gesture-progress');
+    const penaltyEl = $('gesture-penalty');
+    const hint = $('gesture-hint');
+    const localStartPerf = performance.now() + Math.max(0, mg.startsAt - serverNow());
+    let idx = 0;
+    let penalties = 0;
+    let started = false;
+    let done = false;
+    let pointerId = null;
+    let sx = 0;
+    let sy = 0;
+
+    const renderCmd = () => {
+      const c = seq[idx];
+      arrowEl.textContent = arrows[c];
+      wordEl.textContent = words[c];
+      progress.textContent = `${idx} / ${mg.commands}`;
+    };
+    const flash = (cls) => {
+      cmdEl.classList.remove('good', 'bad');
+      void cmdEl.offsetWidth;
+      cmdEl.classList.add(cls);
+    };
+    const finish = () => {
+      done = true;
+      const total = Math.max(0, Math.round(performance.now() - localStartPerf + penalties));
+      socket.emit('mg:event', { kind: 'gestureFinal', timeMs: total });
+      arrowEl.textContent = '✓';
+      wordEl.textContent = 'KÉSZ';
+      progress.textContent = `${mg.commands} / ${mg.commands}`;
+      hint.textContent = `${(total / 1000).toFixed(1)} mp – várd az eredményt…`;
+    };
+
+    pad.addEventListener('pointerdown', (e) => {
+      if (done) return;
+      if (performance.now() < localStartPerf) return;
+      if (e.preventDefault) e.preventDefault();
+      pointerId = e.pointerId;
+      sx = e.clientX;
+      sy = e.clientY;
+      try {
+        pad.setPointerCapture(e.pointerId);
+      } catch (_) {
+        // ignore
+      }
+    });
+    const endSwipe = (e) => {
+      if (done || pointerId === null || e.pointerId !== pointerId) return;
+      pointerId = null;
+      if (performance.now() < localStartPerf) return;
+      const dx = e.clientX - sx;
+      const dy = e.clientY - sy;
+      const dist = Math.hypot(dx, dy);
+      let cmd;
+      if (dist < 26) cmd = 'tap';
+      else if (Math.abs(dx) > Math.abs(dy)) cmd = dx > 0 ? 'right' : 'left';
+      else cmd = dy > 0 ? 'down' : 'up';
+      if (cmd === seq[idx]) {
+        idx += 1;
+        flash('good');
+        if (idx >= mg.commands) finish();
+        else {
+          renderCmd();
+          if (navigator.vibrate) {
+            try {
+              navigator.vibrate(15);
+            } catch (_) {
+              // ignore
+            }
+          }
+        }
+      } else {
+        penalties += mg.wrongPenalty;
+        penaltyEl.textContent = `Büntetés: +${penalties} ms`;
+        flash('bad');
+      }
+    };
+    pad.addEventListener('pointerup', endSwipe);
+    pad.addEventListener('pointercancel', () => {
+      pointerId = null;
+    });
+
+    renderCmd();
+    tickFn = () => {
+      const perf = performance.now();
+      if (perf < localStartPerf) {
+        hint.textContent = `Készülj… ${((localStartPerf - perf) / 1000).toFixed(1)}`;
+        return;
+      }
+      if (!started) {
+        started = true;
+        cmdEl.classList.remove('dim');
+        hint.textContent = 'Hajrá!';
+      }
+    };
+  }
+
+  function buildCatchPhone(mg, me) {
+    $('game-main').innerHTML = `
+      <div class="play-wrap tilt-wrap" id="catch-wrap">
+        <div class="play-title">${esc(mg.name)}</div>
+        <div class="tilt-info"><span>Csillagok: <b id="catch-caught">0</b></span><span id="catch-flash" class="catch-flash"></span></div>
+        <div class="tilt-meter"><div class="tilt-meter-center"></div><div class="tilt-dot" id="catch-dot"></div></div>
+        <div class="tilt-pad" id="catch-pad"><span class="tilt-pad-label">Húzd ide az ujjad</span><div class="tilt-knob" id="catch-knob"></div></div>
+        <div class="tilt-hint" id="catch-hint">Döntsd a telefont balra-jobbra, hogy elkaphassd a csillagokat! Kerüld a bombákat!</div>
+      </div>`;
+    const pad = $('catch-pad');
+    const knob = $('catch-knob');
+    const dot = $('catch-dot');
+    const hint = $('catch-hint');
+    const caughtEl = $('catch-caught');
+    const flashEl = $('catch-flash');
+    let baseline = null;
+    let baseSum = 0;
+    let baseN = 0;
+    let gyroVal = 0;
+    let gyroSeen = false;
+    let touchVal = null;
+    let activePointer = null;
+    let lastSent = 0;
+
+    const onOrient = (e) => {
+      const g = e.gamma;
+      if (g === null || g === undefined || !Number.isFinite(g) || Math.abs(g) > 100) return;
+      if (baseline === null) {
+        baseSum += g;
+        baseN += 1;
+        if (baseN >= 6) baseline = baseSum / baseN;
+        return;
+      }
+      gyroSeen = true;
+      gyroVal = Math.max(-1, Math.min(1, (g - baseline) / 24));
+    };
+    window.addEventListener('deviceorientation', onOrient);
+    addCleanup(() => window.removeEventListener('deviceorientation', onOrient));
+    if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === 'function') {
+      try {
+        window.DeviceOrientationEvent.requestPermission().catch(() => {});
+      } catch (_) {
+        // ignore
+      }
+    }
+
+    const setFromPointer = (e) => {
+      const rect = pad.getBoundingClientRect();
+      const rel = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      touchVal = rel * 2 - 1;
+    };
+    pad.addEventListener('pointerdown', (e) => {
+      activePointer = e.pointerId;
+      try {
+        pad.setPointerCapture(e.pointerId);
+      } catch (_) {
+        // ignore
+      }
+      setFromPointer(e);
+      e.preventDefault();
+    });
+    pad.addEventListener('pointermove', (e) => {
+      if (activePointer !== e.pointerId) return;
+      setFromPointer(e);
+      e.preventDefault();
+    });
+    const endPointer = (e) => {
+      if (activePointer !== e.pointerId) return;
+      activePointer = null;
+      touchVal = null;
+    };
+    pad.addEventListener('pointerup', endPointer);
+    pad.addEventListener('pointercancel', endPointer);
+
+    tickFn = (now) => {
+      const tilt = touchVal !== null ? touchVal : gyroSeen ? gyroVal : 0;
+      const pct = ((tilt + 1) / 2) * 100;
+      dot.style.left = `${pct}%`;
+      knob.style.left = `${pct}%`;
+      if (tiltSnapPhone && tiltSnapPhone.lanes) {
+        const lane = tiltSnapPhone.lanes[me.id];
+        if (lane) {
+          caughtEl.textContent = String(lane.caught);
+          if (lane.flash) {
+            flashEl.textContent = lane.flash === 'bad' ? 'Bomba! -1' : 'Szép!';
+            flashEl.className = `catch-flash ${lane.flash}`;
+          } else {
+            flashEl.textContent = '';
+            flashEl.className = 'catch-flash';
+          }
+        }
+      }
+      if (now < mg.startsAt) hint.textContent = 'Készülj… tartsd egyenesen a telefont!';
+      else if (now <= mg.startsAt + mg.duration) {
+        if (now - lastSent >= 50) {
+          lastSent = now;
+          socket.emit('mg:tilt', { value: tilt });
+        }
+      }
+    };
+  }
+
   /* ---------- results / gameover ---------- */
 
   function renderResultsPhone(st, me) {
@@ -790,6 +1258,16 @@
   socket.on('mg:snapshot', (d) => {
     syncClock(d.serverNow);
     tiltSnapPhone = d;
+  });
+
+  socket.on('mg:reactionRound', (d) => {
+    syncClock(d.serverNow);
+    if (reactionUi) reactionUi.onRound(d);
+  });
+
+  socket.on('mg:reactionReveal', (d) => {
+    syncClock(d.serverNow);
+    if (reactionUi) reactionUi.onReveal(d);
   });
 
   /* ---------- frame loop ---------- */

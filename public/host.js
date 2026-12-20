@@ -491,6 +491,8 @@
   let colorData = null;
   let colorRevealData = null;
   let tiltSnap = null;
+  let reactionRound = null;
+  let reactionReveal = null;
 
   function resetMgEvents() {
     mashCounts = {};
@@ -498,6 +500,8 @@
     colorData = null;
     colorRevealData = null;
     tiltSnap = null;
+    reactionRound = null;
+    reactionReveal = null;
   }
 
   function clearArena() {
@@ -836,11 +840,298 @@
     }
   }
 
+  function buildReactionArena(st, mg) {
+    arenaEl.innerHTML = `
+      <div class="reaction-stage">
+        <div class="reaction-round" id="reaction-round-label"></div>
+        <div class="reaction-light" id="reaction-light">
+          <span class="reaction-light-text" id="reaction-light-text">Készülj…</span>
+        </div>
+        <div class="reaction-results" id="reaction-results"></div>
+      </div>`;
+    arena = {
+      tick(now) {
+        const rr = reactionRound;
+        const light = $('reaction-light');
+        const txt = $('reaction-light-text');
+        const lbl = $('reaction-round-label');
+        if (!rr) {
+          if (txt) txt.textContent = 'Készülj…';
+          if (light) light.className = 'reaction-light';
+          setMGTimer(now, mg.startsAt, mg.startsAt);
+          return;
+        }
+        if (lbl) lbl.textContent = `${rr.round} / ${rr.total}. kör`;
+        if (now < rr.signalAt) {
+          if (light) light.className = 'reaction-light arm';
+          if (txt) txt.textContent = 'VÁRJ…';
+          setMGTimer(now, rr.signalAt, rr.windowEnd);
+        } else if (now <= rr.windowEnd) {
+          if (light) light.className = 'reaction-light go';
+          if (txt) txt.textContent = 'MOST!';
+          setMGTimer(now, rr.signalAt, rr.windowEnd);
+        } else {
+          if (light) light.className = 'reaction-light done';
+          if (txt) txt.textContent = 'Kör vége';
+          $('mg-timer-text').textContent = '';
+          $('mg-timer-fill').style.width = '0%';
+        }
+      },
+    };
+    updateReactionResults();
+  }
+
+  function updateReactionResults() {
+    const el = $('reaction-results');
+    if (!el) return;
+    if (!reactionReveal) {
+      setHTML(el, '');
+      return;
+    }
+    const html = reactionReveal.results
+      .map((r) => {
+        const p = state.players.find((x) => x.id === r.playerId);
+        if (!p) return '';
+        return `<span class="reaction-result-chip ${r.early ? 'early' : ''}">
+          <span class="dot" style="background:${COLORS[p.colorIndex] || '#888'}"></span>
+          <span>${esc(p.name)}</span>
+          <b>${r.early ? 'KORÁN' : `${r.ms} ms`}</b>
+        </span>`;
+      })
+      .join('');
+    setHTML(el, html);
+  }
+
+  function buildBeatArena(st, mg) {
+    arenaEl.innerHTML = `
+      <div class="beat-stage">
+        <div class="beat-ring" id="beat-ring"><span id="beat-ring-num">1</span></div>
+        <div class="beat-dots" id="beat-dots">${Array.from({ length: mg.beats }, () => '<span class="beat-dot"></span>').join('')}</div>
+      </div>`;
+    const ring = $('beat-ring');
+    const dots = Array.from(arenaEl.querySelectorAll('.beat-dot'));
+    const num = $('beat-ring-num');
+    let lastBeat = -1;
+    arena = {
+      tick(now) {
+        setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
+        const elapsed = now - mg.startsAt;
+        if (elapsed < 0) {
+          if (ring) ring.style.transform = '';
+          if (num) num.textContent = '…';
+          if (lastBeat !== -1) {
+            lastBeat = -1;
+            dots.forEach((d) => d.classList.remove('on'));
+          }
+          return;
+        }
+        if (elapsed > mg.duration) return;
+        const idx = Math.min(mg.beats - 1, Math.floor(elapsed / mg.interval));
+        const phase = (elapsed % mg.interval) / mg.interval;
+        const pulse = 1 + 0.35 * (1 - phase) * (1 - phase);
+        if (ring) ring.style.transform = `scale(${pulse.toFixed(3)})`;
+        if (num) num.textContent = String(idx + 1);
+        if (idx !== lastBeat) {
+          lastBeat = idx;
+          dots.forEach((d, i) => d.classList.toggle('on', i <= idx));
+        }
+      },
+    };
+  }
+
+  function buildMoleArena(st, mg) {
+    arenaEl.innerHTML = `<div class="mash-grid mole-live">${st.players
+      .map((p) => {
+        const c = COLORS[p.colorIndex] || '#888';
+        return `<div class="mash-col" data-pid="${p.id}">
+          <div class="mash-name"><span class="dot" style="background:${c};margin-right:6px"></span>${esc(p.name)}</div>
+          <div class="mash-bar-wrap"><div class="mash-bar" style="background:linear-gradient(180deg, ${c}, ${c}99)"></div></div>
+          <div class="mash-count">0</div>
+        </div>`;
+      })
+      .join('')}</div>`;
+    arena = {
+      tick(now) {
+        setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
+      },
+    };
+    updateMashBars();
+  }
+
+  function buildGestureArena(st, mg) {
+    arenaEl.innerHTML = `
+      <div class="gesture-stage">
+        <div class="gesture-arrows">
+          <span>←</span><span>↑</span><span>↓</span><span>→</span><span>●</span>
+        </div>
+        <div class="gesture-caption">Ki éri el elsőként a végére? Kövesd a nyilakat a telefonon!</div>
+      </div>`;
+    arena = {
+      tick(now) {
+        setMGTimer(now, mg.startsAt, mg.startsAt + mg.deadlineMs);
+      },
+    };
+  }
+
+  function buildCatchArena(st, mg) {
+    arenaEl.innerHTML = `<canvas id="catch-canvas" class="tilt-canvas"></canvas>`;
+    const canvas = $('catch-canvas');
+    const ctx = canvas.getContext('2d');
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.max(300, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(200, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    arenaCleanup.push(() => window.removeEventListener('resize', resize));
+    arena = {
+      tick(now) {
+        setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
+        drawCatch(now, ctx, canvas, st, mg);
+      },
+    };
+  }
+
+  function drawStar(ctx, cx, cy, r, points = 5) {
+    ctx.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const rad = i % 2 === 0 ? r : r * 0.45;
+      const ang = -Math.PI / 2 + (i * Math.PI) / points;
+      const x = cx + Math.cos(ang) * rad;
+      const y = cy + Math.sin(ang) * rad;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  }
+
+  function drawCatch(now, ctx, canvas, st, mg) {
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    if (!W || !H) return;
+    ctx.clearRect(0, 0, W, H);
+    const c = mg.constants || { playerY: 0.86, itemSize: 0.075, catchHalf: 0.14, speed: 0.5 };
+    const players = st.players;
+    const n = Math.max(1, players.length);
+    const laneW = W / n;
+    const headerH = 62;
+    const laneTop = headerH;
+    const laneH = H - laneTop;
+    ctx.fillStyle = '#070c22';
+    ctx.fillRect(0, 0, W, H);
+    const snap = tiltSnap;
+    const ageMs = snap ? performance.now() - snap.recvPerf : 0;
+    const ageSec = Math.max(0, Math.min(0.25, ageMs / 1000));
+
+    players.forEach((p, i) => {
+      const x0 = i * laneW;
+      const lane = snap && snap.lanes ? snap.lanes[p.id] : null;
+      const color = COLORS[p.colorIndex] || '#888';
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(255,255,255,0.015)';
+      ctx.fillRect(x0, laneTop, laneW, laneH);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0, 0);
+      ctx.lineTo(x0, H);
+      ctx.stroke();
+
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x0 + 22, 22, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f4f6ff';
+      ctx.font = '800 18px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const chars = Math.max(3, Math.floor((laneW - 48) / 10));
+      const nm = p.name.length > chars ? p.name.slice(0, chars - 1) + '…' : p.name;
+      ctx.fillText(nm, x0 + 38, 22);
+      ctx.fillStyle = '#ffd75e';
+      ctx.font = '800 15px system-ui, sans-serif';
+      ctx.fillText(`★ ${lane ? lane.caught : 0} csillag`, x0 + 14, 46);
+
+      if (!lane) return;
+      const innerPad = 10;
+      const innerW = laneW - innerPad * 2;
+      const lx = x0 + innerPad;
+
+      for (const it of lane.items || []) {
+        const y = it.y + c.speed * ageSec;
+        if (y > 1.15) continue;
+        const size = Math.max(12, c.itemSize * innerW);
+        const cx = lx + it.x * innerW;
+        const cy = laneTop + y * laneH;
+        if (it.kind === 'bomb') {
+          ctx.fillStyle = '#2a1020';
+          ctx.beginPath();
+          ctx.arc(cx, cy, size * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ff5b6e';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.fillStyle = '#ff8a96';
+          ctx.font = `900 ${Math.round(size)}px system-ui, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('!', cx, cy + 1);
+        } else {
+          drawStar(ctx, cx, cy, size * 1.15);
+          ctx.fillStyle = '#ffd75e';
+          ctx.fill();
+          ctx.strokeStyle = '#fff3c4';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      }
+
+      const px = lx + lane.x * innerW;
+      const py = laneTop + c.playerY * laneH;
+      const bw = Math.max(46, c.catchHalf * innerW * 2);
+      const bh = Math.max(16, laneH * 0.055);
+      if (lane.flash) {
+        ctx.save();
+        ctx.shadowColor = lane.flash === 'bad' ? '#ff5b6e' : '#ffd75e';
+        ctx.shadowBlur = 26;
+      }
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(px - bw / 2, py - bh / 2);
+      ctx.lineTo(px + bw / 2, py - bh / 2);
+      ctx.lineTo(px + bw / 2 - bh * 0.6, py + bh / 2);
+      ctx.lineTo(px - bw / 2 + bh * 0.6, py + bh / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (lane.flash) ctx.restore();
+    });
+
+    if (now < mg.startsAt) {
+      ctx.fillStyle = 'rgba(5,8,22,0.55)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#35e0ff';
+      ctx.font = '900 56px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(Math.max(1, Math.ceil((mg.startsAt - now) / 1000))), W / 2, H / 2);
+    }
+  }
+
   function buildArenaFor(st, mg) {
     if (mg.type === 'mash') buildMashArena(st, mg);
     else if (mg.type === 'timing') buildTimingArena(st, mg);
     else if (mg.type === 'color') buildColorArena(st, mg);
     else if (mg.type === 'tilt') buildTiltArena(st, mg);
+    else if (mg.type === 'reaction') buildReactionArena(st, mg);
+    else if (mg.type === 'beat') buildBeatArena(st, mg);
+    else if (mg.type === 'mole') buildMoleArena(st, mg);
+    else if (mg.type === 'gesture') buildGestureArena(st, mg);
+    else if (mg.type === 'catch') buildCatchArena(st, mg);
   }
 
   function renderMinigame(st) {
@@ -873,7 +1164,20 @@
   socket.on('mg:progress', (d) => {
     syncClock(d.serverNow);
     mashCounts = d.counts || {};
-    if (mgKey && mgKey.startsWith('mash:')) updateMashBars();
+    if (mgKey && (mgKey.startsWith('mash:') || mgKey.startsWith('mole:'))) updateMashBars();
+  });
+
+  socket.on('mg:reactionRound', (d) => {
+    syncClock(d.serverNow);
+    reactionRound = d;
+    reactionReveal = null;
+    if (mgKey && mgKey.startsWith('reaction:')) updateReactionResults();
+  });
+
+  socket.on('mg:reactionReveal', (d) => {
+    syncClock(d.serverNow);
+    reactionReveal = d;
+    if (mgKey && mgKey.startsWith('reaction:')) updateReactionResults();
   });
 
   socket.on('mg:timingStop', (d) => {

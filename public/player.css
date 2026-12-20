@@ -1079,6 +1079,370 @@ body.player {
 
 /* ---------- ANIMATIONS ---------- */
 
+.reaction-phone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+  height: 100%;
+}
+
+.react-round {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.react-circle {
+  width: min(78vw, 330px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 40% 35%, #3c4a7a, #1a2142 75%);
+  border: 8px solid rgba(255, 255, 255, 0.14);
+  transition: background 0.1s, box-shadow 0.1s, border-color 0.1s;
+}
+
+.react-circle span {
+  font-size: clamp(34px, 11vw, 62px);
+  font-weight: 900;
+  color: #fff;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.4);
+}
+
+.react-circle.arm {
+  background: radial-gradient(circle at 40% 35%, #ff5b6e, #9c1226 75%);
+  box-shadow: 0 0 60px rgba(255, 91, 110, 0.5);
+}
+
+.react-circle.go {
+  background: radial-gradient(circle at 40% 35%, #7dffa0, #0f9a44 75%);
+  border-color: #b8ffd0;
+  box-shadow: 0 0 80px rgba(60, 255, 140, 0.8);
+}
+
+.react-circle.go span {
+  font-size: clamp(40px, 13vw, 72px);
+}
+
+.react-circle.early {
+  background: radial-gradient(circle at 40% 35%, #6b7280, #374151 75%);
+}
+
+.react-circle.done {
+  background: #1c2440;
+}
+
+.react-result {
+  font-size: 24px;
+  font-weight: 900;
+  min-height: 1.3em;
+  color: #ffe9a8;
+}
+
+.react-hint {
+  font-size: 14px;
+  color: var(--muted);
+  max-width: 300px;
+  line-height: 1.4;
+}
+
+.beat-phone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  text-align: center;
+  height: 100%;
+}
+
+.beat-info {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  padding: 0 6px;
+}
+
+.beat-feedback {
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffd75e;
+  min-width: 80px;
+  text-align: right;
+}
+
+.beat-feedback.great {
+  color: #34d399;
+}
+
+.beat-feedback.ok {
+  color: #ffd75e;
+}
+
+.beat-feedback.off {
+  color: #ff8a96;
+}
+
+.beat-btn {
+  position: relative;
+  width: min(78vw, 330px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0;
+  background: radial-gradient(circle at 40% 35%, #2a3273, #141a3f 75%);
+  color: #fff;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), inset 0 0 0 6px rgba(255, 255, 255, 0.08);
+  touch-action: none;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.beat-pulse {
+  position: absolute;
+  inset: 10%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #7d8cff, #3c46c9 75%);
+  box-shadow: 0 0 60px rgba(99, 102, 241, 0.6);
+  will-change: transform;
+  transition: transform 0.05s linear;
+}
+
+.beat-pulse.miss {
+  animation: beatMiss 0.25s ease;
+}
+
+.beat-btn-label {
+  position: relative;
+  z-index: 1;
+  font-size: 46px;
+  letter-spacing: 0.06em;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.45);
+}
+
+.beat-hint {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.mole-phone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.mole-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 19px;
+  font-weight: 800;
+  padding: 0 4px;
+}
+
+.mole-info b {
+  font-size: 30px;
+  color: var(--gold);
+}
+
+.mole-hint {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.mole-grid {
+  width: 100%;
+  aspect-ratio: 1;
+  align-self: center;
+  margin: auto 0;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.hole {
+  position: relative;
+  border: 0;
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 50% 78%, #050914 0 34%, #0c1330 35% 58%, #161f45 60% 100%);
+  overflow: hidden;
+  padding: 0;
+  touch-action: manipulation;
+  cursor: pointer;
+  box-shadow: inset 0 6px 18px rgba(0, 0, 0, 0.55), 0 2px 0 rgba(255, 255, 255, 0.06);
+}
+
+.mole {
+  position: absolute;
+  left: 50%;
+  bottom: 8%;
+  width: 68%;
+  height: 74%;
+  transform: translate(-50%, 108%) scale(0.85);
+  transition: transform 0.09s ease-out;
+  border-radius: 50% 50% 42% 42%;
+  background:
+    radial-gradient(circle at 34% 38%, #1b1233 0 3.2px, #fff 3.6px 6.4px, transparent 6.8px),
+    radial-gradient(circle at 66% 38%, #1b1233 0 3.2px, #fff 3.6px 6.4px, transparent 6.8px),
+    radial-gradient(circle at 50% 56%, #ffb3c1 0 4px, transparent 4.5px),
+    radial-gradient(circle at 50% 30%, #a9744f, #6f4527 78%);
+  box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.18), 0 6px 14px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+
+.hole.active .mole {
+  transform: translate(-50%, 0) scale(1);
+}
+
+.gesture-phone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+}
+
+.gesture-top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.gesture-penalty {
+  color: #ff8a96;
+}
+
+.gesture-cmd {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 8px 0;
+  transition: opacity 0.15s;
+}
+
+.gesture-cmd.dim {
+  opacity: 0.3;
+}
+
+.gesture-arrow {
+  font-size: 110px;
+  line-height: 1;
+  font-weight: 900;
+  color: #35e0ff;
+  text-shadow: 0 0 24px rgba(53, 224, 255, 0.5);
+}
+
+.gesture-word {
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.gesture-cmd.good {
+  animation: gestureGood 0.25s ease;
+}
+
+.gesture-cmd.bad {
+  animation: gestureBad 0.25s ease;
+}
+
+.gesture-pad {
+  flex: 1;
+  min-height: 150px;
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
+  border: 2px dashed rgba(255, 255, 255, 0.22);
+  position: relative;
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gesture-pad-label {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.gesture-hint {
+  color: var(--muted);
+  font-size: 14px;
+  text-align: center;
+  min-height: 1.3em;
+}
+
+.catch-flash {
+  font-size: 18px;
+  font-weight: 900;
+}
+
+.catch-flash.good {
+  color: #34d399;
+}
+
+.catch-flash.bad {
+  color: #ff8a96;
+}
+
+@keyframes beatMiss {
+  0% {
+    background: #ff5b6e;
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes gestureGood {
+  0% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes gestureBad {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-8px);
+  }
+  75% {
+    transform: translateX(8px);
+  }
+}
+
 @keyframes pdiceTumble {
   0% {
     transform: translateY(0) rotateX(0deg) rotateY(0deg) rotateZ(0deg) scale(0.7);

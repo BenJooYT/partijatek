@@ -8,12 +8,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.2.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.2.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.2.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.2.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.2.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.2.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.3.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.3.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.3.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.3.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.3.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.3.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -72,9 +72,14 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
 | Minijáték | Leírás | Vezérlés |
 | --- | --- | --- |
 | **Gombnyomás** | Nyomkodd a gombot, amilyen gyorsan csak tudod | érintés |
-| **Időzítés** | Állítsd meg a csúszkát, amikor középen van | érintés |
-| **Színválasztás** | Válaszd ki a kijelzett színt a lehető leggyorsabban | érintés |
+| **Időzítés** | Állítsd meg a csúszkát, amikor középen van – a pontosság a telefonon látott pozícióból számol (kliensoldali mérés) | érintés |
+| **Színválasztás** | Válaszd ki a kijelzett színt a lehető leggyorsabban – az átlagos tippelési idő számít, rossz tipp = maximális idő | érintés |
 | **Akadálykerülés** | Döntsd a telefont balra-jobbra, és kerüld el a lehulló akadályokat | giroszkóp (vagy ujjal húzható sáv) |
+| **Villámreakció** | Amikor zöldre vált, koppints a leggyorsabban – 3 kör, átlagos reakcióidő (korai koppintás = büntetés) | érintés |
+| **Dobpergés** | Koppints a ritmusra – 12 ütés, átlagos eltérés ezredmásodpercben | érintés |
+| **Vakondütés** | Üsd meg a felbukkanó vakondokat 10 másodperc alatt | érintés |
+| **Ujjtorna** | Kövesd a nyilakat: húzd az ujjad a jelzett irányba, vagy koppints – az idő számít, rossz mozdulat = +0,5 mp | érintés (húzás) |
+| **Csillagfogó** | Döntsd a telefont, és kapd el a hulló csillagokat – kerüld a bombákat | giroszkóp (vagy ujjal húzható sáv) |
 
 A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a telefont, amíg a visszaszámlálás tart. Ha a mozgásérzékelő nem érhető el, az alsó sávon ujjal is lehet irányítani.
 
@@ -82,7 +87,7 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 
 - `server.js` – HTTPS szerver, szobák, Socket.IO események
 - `game.js` – szoba-/körlogika, pálya, szerencsekártyák, pontozás
-- `minigames.js` – a négy minijáték szerveroldali logikája
+- `minigames.js` – a kilenc minijáték szerveroldali logikája (a reakcióidős játékok mérése kliensoldali)
 - `public/host.html`, `host.js`, `host.css` – TV oldal
 - `public/play.html`, `player.js`, `player.css` – telefon kontroller
 - `public/common.css` – közös stílusok

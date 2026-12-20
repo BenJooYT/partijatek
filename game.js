@@ -555,6 +555,10 @@ class Room {
     if (this.phase !== 'minigame' || this.step !== 'play' || !this.mgHandler) return;
     const p = this.getPlayer(playerId);
     if (!p || !p.connected) return;
+    if (this.mgHandler.event) {
+      this.mgHandler.event(playerId, kind, payload);
+      return;
+    }
     if (kind === 'tap') this.mgHandler.tap?.(playerId);
     else if (kind === 'stop') this.mgHandler.stop?.(playerId, payload);
     else if (kind === 'color') this.mgHandler.colorChoice?.(playerId, String(payload ?? ''));

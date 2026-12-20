@@ -307,10 +307,14 @@ io.on('connection', (socket) => {
     if (c) c.room.handleMgEvent(c.playerId, 'color', data?.colorId);
   });
 
-  socket.on('mg:tilt', (data = {}) => {
-    const c = playerContext(socket);
-    if (c) c.room.handleMgEvent(c.playerId, 'tilt', data?.value);
-  });
+socket.on('mg:tilt', (data = {}) => {
+  const c = playerContext(socket);
+  if (c) c.room.handleMgEvent(c.playerId, 'tilt', data.value);
+});
+socket.on('mg:event', (data = {}) => {
+  const c = playerContext(socket);
+  if (c) c.room.handleMgEvent(c.playerId, String(data.kind || ''), data);
+});
 
   socket.on('disconnect', () => {
     if (socket.data.role === 'host') {
