@@ -153,7 +153,7 @@ function triPos(elapsed, period) {
 function startMash(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 8000;
+  const duration = 55000;
   const counts = {};
   for (const p of room.players) counts[p.id] = 0;
   let finished = false;
@@ -198,58 +198,108 @@ function startMash(room) {
 function startTiming(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 8000;
-  const GRACE_MS = 500;
+  const totalRounds = 12;
+  const roundMs = 3000;
+  const revealMs = 2000;
   const period = 1500;
   const targetCenter = 0.5;
   const targetHalf = 0.12;
-  const stops = {};
+  const stats = {};
+  for (const p of room.players) stats[p.id] = { sum: 0, stopped: 0 };
+  let current = null;
+  let finished = false;
 
   room.publicMinigame = {
     type: 'timing',
     name: MINIGAMES.timing.name,
     desc: MINIGAMES.timing.desc,
     startsAt,
-    duration,
+    totalRounds,
+    roundMs,
+    revealMs,
     period,
     targetCenter,
     targetHalf,
     serverNow: now,
   };
 
+  function finishTiming() {
+    if (finished) return;
+    finished = true;
+    const scores = {};
+    const details = {};
+    for (const p of room.players) {
+      const s = stats[p.id] || { sum: 0, stopped: 0 };
+      scores[p.id] = Math.round(s.sum / totalRounds);
+      details[p.id] = `${scores[p.id]}% átlag · ${s.stopped}/${totalRounds} megállítás`;
+    }
+    room.finishMinigame('timing', scores, details);
+  }
+
+  function startRound(r) {
+    if (finished || room.phase !== 'minigame') return;
+    const t = Date.now();
+    current = { index: r, startAt: t, endsAt: t + roundMs, stops: {} };
+    room.emit('mg:timingRound', {
+      round: r + 1,
+      totalRounds,
+      startsAt: t,
+      endsAt: t + roundMs,
+      period,
+      targetCenter,
+      targetHalf,
+      serverNow: t,
+    });
+    room.later(() => {
+      if (finished || !current) return;
+      const results = [];
+      for (const p of room.players) {
+        const s = current.stops[p.id];
+        const st = stats[p.id];
+        if (st) {
+          st.sum += s ? s.accuracy : 0;
+          if (s) st.stopped += 1;
+        }
+        results.push({
+          playerId: p.id,
+          accuracy: s ? s.accuracy : 0,
+          pos: s ? s.pos : null,
+          stopped: !!s,
+        });
+      }
+      room.emit('mg:timingReveal', { round: r + 1, totalRounds, results, serverNow: Date.now() });
+      room.later(() => {
+        if (finished) return;
+        if (r + 1 < totalRounds) startRound(r + 1);
+        else finishTiming();
+      }, revealMs);
+    }, roundMs);
+  }
+
   room.mgHandler = {
     stop(playerId, payload) {
+      if (finished || !current) return;
       const t = Date.now();
-      if (t < startsAt || t > startsAt + duration + GRACE_MS) return;
-      if (stops[playerId] !== undefined) return;
+      if (t < current.startAt || t > current.endsAt + 250) return;
+      if (current.stops[playerId] !== undefined) return;
       const rawPos = Number(payload && payload.pos);
       if (!Number.isFinite(rawPos)) return;
       const pos = Math.max(0, Math.min(1, rawPos));
       const err = Math.abs(pos - targetCenter);
       const accuracy = Math.max(0, Math.min(100, Math.round((1 - err / 0.5) * 100)));
-      stops[playerId] = { accuracy, pos };
-      room.emit('mg:timingStop', { playerId, accuracy, pos, serverNow: t });
+      current.stops[playerId] = { accuracy, pos };
+      room.emit('mg:timingStop', { playerId, accuracy, pos, round: current.index + 1, serverNow: t });
     },
   };
 
-  room.later(() => {
-    const scores = {};
-    const details = {};
-    for (const p of room.players) {
-      const s = stops[p.id];
-      scores[p.id] = s ? s.accuracy : 0;
-      details[p.id] = s ? `${s.accuracy}%` : 'nem állította meg';
-    }
-    room.finishMinigame('timing', scores, details);
-  }, startsAt - now + duration + GRACE_MS);
-
+  room.later(() => startRound(0), startsAt - now);
   room.broadcast();
 }
 
 function startColor(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const totalRounds = 6;
+  const totalRounds = 15;
   const roundMs = 3000;
   const revealMs = 1200;
   const stats = {};
@@ -344,7 +394,7 @@ function startColor(room) {
 function startTilt(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 15000;
+  const duration = 55000;
   const SPEED = 0.62;
   const SPAWN_MS = 640;
   const PLAYER_Y = 0.86;
@@ -425,6 +475,10 @@ function startTilt(room) {
       return;
     }
 
+    const ramp = Math.min(1, elapsed / duration);
+    const speedNow = SPEED * (1 + 0.35 * ramp);
+    const spawnNow = SPAWN_MS * (1 - 0.25 * ramp);
+
     for (const p of room.players) {
       const l = lanes[p.id];
       if (!l.alive) continue;
@@ -439,12 +493,12 @@ function startTilt(room) {
 
       if (t >= l.nextSpawn) {
         l.obstacles.push({ x: 0.13 + Math.random() * 0.74, y: -0.1 });
-        l.nextSpawn = t + SPAWN_MS + Math.random() * 220;
+        l.nextSpawn = t + spawnNow + Math.random() * 220;
       }
 
       const keep = [];
       for (const o of l.obstacles) {
-        o.y += SPEED * dt;
+        o.y += speedNow * dt;
         const overlapX = Math.abs(o.x - l.x) < HIT_R;
         const overlapY = o.y + OBS_H >= PLAYER_Y - 0.045 && o.y <= PLAYER_Y + 0.055;
         if (overlapX && overlapY && t > l.invulnUntil) {
@@ -499,7 +553,7 @@ function startTilt(room) {
 function startReaction(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const totalRounds = 3;
+  const totalRounds = 10;
   const roundWindow = 1000;
   const revealMs = 2600;
   const stats = {};
@@ -591,7 +645,7 @@ function startReaction(room) {
 function startBeat(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const beats = 12;
+  const beats = 120;
   const interval = 520;
   const maxError = interval / 2;
   const duration = beats * interval;
@@ -646,7 +700,7 @@ function startBeat(room) {
 function startMole(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 10000;
+  const duration = 55000;
   const counts = {};
   for (const p of room.players) counts[p.id] = 0;
   let finished = false;
@@ -697,9 +751,9 @@ function startMole(room) {
 function startGesture(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const commands = 12;
+  const commands = 100;
   const wrongPenalty = 500;
-  const deadlineMs = 32000;
+  const deadlineMs = 90000;
   const results = {};
   let finished = false;
 
@@ -754,7 +808,7 @@ function startGesture(room) {
 function startCatch(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 15000;
+  const duration = 55000;
   const SPEED = 0.5;
   const SPAWN_MS = 520;
   const PLAYER_Y = 0.86;
@@ -814,6 +868,10 @@ function startCatch(room) {
       return;
     }
 
+    const ramp = Math.min(1, elapsed / duration);
+    const speedNow = SPEED * (1 + 0.4 * ramp);
+    const spawnNow = SPAWN_MS * (1 - 0.3 * ramp);
+
     for (const p of room.players) {
       const l = lanes[p.id];
       if (!p.connected) {
@@ -826,12 +884,12 @@ function startCatch(room) {
       if (t >= l.nextSpawn) {
         const isBomb = Math.random() < BOMB_CHANCE;
         l.items.push({ x: 0.12 + Math.random() * 0.76, y: -0.1, kind: isBomb ? 'bomb' : 'star' });
-        l.nextSpawn = t + SPAWN_MS + Math.random() * 260;
+        l.nextSpawn = t + spawnNow + Math.random() * 260;
       }
 
       const keep = [];
       for (const item of l.items) {
-        item.y += SPEED * dt;
+        item.y += speedNow * dt;
         const overlapX = Math.abs(item.x - l.x) < CATCH_HALF;
         const overlapY = item.y + ITEM_SIZE >= PLAYER_Y - 0.04 && item.y <= PLAYER_Y + 0.07;
         if (overlapX && overlapY && item.y > 0) {
@@ -890,9 +948,9 @@ function startBumperGame(room, type) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
   const isBrawl = type === 'brawl';
-  const duration = isBrawl ? 16000 : 18000;
+  const duration = isBrawl ? 48000 : 52000;
   const ringStart = isBrawl ? 0.86 : 1;
-  const ringEnd = isBrawl ? 0.8 : 0.68;
+  const ringEnd = isBrawl ? 0.42 : 0.45;
   const ACCEL = isBrawl ? 4.4 : 4.0;
   const MAX_SPEED = isBrawl ? 1.0 : 0.85;
   const FRICTION = 2.6;
@@ -1070,11 +1128,6 @@ function startBumperGame(room, type) {
         aliveCount += 1;
       }
     }
-    if (aliveCount <= 1) {
-      snapshot(t, elapsed);
-      finishGame(t, elapsed);
-      return;
-    }
     if (t - lastSnap >= 100) {
       lastSnap = t;
       snapshot(t, elapsed);
@@ -1090,16 +1143,17 @@ function startBrawl(room) { startBumperGame(room, 'brawl'); }
 function startTipsy(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 24000;
-  const GRID = 4;
-  const COVER_R = 0.3;
+  const duration = 90000;
+  const GRID = 5;
+  const LAPS = 4;
+  const COVER_R = 0.22;
   const SHELL_R = 0.09;
   const ACCEL = 4.6;
-  const MAX_SPEED = 1.15;
+  const MAX_SPEED = 1.0;
   const FRICTION = 2.7;
   const lanes = {};
   for (const p of room.players) {
-    lanes[p.id] = { x: 0, y: 0, vx: 0, vy: 0, ix: 0, iy: 0, inputAt: 0, mask: 0, count: 0, done: false, doneMs: duration };
+    lanes[p.id] = { x: 0, y: 0, vx: 0, vy: 0, ix: 0, iy: 0, inputAt: 0, mask: 0, count: 0, lap: 0, done: false, doneMs: duration };
   }
   let finished = false;
   room.publicMinigame = {
@@ -1109,12 +1163,14 @@ function startTipsy(room) {
     startsAt,
     duration,
     grid: GRID,
+    laps: LAPS,
     serverNow: now,
   };
 
+  const gridOff = -((GRID - 1) / 2) * 0.5;
   const tileCenter = (idx) => ({
-    x: -0.75 + (idx % GRID) * 0.5,
-    y: -0.75 + Math.floor(idx / GRID) * 0.5,
+    x: gridOff + (idx % GRID) * 0.5,
+    y: gridOff + Math.floor(idx / GRID) * 0.5,
   });
 
   function finishTipsy() {
@@ -1126,10 +1182,10 @@ function startTipsy(room) {
       const l = lanes[p.id];
       if (l.done) {
         scores[p.id] = 1000000 - Math.round(l.doneMs);
-        details[p.id] = `${l.count}/${GRID * GRID} · ${(l.doneMs / 1000).toFixed(1)} mp`;
+        details[p.id] = `${LAPS}/${LAPS} kör · ${(l.doneMs / 1000).toFixed(1)} mp`;
       } else {
-        scores[p.id] = l.count * 1000;
-        details[p.id] = `${l.count}/${GRID * GRID} lap`;
+        scores[p.id] = (l.lap * GRID * GRID + l.count) * 1000;
+        details[p.id] = `${l.lap}/${LAPS} kör · ${l.count}/${GRID * GRID}`;
       }
     }
     room.finishMinigame('tipsy', scores, details);
@@ -1191,8 +1247,14 @@ function startTipsy(room) {
         }
       }
       if (l.count >= GRID * GRID) {
-        l.done = true;
-        l.doneMs = elapsed;
+        if (l.lap + 1 >= LAPS) {
+          l.done = true;
+          l.doneMs = elapsed;
+        } else {
+          l.lap += 1;
+          l.mask = 0;
+          l.count = 0;
+        }
       }
     }
     if (allDone) { finishTipsy(); return; }
@@ -1208,6 +1270,7 @@ function startTipsy(room) {
           vy: Math.round(l.vy * 1000) / 1000,
           mask: l.mask,
           count: l.count,
+          lap: l.lap,
           done: l.done,
           doneMs: l.done ? Math.round(l.doneMs) : 0,
         };
@@ -1226,7 +1289,7 @@ function startTipsy(room) {
 function startBag(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 18000;
+  const duration = 55000;
   const ARENA_R = 0.9;
   const ACCEL = 4.2;
   const MAX_SPEED = 0.92;
@@ -1459,7 +1522,7 @@ function startBag(room) {
 function startFlag(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const totalRounds = 15;
+  const totalRounds = 18;
   const maxLives = 3;
   const stats = {};
   for (const p of room.players) stats[p.id] = { lives: maxLives, correct: 0, rtSum: 0 };
@@ -1569,9 +1632,13 @@ function startFlag(room) {
 function startPotato(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 22000;
-  const startLives = 5;
   const players = room.players;
+  const count = players.length;
+  const startLives = count <= 2 ? 7 : count === 3 ? 4 : count === 4 ? 3 : count <= 8 ? 2 : 1;
+  const FUSE_MIN = 2900;
+  const FUSE_RANGE = 1000;
+  const GAP_MS = 2300;
+  const FINAL_DELAY_MS = 1800;
   const lives = {};
   const passes = {};
   for (const p of players) { lives[p.id] = startLives; passes[p.id] = 0; }
@@ -1581,13 +1648,13 @@ function startPotato(room) {
   let gapUntil = 0;
   let explosion = null;
   let finished = false;
+  let ending = false;
 
   room.publicMinigame = {
     type: 'potato',
     name: MINIGAMES.potato.name,
     desc: MINIGAMES.potato.desc,
     startsAt,
-    duration,
     startLives,
     serverNow: now,
   };
@@ -1618,7 +1685,7 @@ function startPotato(room) {
   function startBomb(t, excludeId) {
     holderId = pickHolder(excludeId);
     fuseStartAt = t;
-    fuseEndsAt = t + 1800 + Math.floor(Math.random() * 1500);
+    fuseEndsAt = t + FUSE_MIN + Math.floor(Math.random() * FUSE_RANGE);
     gapUntil = 0;
     explosion = null;
     broadcastPotato(t);
@@ -1633,7 +1700,7 @@ function startPotato(room) {
       const lv = lives[p.id] || 0;
       const ps = passes[p.id] || 0;
       scores[p.id] = lv * 100000 + Math.min(99999, ps * 10);
-      details[p.id] = `${lv} élet · ${ps} továbbítás`;
+      details[p.id] = lv > 0 ? `${lv} élet maradt · ${ps} továbbítás` : `kiestél · ${ps} továbbítás`;
     }
     room.finishMinigame('potato', scores, details);
   }
@@ -1657,11 +1724,9 @@ function startPotato(room) {
   };
 
   room.every(() => {
-    if (finished) return;
+    if (finished || ending) return;
     const t = Date.now();
     if (t < startsAt) return;
-    const elapsed = t - startsAt;
-    if (elapsed >= duration) { finishPotato(); return; }
     if (gapUntil > 0) {
       if (t >= gapUntil) startBomb(t, explosion ? explosion.playerId : null);
       return;
@@ -1674,10 +1739,11 @@ function startPotato(room) {
       fuseStartAt = 0;
       fuseEndsAt = 0;
       const alive = aliveIds();
-      if (alive.length > 1) gapUntil = t + 1400;
+      if (alive.length > 1) gapUntil = t + GAP_MS;
       broadcastPotato(t);
       if (alive.length <= 1) {
-        room.later(finishPotato, 1800);
+        ending = true;
+        room.later(finishPotato, FINAL_DELAY_MS);
       }
     }
   }, 50);
@@ -1692,15 +1758,20 @@ function startPotato(room) {
 function startTug(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 12000;
+  const ROUNDS = 5;
+  const ROUND_MS = 12000;
+  const duration = ROUNDS * ROUND_MS;
   const TAP_PULL = 0.12;
   const players = room.players;
   const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
   const teamSize = teamIds.map((t) => Math.max(1, t.length));
   const teamPulls = [0, 0];
   const pulls = {};
+  const roundWins = [0, 0];
   for (const p of players) pulls[p.id] = 0;
   let pos = 0;
+  let roundIndex = 0;
+  let roundEndsAt = startsAt + ROUND_MS;
   let finished = false;
   const endsAt = startsAt + duration;
 
@@ -1712,6 +1783,8 @@ function startTug(room) {
     formatLabel: 'Csapat vs csapat',
     startsAt,
     duration,
+    rounds: ROUNDS,
+    roundMs: ROUND_MS,
     teams,
     teamIds,
     teamNames,
@@ -1719,42 +1792,66 @@ function startTug(room) {
     serverNow: now,
   };
 
+  function emitTug(t) {
+    room.emit('mg:tug', {
+      pos: Math.round(pos * 1000) / 1000,
+      teamPulls: [...teamPulls],
+      round: Math.min(ROUNDS, roundIndex + 1),
+      rounds: ROUNDS,
+      roundWins: [...roundWins],
+      endsAt,
+      roundEndsAt,
+      serverNow: t,
+    });
+  }
+
   function finishTug() {
     if (finished) return;
     finished = true;
-    const winnerTeam = pos > 0.01 ? 0 : pos < -0.01 ? 1 : null;
+    const winnerTeam = roundWins[0] > roundWins[1] ? 0 : roundWins[1] > roundWins[0] ? 1 : null;
     const scores = {};
     const details = {};
     for (const p of players) {
       const myTeam = teams[p.id];
       const won = winnerTeam !== null && myTeam === winnerTeam;
       scores[p.id] = (won ? 1000000 : 0) + (pulls[p.id] || 0);
-      details[p.id] = `${pulls[p.id] || 0} húzás · ${winnerTeam === null ? 'döntetlen' : won ? 'győztes csapat' : 'vesztes csapat'}`;
+      details[p.id] = `${pulls[p.id] || 0} húzás · ${roundWins[myTeam]} kör · ${winnerTeam === null ? 'döntetlen' : won ? 'győztes csapat' : 'vesztes csapat'}`;
     }
     room.finishMinigame('tug', scores, details, {
       winnerTeam,
-      teamScores: [...teamPulls],
+      teamScores: [...roundWins],
       teams,
       teamNames,
       teamColors,
     });
   }
 
+  function closeRound(t) {
+    if (roundIndex >= ROUNDS) return;
+    if (pos > 0.01) roundWins[0] += 1;
+    else if (pos < -0.01) roundWins[1] += 1;
+    roundIndex += 1;
+    pos = 0;
+    if (roundIndex >= ROUNDS) {
+      finishTug();
+      return;
+    }
+    roundEndsAt = startsAt + (roundIndex + 1) * ROUND_MS;
+    emitTug(t);
+  }
+
   room.mgHandler = {
     event(playerId, kind, payload) {
       if (finished || kind !== 'tugPull') return;
       if (!(playerId in teams)) return;
-      if (Date.now() < startsAt) return;
+      const t = Date.now();
+      if (t < startsAt || t > endsAt) return;
       const team = teams[playerId];
       pulls[playerId] += 1;
       teamPulls[team] += 1;
       pos += (team === 0 ? 1 : -1) * (TAP_PULL / teamSize[team]);
       if (pos > 1) pos = 1;
       if (pos < -1) pos = -1;
-      if (Math.abs(pos) >= 1) {
-        room.emit('mg:tug', { pos, teamPulls: [...teamPulls], endsAt, serverNow: Date.now() });
-        finishTug();
-      }
     },
   };
 
@@ -1762,8 +1859,12 @@ function startTug(room) {
     if (finished) return;
     const t = Date.now();
     if (t < startsAt) return;
+    while (t >= roundEndsAt && roundIndex < ROUNDS) {
+      closeRound(t);
+      if (finished) return;
+    }
     if (t >= endsAt) { finishTug(); return; }
-    room.emit('mg:tug', { pos: Math.round(pos * 1000) / 1000, teamPulls: [...teamPulls], endsAt, serverNow: t });
+    emitTug(t);
   }, 100);
 
   room.later(finishTug, endsAt - now);
@@ -1773,11 +1874,11 @@ function startTug(room) {
 function startBulb(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 20000;
+  const duration = 90000;
   const ATTACK_WINDOW = 1200;
   const ATTACK_GRACE = 250;
   const STUN_MS = 1300;
-  const RUN_TAP = 1.1;
+  const RUN_TAP = 0.2;
   const players = room.players;
   const lanes = {};
   for (const p of players) lanes[p.id] = { pos: 0, stunnedUntil: 0, finished: false, finishMs: duration, punches: 0 };
@@ -1912,10 +2013,11 @@ function startBulb(room) {
 function startRocket(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 33000;
-  const TARGET = 300;
+  const duration = 90000;
+  const TARGET = 540;
   const players = room.players;
   const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
+  const teamSize = teamIds.map((t) => Math.max(1, t.length));
   const progress = [0, 0];
   const taps = {};
   for (const p of players) taps[p.id] = 0;
@@ -1959,12 +2061,12 @@ function startRocket(room) {
     const details = {};
     for (const p of players) {
       const team = teams[p.id];
-      scores[p.id] = progress[team] * 100 + Math.min(99, taps[p.id]);
-      details[p.id] = `${taps[p.id]} nyomás · csapat ${progress[team]}/${TARGET}`;
+      scores[p.id] = Math.round(progress[team]) * 100 + Math.min(99, taps[p.id]);
+      details[p.id] = `${taps[p.id]} nyomás · csapat ${Math.round(progress[team])}/${TARGET}`;
     }
     room.finishMinigame('rocket', scores, details, {
       winnerTeam: w,
-      teamScores: [...progress],
+      teamScores: progress.map((v) => Math.round(v * 10) / 10),
       teams,
       teamNames,
       teamColors,
@@ -1979,8 +2081,8 @@ function startRocket(room) {
       const t = Date.now();
       if (t < startsAt || t > endsAt) return;
       taps[playerId] += 1;
-      if (progress[team] < TARGET) progress[team] += 1;
-      if (progress[team] >= TARGET) {
+      if (progress[team] < TARGET) progress[team] = Math.min(TARGET, progress[team] + 1 / teamSize[team]);
+      if (progress[team] >= TARGET - 1e-9) {
         emitRace(t);
         finishRocket(team);
       }
@@ -2005,9 +2107,9 @@ function startRocket(room) {
 function startRelay(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 42000;
-  const TARGET = 72;
-  const LEG_TAPS = 18;
+  const duration = 90000;
+  const TARGET = 540;
+  const LEG_TAPS = 45;
   const players = room.players;
   const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
   const progress = [0, 0];
@@ -2115,9 +2217,9 @@ function startGhost(room) {
   const players = room.players;
   const { soloId, hunters } = pickSolo(players);
   const roomsCount = Math.max(3, Math.min(8, hunters.length + 2));
-  const totalRounds = 15;
-  const pickMs = 10500;
-  const revealMs = 5700;
+  const totalRounds = 13;
+  const pickMs = 2600;
+  const revealMs = 2000;
   const soloRole = 'Szellem';
   const hunterRole = 'Szellemvadászok';
   const soloColor = '#b07d95';
@@ -2249,8 +2351,8 @@ function startGhost(room) {
 function startHeist(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 30000;
-  const TARGET = 126;
+  const duration = 90000;
+  const TARGET = 560;
   const players = room.players;
   const { soloId, hunters } = pickSolo(players);
   const hunterCount = Math.max(1, hunters.length);

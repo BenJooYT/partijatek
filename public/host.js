@@ -1021,6 +1021,8 @@
   let arenaCleanup = [];
   let mashCounts = {};
   let timingStops = {};
+  let timingRoundData = null;
+  let timingRevealData = null;
   let colorData = null;
   let colorRevealData = null;
   let tiltSnap = null;
@@ -1041,6 +1043,8 @@
   function resetMgEvents() {
     mashCounts = {};
     timingStops = {};
+    timingRoundData = null;
+    timingRevealData = null;
     colorData = null;
     colorRevealData = null;
     tiltSnap = null;
@@ -1140,7 +1144,7 @@
   function buildTimingArena(st, mg) {
     const zoneL = (mg.targetCenter - mg.targetHalf) * 100;
     const zoneW = mg.targetHalf * 200;
-    arenaEl.innerHTML = `<div class="timing-rows">${st.players
+    arenaEl.innerHTML = `<div class="timing-round" id="timing-round-label">Készülj…</div><div class="timing-rows">${st.players
       .map((p) => {
         const c = COLORS[p.colorIndex] || '#888';
         return `<div class="timing-row" data-pid="${p.id}">
@@ -1155,8 +1159,19 @@
       .join('')}</div>`;
     arena = {
       tick(now) {
-        setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
-        const elapsed = now - mg.startsAt;
+        const d = timingRoundData;
+        if (!d) {
+          setMGTimer(now, mg.startsAt, mg.startsAt);
+          return;
+        }
+        if (now < d.startsAt) {
+          setMGTimer(now, d.startsAt, d.endsAt);
+        } else if (now <= d.endsAt) {
+          setMGTimer(now, d.startsAt, d.endsAt);
+        } else {
+          $('mg-timer-text').textContent = 'Felfedés…';
+          $('mg-timer-fill').style.width = '0%';
+        }
         arenaEl.querySelectorAll('.timing-row').forEach((row) => {
           const pid = row.dataset.pid;
           const marker = row.querySelector('.timing-marker');
@@ -1165,17 +1180,42 @@
             marker.style.left = `${timingStops[pid].pos * 100}%`;
             return;
           }
-          if (now < mg.startsAt) {
+          if (now < d.startsAt) {
             marker.style.left = '0%';
-          } else if (elapsed > mg.duration) {
+          } else if (now > d.endsAt) {
             marker.style.left = '100%';
           } else {
-            marker.style.left = `${triPos(elapsed, mg.period) * 100}%`;
+            marker.style.left = `${triPos(now - d.startsAt, d.period) * 100}%`;
           }
         });
       },
     };
-    Object.keys(timingStops).forEach(updateTimingStopVisual);
+    updateTimingRoundUi();
+  }
+
+  function updateTimingRoundUi() {
+    const label = $('timing-round-label');
+    if (label) {
+      if (timingRoundData) label.textContent = `${timingRoundData.round} / ${timingRoundData.totalRounds}. kör`;
+      else label.textContent = 'Készülj…';
+    }
+    arenaEl.querySelectorAll('.timing-row').forEach((row) => {
+      const pid = row.dataset.pid;
+      const stop = timingStops[pid];
+      const sc = row.querySelector('.timing-score');
+      if (!sc) return;
+      if (stop) {
+        sc.textContent = `${stop.accuracy}%`;
+        sc.className = `timing-score ${stop.accuracy >= 80 ? 'good' : stop.accuracy >= 50 ? 'ok' : 'bad'}`;
+      } else {
+        sc.textContent = '–';
+        sc.className = 'timing-score';
+        if (timingRoundData) {
+          const marker = row.querySelector('.timing-marker');
+          if (marker) marker.style.left = '0%';
+        }
+      }
+    });
   }
 
   function updateTimingStopVisual(pid) {
@@ -1812,7 +1852,8 @@
     ctx.fillRect(0, 0, W, H);
     const snap = tiltSnap;
     const players = st.players;
-    const GRID = mg.grid || 4;
+    const GRID = mg.grid || 5;
+    const LAPS = mg.laps || 4;
     const n = Math.max(1, players.length);
     const cols = Math.min(4, n);
     const rows = Math.ceil(n / cols);
@@ -1842,12 +1883,17 @@
       ctx.font = `800 ${Math.max(12, Math.min(18, cellH * 0.07))}px system-ui, sans-serif`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      const maxChars = Math.max(4, Math.floor((cellW - 90) / 10));
+      const maxChars = Math.max(4, Math.floor((cellW - 130) / 10));
       const nm = p.name.length > maxChars ? p.name.slice(0, maxChars - 1) + '…' : p.name;
       ctx.fillText(nm, px + 30, py + headH / 2 + 4);
       ctx.textAlign = 'right';
       ctx.fillStyle = lane && lane.done ? '#34d399' : '#ffd75e';
-      ctx.fillText(lane ? `${lane.count}/${GRID * GRID}` : `0/${GRID * GRID}`, px + cellW - 12, py + headH / 2 + 4);
+      const statusTxt = lane
+        ? lane.done
+          ? `KÉSZ · ${(lane.doneMs / 1000).toFixed(0)}s`
+          : `${Math.min(LAPS, (lane.lap || 0) + 1)}/${LAPS}. kör · ${lane.count}/${GRID * GRID}`
+        : `1/${LAPS}. kör · 0/${GRID * GRID}`;
+      ctx.fillText(statusTxt, px + cellW - 12, py + headH / 2 + 4);
 
       const gridTop = py + headH + 10;
       const availW = cellW - 24;
@@ -2193,7 +2239,7 @@
             <div class="tug-center-line"></div>
             <div class="tug-knot" id="tug-knot"></div>
           </div>
-          <div class="tug-caption">Húzd át a kötelet a saját oldaladra!</div>
+          <div class="tug-caption" id="tug-caption">Húzd át a kötelet a saját oldaladra!</div>
         </div>
         <div class="tug-team tug-right" style="--tc:${teamColors[1]}">
           <div class="tug-team-title" style="color:${teamColors[1]}">${esc(teamNames[1])}</div>
@@ -2212,6 +2258,10 @@
         if (knot) knot.style.left = `${(50 - pos * 36).toFixed(2)}%`;
         if (lp) lp.textContent = `${d ? d.teamPulls[0] : 0} húzás`;
         if (rp) rp.textContent = `${d ? d.teamPulls[1] : 0} húzás`;
+        const cap = $('tug-caption');
+        if (cap && d) {
+          cap.textContent = `${d.round}/${d.rounds}. kör · Körök: ${esc(teamNames[0])} ${d.roundWins[0]} – ${d.roundWins[1]} ${esc(teamNames[1])}`;
+        }
       },
     };
   }
@@ -2325,9 +2375,12 @@
       ctx.fillStyle = '#f4f6ff';
       ctx.font = '800 15px system-ui, sans-serif';
       ctx.fillText(p.name, sx, sy + r + 16);
-      for (let k = 0; k < (mg.startLives || 5); k++) {
+      const lifeMax = mg.startLives || 5;
+      const lifeStep = lifeMax > 1 ? Math.min(14, 70 / (lifeMax - 1)) : 0;
+      const lifeR = lifeMax > 5 ? 3.4 : 4.5;
+      for (let k = 0; k < lifeMax; k++) {
         ctx.beginPath();
-        ctx.arc(sx - ((mg.startLives - 1) * 7) + k * 14, sy + r + 30, 4.5, 0, Math.PI * 2);
+        ctx.arc(sx - ((lifeMax - 1) * lifeStep) / 2 + k * lifeStep, sy + r + 30, lifeR, 0, Math.PI * 2);
         ctx.fillStyle = k < lv ? '#ffd75e' : 'rgba(255,255,255,0.18)';
         ctx.fill();
       }
@@ -2414,7 +2467,7 @@
   function buildRocketArena(st, mg) {
     const teamNames = mg.teamNames || ['Piros csapat', 'Kék csapat'];
     const teamColors = mg.teamColors || ['#b06a63', '#4f78a8'];
-    const target = mg.target || 100;
+    const target = mg.target || 540;
     const members = (team) =>
       st.players
         .filter((p) => mg.teams && mg.teams[p.id] === team)
@@ -2453,14 +2506,14 @@
           const lbl = $(`rocket-val-${t}`);
           if (fill) fill.style.height = `${pct}%`;
           if (ship) ship.style.bottom = `calc(${pct}% - 16px)`;
-          if (lbl) lbl.textContent = `${val} / ${tgt}`;
+          if (lbl) lbl.textContent = `${Math.round(val)} / ${tgt}`;
         }
         const msg = $('race-center-msg');
         if (msg) {
           if (now < mg.startsAt) msg.textContent = 'Készüljetek…';
           else if (now > mg.startsAt + mg.duration) msg.textContent = 'Vége!';
           else if (!d) msg.textContent = 'Nyomjátok a telefonotokon!';
-          else if (d.progress[0] === d.progress[1]) msg.textContent = 'Fej-fej mellett!';
+          else if (Math.abs(d.progress[0] - d.progress[1]) < 0.01) msg.textContent = 'Fej-fej mellett!';
           else msg.textContent = `${teamNames[d.progress[0] > d.progress[1] ? 0 : 1]} vezet!`;
         }
       },
@@ -2470,7 +2523,7 @@
   function buildRelayArena(st, mg) {
     const teamNames = mg.teamNames || ['Piros csapat', 'Kék csapat'];
     const teamColors = mg.teamColors || ['#b06a63', '#4f78a8'];
-    const target = mg.target || 24;
+    const target = mg.target || 540;
     const lanes = [0, 1]
       .map((t) => {
         const ids =
@@ -2640,7 +2693,7 @@
   function buildHeistArena(st, mg) {
     const soloP = st.players.find((p) => p.id === mg.soloId);
     const hunters = st.players.filter((p) => p.id !== mg.soloId);
-    const target = mg.target || 42;
+    const target = mg.target || 560;
     arenaEl.innerHTML = `<div class="heist-stage">
       <div class="heist-side solo" style="--tc:${mg.soloColor || '#c99a5b'}">
         <div class="heist-role">${esc(mg.soloRole || 'Tolvaj')}</div>
@@ -2758,6 +2811,26 @@
     reactionReveal = d;
     if (mgKey && mgKey.startsWith('reaction:')) {
       updateReactionResults();
+      sfx('click');
+    }
+  });
+
+  socket.on('mg:timingRound', (d) => {
+    syncClock(d.serverNow);
+    timingRoundData = d;
+    timingRevealData = null;
+    timingStops = {};
+    if (mgKey && mgKey.startsWith('timing:')) updateTimingRoundUi();
+  });
+
+  socket.on('mg:timingReveal', (d) => {
+    syncClock(d.serverNow);
+    timingRevealData = d;
+    if (mgKey && mgKey.startsWith('timing:')) {
+      for (const r of d.results || []) {
+        if (r.stopped) timingStops[r.playerId] = { accuracy: r.accuracy, pos: Number.isFinite(r.pos) ? r.pos : 0.5 };
+      }
+      updateTimingRoundUi();
       sfx('click');
     }
   });

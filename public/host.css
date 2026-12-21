@@ -1280,6 +1280,15 @@ body.host {
   font-variant-numeric: tabular-nums;
 }
 
+.timing-round {
+  text-align: center;
+  font-size: clamp(18px, 1.7vw, 30px);
+  font-weight: 900;
+  color: var(--gold);
+  margin-bottom: 0.6vh;
+  min-height: 1.2em;
+}
+
 .timing-rows {
   flex: 1;
   display: flex;
@@ -1554,12 +1563,15 @@ body.host {
 
 .beat-dots {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px 6px;
+  max-width: 88%;
 }
 
 .beat-dot {
-  width: clamp(12px, 1.4vw, 22px);
-  height: clamp(12px, 1.4vw, 22px);
+  width: clamp(7px, 0.75vw, 12px);
+  height: clamp(7px, 0.75vw, 12px);
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.12);
   transition: background 0.15s, box-shadow 0.15s;

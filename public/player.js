@@ -504,6 +504,8 @@
   let cleanupFns = [];
   let tickFn = null;
   let timingUi = null;
+  let lastTimingRound = null;
+  let lastTimingReveal = null;
   let colorUi = null;
   let lastColorRound = null;
   let tiltSnapPhone = null;
@@ -549,6 +551,8 @@
     cleanupFns = [];
     tickFn = null;
     timingUi = null;
+    lastTimingRound = null;
+    lastTimingReveal = null;
     colorUi = null;
     lastColorRound = null;
     tiltSnapPhone = null;
@@ -1206,19 +1210,43 @@
     const headline = $('pt-headline');
     const result = $('pt-result');
     const stopBtn = $('pt-stop');
+    let currentRound = lastTimingRound;
     let stopped = false;
-    let lastPos = 0;
+    let roundDone = false;
+
+    const applyRound = (d) => {
+      currentRound = d;
+      stopped = false;
+      roundDone = false;
+      stopBtn.disabled = false;
+      stopBtn.textContent = 'MEGÁLLÍT!';
+      result.textContent = '';
+      result.className = 'pt-result';
+      marker.style.left = '0%';
+      headline.textContent = `${d.round} / ${d.totalRounds}. kör · Állítsd meg középen!`;
+    };
+    const applyReveal = (d) => {
+      stopped = true;
+      roundDone = true;
+      stopBtn.disabled = true;
+      stopBtn.textContent = 'Megállítva';
+      const my = (d.results || []).find((r) => r.playerId === meId);
+      if (my) {
+        result.textContent = my.stopped ? `${my.accuracy}%` : '0%';
+        result.className = `pt-result ${my.accuracy >= 80 ? 'good' : my.accuracy >= 50 ? 'ok' : 'bad'}`;
+        headline.textContent = `${d.round} / ${d.totalRounds}. kör · ${my.stopped ? `${my.accuracy}%` : 'nem állítottad meg'}`;
+      }
+    };
 
     const stop = (e) => {
       if (e && e.preventDefault) e.preventDefault();
-      if (stopped) return;
+      if (stopped || !currentRound) return;
       const t = serverNow();
-      if (t < mg.startsAt || t > mg.startsAt + mg.duration) return;
+      if (t < currentRound.startsAt || t > currentRound.endsAt + 250) return;
       stopped = true;
       stopBtn.disabled = true;
       stopBtn.textContent = 'Megállítva';
-      const pos = triPos(t - mg.startsAt, mg.period);
-      lastPos = pos;
+      const pos = triPos(t - currentRound.startsAt, currentRound.period || mg.period);
       marker.style.left = `${pos * 100}%`;
       headline.textContent = 'Várj az eredményre…';
       socket.emit('mg:stop', { pos });
@@ -1226,6 +1254,8 @@
     stopBtn.addEventListener('pointerdown', stop);
 
     timingUi = {
+      onRound: applyRound,
+      onReveal: applyReveal,
       setStopped(d) {
         stopped = true;
         stopBtn.disabled = true;
@@ -1236,20 +1266,32 @@
         result.className = `pt-result ${d.accuracy >= 80 ? 'good' : d.accuracy >= 50 ? 'ok' : 'bad'}`;
       },
     };
+    if (lastTimingRound) {
+      applyRound(lastTimingRound);
+      if (lastTimingReveal && lastTimingReveal.round === lastTimingRound.round) applyReveal(lastTimingReveal);
+    }
 
     tickFn = () => {
       const t = serverNow();
-      if (stopped) return;
-      if (t < mg.startsAt) {
+      if (!currentRound) {
         marker.style.left = '0%';
-        headline.textContent = `Készülj… ${((mg.startsAt - t) / 1000).toFixed(1)}`;
-      } else if (t <= mg.startsAt + mg.duration) {
-        lastPos = triPos(t - mg.startsAt, mg.period);
-        marker.style.left = `${lastPos * 100}%`;
-        headline.textContent = 'Állítsd meg középen!';
-      } else {
+        headline.textContent = t < mg.startsAt ? `Készülj… ${((mg.startsAt - t) / 1000).toFixed(1)}` : 'Készülj…';
+        return;
+      }
+      if (t < currentRound.startsAt) {
+        marker.style.left = '0%';
+        headline.textContent = `Készülj… ${((currentRound.startsAt - t) / 1000).toFixed(1)}`;
+        return;
+      }
+      if (t <= currentRound.endsAt) {
+        if (!stopped) {
+          const pos = triPos(t - currentRound.startsAt, currentRound.period || mg.period);
+          marker.style.left = `${pos * 100}%`;
+          headline.textContent = `${currentRound.round} / ${currentRound.totalRounds}. kör · Állítsd meg középen!`;
+        }
+      } else if (!roundDone) {
         stopBtn.disabled = true;
-        headline.textContent = 'Lejárt az idő!';
+        if (!stopped) headline.textContent = 'Lejárt az idő!';
       }
     };
   }
@@ -2045,11 +2087,13 @@
         <div class="arena-title">${esc(mg.name)}</div>
         <div class="arena-status" id="arena-status">Készülj…</div>
         <div class="joy-wrap"><div class="joy-pad" id="joy-pad"><div class="joy-knob" id="joy-knob"></div></div></div>
-        <div class="arena-hint">Döntsd a keretet a koronggal – fedd fel mind a 16 lapot!</div>
+        <div class="arena-hint">Döntsd a keretet a koronggal – fedd fel a táblát ${mg.laps || 4} körben!</div>
       </div>`;
     const status = $('arena-status');
     const joy = createJoystick($('joy-pad'), $('joy-knob'));
     const sendMove = makeMoveSender(mg, joy);
+    const total = (mg.grid || 5) * (mg.grid || 5);
+    const laps = mg.laps || 4;
     let done = false;
     tickFn = (now) => {
       if (done) return;
@@ -2063,11 +2107,10 @@
         if (lane) {
           if (lane.done) {
             done = true;
-            status.textContent = `KÉSZ! ${(lane.doneMs / 1000).toFixed(1)} mp`;
+            status.textContent = `KÉSZ! ${laps} kör · ${(lane.doneMs / 1000).toFixed(1)} mp`;
             return;
           }
-          const total = (mg.grid || 4) * (mg.grid || 4);
-          status.textContent = `${lane.count} / ${total} lap felfedve`;
+          status.textContent = `${(lane.lap || 0) + 1}/${laps}. kör · ${lane.count} / ${total} felfedve`;
         }
       }
     };
@@ -2194,13 +2237,16 @@
           btn.disabled = true;
         }
       } else {
-        status.textContent = d
-          ? d.pos > 0.05
-            ? `A ${teamNames[0]} húz!`
-            : d.pos < -0.05
-              ? `A ${teamNames[1]} húz!`
-              : 'Félúton a kötél!'
-          : 'Húzd! Húzd!';
+        const roundTxt = d && d.round ? `${d.round}/${d.rounds}. kör · ` : '';
+        status.textContent =
+          roundTxt +
+          (d
+            ? d.pos > 0.05
+              ? `A ${teamNames[0]} húz!`
+              : d.pos < -0.05
+                ? `A ${teamNames[1]} húz!`
+                : 'Félúton a kötél!'
+            : 'Húzd! Húzd!');
       }
     };
   }
@@ -2209,7 +2255,7 @@
     const team = mg.teams ? mg.teams[me.id] : 0;
     const teamName = (mg.teamNames && mg.teamNames[team]) || (team === 0 ? 'Piros csapat' : 'Kék csapat');
     const teamColor = (mg.teamColors && mg.teamColors[team]) || (team === 0 ? '#b06a63' : '#4f78a8');
-    const target = mg.target || 100;
+    const target = mg.target || 540;
     $('game-main').innerHTML = `
       <div class="race-phone rocket-phone" style="--tc:${teamColor}">
         <div class="race-phone-team">${esc(teamName)}</div>
@@ -2239,10 +2285,10 @@
       const val = d ? d.progress[team] || 0 : 0;
       const tgt = (d && d.target) || target;
       fill.style.width = `${Math.max(0, Math.min(100, (val / tgt) * 100))}%`;
-      valEl.textContent = `${val} / ${tgt}`;
+      valEl.textContent = `${Math.round(val)} / ${tgt}`;
       if (now < mg.startsAt) {
         btn.disabled = true;
-      } else if (now > mg.startsAt + mg.duration || val >= tgt) {
+      } else if (now > mg.startsAt + mg.duration || val >= tgt - 0.01) {
         btn.disabled = true;
         if (!ended) ended = true;
       } else {
@@ -2255,7 +2301,7 @@
     const team = mg.teams ? mg.teams[me.id] : 0;
     const teamName = (mg.teamNames && mg.teamNames[team]) || (team === 0 ? 'Piros csapat' : 'Kék csapat');
     const teamColor = (mg.teamColors && mg.teamColors[team]) || (team === 0 ? '#b06a63' : '#4f78a8');
-    const target = mg.target || 24;
+    const target = mg.target || 540;
     $('game-main').innerHTML = `
       <div class="race-phone relay-phone" style="--tc:${teamColor}">
         <div class="race-phone-team">${esc(teamName)}</div>
@@ -2416,7 +2462,7 @@
   function buildHeistPhone(mg, me) {
     const solo = me.id === mg.soloId;
     const color = solo ? mg.soloColor || '#c99a5b' : mg.hunterColor || '#4f78a8';
-    const target = mg.target || 42;
+    const target = mg.target || 560;
     $('game-main').innerHTML = `
       <div class="heist-phone ${solo ? 'solo' : 'hunter'}" style="--tc:${color}">
         <div class="heist-phone-role">${solo ? 'TE VAGY A TOLVAJ' : 'TE VAGY ŐR'}</div>
@@ -2815,6 +2861,19 @@
   }
 
   /* ---------- minigame socket events ---------- */
+
+  socket.on('mg:timingRound', (d) => {
+    syncClock(d.serverNow);
+    lastTimingRound = d;
+    lastTimingReveal = null;
+    if (timingUi) timingUi.onRound(d);
+  });
+
+  socket.on('mg:timingReveal', (d) => {
+    syncClock(d.serverNow);
+    lastTimingReveal = d;
+    if (timingUi) timingUi.onReveal(d);
+  });
 
   socket.on('mg:timingStop', (d) => {
     syncClock(d.serverNow);

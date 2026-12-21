@@ -10,12 +10,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.13.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.13.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.13.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.13.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.13.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.13.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.14.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.14.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.14.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.14.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.14.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.14.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -111,27 +111,27 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 
 | Minijáték | Leírás | Vezérlés |
 | --- | --- | --- |
-| **Gombnyomás** | Nyomkodd a gombot, amilyen gyorsan csak tudod | érintés |
-| **Időzítés** | Állítsd meg a csúszkát, amikor középen van – a pontosság a telefonon látott pozícióból számol (kliensoldali mérés) | érintés |
-| **Színválasztás** | Válaszd ki a kijelzett színt a lehető leggyorsabban – az átlagos tippelési idő számít, rossz tipp = maximális idő | érintés |
-| **Akadálykerülés** | Döntsd a telefont balra-jobbra, és kerüld el a lehulló akadályokat | giroszkóp (vagy ujjal húzható sáv) |
-| **Villámreakció** | Amikor zöldre vált, koppints a leggyorsabban – 3 kör, átlagos reakcióidő (korai koppintás = büntetés) | érintés |
-| **Dobpergés** | Koppints a ritmusra – 12 ütés, átlagos eltérés ezredmásodpercben | érintés |
-| **Vakondütés** | Üsd meg a felbukkanó vakondokat 10 másodperc alatt | érintés |
-| **Ujjtorna** | Kövesd a nyilakat: húzd az ujjad a jelzett irányba, vagy koppints – az idő számít, rossz mozdulat = +0,5 mp | érintés (húzás) |
-| **Csillagfogó** | Döntsd a telefont, és kapd el a hulló csillagokat – kerüld a bombákat | giroszkóp (vagy ujjal húzható sáv) |
-| **Buborékbunyó** | Lökd ki a többieket a ringből – maradj utolsóként a porondon | virtuális joystick |
-| **Pörgős bunyó** | Töltsd fel a lökést, és zúdítsd a többiekre – maradj a ringben | joystick + tölthető lökés gomb |
-| **Zászlóparancs** | Figyeld a tévét, és nyomd meg a zászló színét – aki hibázik vagy elkésik, életet veszít | érintés (4 színes gomb) |
-| **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban – mindenki 5 élettel indul | érintés (nagy TOVÁBB gomb) |
-| **Billegő bajnokság** | Döntsd a keretet, görgesd a teknőst, és fedd fel az összes lapot elsőként | virtuális joystick |
-| **Zsákmányfogó** | Vedd célba a többieket, lopj érmét, és rázd le, aki megfogott | joystick + MEGRAGAD / SZABADULJ |
-| **Kötélhúzás** | **Csapat vs csapat:** húzd át a kötelet a saját oldaladra a csapatoddal | érintés (HÚZD! gomb) |
-| **Rakétaroham** | **Csapat vs csapat:** nyomkodd a gombot, és töltsétek fel a csapatotok rakétáját elsőként 300 pontig (33 mp) | érintés (HAJTS! gomb) |
-| **Csapatstaféta** | **Csapat vs csapat:** váltott váltásban csak az aktív futó nyomhat – 18 nyomásos váltásokkal 72 pontért versenyeztek (42 mp) | érintés (FUTOK! gomb) |
-| **Kísértetjárás** | **1 mindenki ellen:** a Szellem 15 körön át szobát választ (10,5 mp/kör), a Szellemvadászok közösen keresik – ki találja el többször? | érintés (szobagombok) |
-| **Bankrabló** | **1 mindenki ellen:** a Tolvaj a zsákmányt, az Őrök a riasztást töltik – ki ér előbb 126 pontig? (30 mp) | érintés (LOPAKODJ! / RIASZTÁS!) |
-| **Izzófutás** | Fuss az izzóval a szellemek elől a foglalatig – üss, ha Boo támad | érintés (FUTÁS! / ÜTÉS!) |
+| **Gombnyomás** | Nyomkodd a gombot, amilyen gyorsan csak tudod – 55 másodperc | érintés |
+| **Időzítés** | 12 kör: állítsd meg a csúszkát, amikor középen van – a pontosság a telefonon látott pozícióból számol (kliensoldali mérés) | érintés |
+| **Színválasztás** | 15 kör: válaszd ki a kijelzett színt a lehető leggyorsabban – az átlagos tippelési idő számít, rossz tipp = maximális idő | érintés |
+| **Akadálykerülés** | Döntsd a telefont balra-jobbra, és kerüld el a lehulló akadályokat – 55 mp, egyre gyorsuló akadályokkal | giroszkóp (vagy ujjal húzható sáv) |
+| **Villámreakció** | Amikor zöldre vált, koppints a leggyorsabban – 10 kör, átlagos reakcióidő (korai koppintás = büntetés) | érintés |
+| **Dobpergés** | Koppints a ritmusra – 120 ütés, átlagos eltérés ezredmásodpercben | érintés |
+| **Vakondütés** | Üsd meg a felbukkanó vakondokat 55 másodperc alatt | érintés |
+| **Ujjtorna** | Kövesd a nyilakat: húzd az ujjad a jelzett irányba, vagy koppints – 100 parancs, 90 mp-es időkeret, rossz mozdulat = +0,5 mp | érintés (húzás) |
+| **Csillagfogó** | Döntsd a telefont, és kapd el a hulló csillagokat – kerüld a bombákat, 55 mp | giroszkóp (vagy ujjal húzható sáv) |
+| **Buborékbunyó** | Lökd ki a többieket a ringből – a ring lassan szűkül, 52 mp-en át kell a porondon maradni | virtuális joystick |
+| **Pörgős bunyó** | Töltsd fel a lökést, és zúdítsd a többiekre – 48 mp-en át maradj a ringben | joystick + tölthető lökés gomb |
+| **Zászlóparancs** | Figyeld a tévét, és nyomd meg a zászló színét – 18 kör, aki hibázik vagy elkésik, életet veszít | érintés (4 színes gomb) |
+| **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban – az életek elfogyásával kiestél, és addig megy, amíg csak egy játékos marad (a bombák üteme és az életek száma a létszámhoz igazodik) | érintés (nagy TOVÁBB gomb) |
+| **Billegő bajnokság** | Döntsd a keretet, görgesd a teknőst, és fedd fel az 5×5-ös táblát 4 körben elsőként | virtuális joystick |
+| **Zsákmányfogó** | Vedd célba a többieket, lopj érmét, és rázd le, aki megfogott – 55 mp | joystick + MEGRAGAD / SZABADULJ |
+| **Kötélhúzás** | **Csapat vs csapat:** 5 kör × 12 mp – húzd át a kötelet a saját oldaladra a csapatoddal, a legtöbb kört nyerő csapat győz | érintés (HÚZD! gomb) |
+| **Rakétaroham** | **Csapat vs csapat:** nyomkodd a gombot, és töltsétek fel a csapatotok rakétáját elsőként 540 pontig (90 mp); a pontok a csapatlétszámmal normalizáltak | érintés (HAJTS! gomb) |
+| **Csapatstaféta** | **Csapat vs csapat:** váltott váltásban csak az aktív futó nyomhat – 45 nyomásos váltásokkal 540 pontért versenyeztek (90 mp) | érintés (FUTOK! gomb) |
+| **Kísértetjárás** | **1 mindenki ellen:** a Szellem 13 körön át szobát választ (2,6 mp választás + 2 mp felfedés), a Szellemvadászok közösen keresik – ki találja el többször? | érintés (szobagombok) |
+| **Bankrabló** | **1 mindenki ellen:** a Tolvaj a zsákmányt, az Őrök a riasztást töltik – ki ér előbb 560 pontig? (90 mp) | érintés (LOPAKODJ! / RIASZTÁS!) |
+| **Izzófutás** | Fuss az izzóval a szellemek elől 500 lépésen át a foglalatig – üss, ha Boo támad (90 mp) | érintés (FUTÁS! / ÜTÉS!) |
 
 A csapat- és 1 mindenki elleni játékoknál a TV és a telefon is kiírja a csapatot/szerepet (pl. „Te vagy a Szellem”), és az eredményhirdetés csapatszintű érméket oszt.
 
@@ -144,6 +144,7 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 - `public/board-scene.js`, `board-scene.css` – a többvilágú pályavilág (Csillagfény-erdő fő sziget + Fagyos csúcs, Sivatagi karaván és Parázs szurdok elágazó világok; görbe ösvények, tavak, épületek, díszletek és animációk) generálása; ugyanezt használja a TV és az előnézeti térkép
 - `minigames.js` – a huszonegy minijáték szerveroldali logikája (mindenki mindenki ellen, csapat vs csapat és 1 mindenki ellen formátumokkal; a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)
 - `public/host.html`, `host.js`, `host.css` – TV oldal
+- `public/d10.js` – a 10 oldalú 3D kocka canvases modellje, szögkészlete és interpolálható pörgés-animációja
 - `public/sfx.js` – hangeffektek (Web Audio szintézis, külső hangfájlok nélkül): TV-oldali effektek, valamint a dobó telefon kockarázogató és kocka-megállási hangjai
 - `public/play.html`, `player.js`, `player.css` – telefon kontroller
 - `public/common.css` – közös stílusok
