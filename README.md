@@ -10,12 +10,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.16.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.16.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.16.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.16.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.16.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.16.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.16.1-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.16.1-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.16.1-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.16.1-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.16.1-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.16.1.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -59,7 +59,7 @@ A legegyszerűbb telepítés telefonon / TV-n:
 1. A TV-s lobbyban olvasd be az **„1. Tanúsítvány”** QR-kódot (vagy nyisd meg a szerver által kiírt `http://<szerver-ip>:3001/trust` címet). Ez az oldal sima HTTP-n fut, tehát még figyelmeztetés nélkül nyílik meg.
 2. Nyomd meg a **Tanúsítvány letöltése** gombot, és kövesd az oldalon megjelenő, eszközre szabott lépéseket:
    - **Android:** Beállítások → Biztonság → Titkosítás és hitelesítő adatok → Tanúsítvány telepítése → CA-tanúsítvány → a letöltött `partijatek-ca.crt` kiválasztása.
-   - **iPhone / iPad:** Safari letölti a profilt → Beállítások → Letöltött profil → Telepítés → majd Általános → Névjegy → Tanúsítványok megbízhatósági beállításai → teljes megbízhatóság bekapcsolása.
+   - **iPhone / iPad:** a trust oldalon a „Tanúsítvány telepítése” gomb Safarihoz való `.mobileconfig` profilt tölt le → Beállítások → Letöltött profil → Telepítés → majd Általános → Névjegy → Tanúsítványok megbízhatósági beállításai → a „PartiMania Local CA” teljes megbízhatóságának bekapcsolása (ezt az iOS csak kézzel engedi).
    - **Windows:** futtasd a csomagban lévő `trust-ca.bat` fájlt (vagy dupla klikk a `certs\ca.crt` fájlra → telepítés a Megbízható legfelső szintű hitelesítésszolgáltatók közé).
    - **macOS:** futtasd a `./trust-ca.sh` szkriptet, vagy Kulcsfőzés → Rendszer → a „PartiMania Local CA” beállítása „Mindig megbízható”-ra.
    - **Linux / Chrome:** futtasd a `./trust-ca.sh` szkriptet (`certutil` / `libnss3-tools` szükséges).

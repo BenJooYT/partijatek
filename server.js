@@ -243,6 +243,78 @@ function sendCaCert(req, res) {
   else res.end(body);
 }
 
+function stableUuid(seed) {
+  const h = crypto.createHash('sha256').update(seed).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+function xmlEsc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+}
+
+function iosProfileXml() {
+  const b64 = certBundle.caCert.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+  const fp = certBundle.caFingerprint;
+  const caUuid = stableUuid('partijatek-ca-cert:' + fp);
+  const profileUuid = stableUuid('partijatek-ca-profile:' + fp);
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadCertificateFileName</key>
+      <string>PartiMania Local CA.crt</string>
+      <key>PayloadDescription</key>
+      <string>PartiMania helyi gyökér-tanúsítvány (csak helyi hálózat)</string>
+      <key>PayloadDisplayName</key>
+      <string>PartiMania Local CA</string>
+      <key>PayloadIdentifier</key>
+      <string>local.partijatek.ca.${xmlEsc(caUuid)}</string>
+      <key>PayloadType</key>
+      <string>com.apple.security.root</string>
+      <key>PayloadUUID</key>
+      <string>${caUuid}</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>PayloadContent</key>
+      <data>${b64}</data>
+    </dict>
+  </array>
+  <key>PayloadDescription</key>
+  <string>PartiMania helyi tanúsítvány – a játék HTTPS oldalaihoz (csak a helyi hálózaton).</string>
+  <key>PayloadDisplayName</key>
+  <string>PartiMania Local CA</string>
+  <key>PayloadIdentifier</key>
+  <string>local.partijatek.profile.${xmlEsc(profileUuid)}</string>
+  <key>PayloadOrganization</key>
+  <string>PartiMania</string>
+  <key>PayloadRemovalDisallowed</key>
+  <false/>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>${profileUuid}</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+</dict>
+</plist>
+`;
+}
+
+function sendIosProfile(req, res) {
+  const body = Buffer.from(iosProfileXml(), 'utf8');
+  res.writeHead(200, {
+    'Content-Type': 'application/x-apple-aspen-config; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="partijatek-ca.mobileconfig"',
+    'Content-Length': body.length,
+    'Cache-Control': 'no-store',
+  });
+  if (req.method === 'HEAD') res.end();
+  else res.end(body);
+}
+
 function trustPageHtml(host, caFingerprint) {
   const safeHost = isIP(host) || /^[a-z0-9.-]+$/i.test(host) ? host : ips[0] || 'localhost';
   const playUrl = `https://${safeHost}:${PORT}/play`;
@@ -283,7 +355,7 @@ function trustPageHtml(host, caFingerprint) {
   <h1>PartiMánia</h1>
   <p class="sub">A játék HTTPS-t használ, hogy a telefonok giroszkópja és mozgásérzékelője működjön. Telepítsd egyszer ezt a helyi tanúsítványt az eszközön – utána a játék <b>figyelmeztetés nélkül</b> nyílik meg.</p>
   <div class="card">
-    <a class="btn btn-primary" href="/ca.crt" download="partijatek-ca.crt">1. Tanúsítvány letöltése</a>
+    <a id="dl-btn" class="btn btn-primary" href="/ca.crt" download="partijatek-ca.crt">1. Tanúsítvány letöltése</a>
     <a class="btn btn-secondary" href="${escHtml(playUrl)}">2. Játék megnyitása</a>
     <div class="links">Játék címe: <a href="${escHtml(playUrl)}">${escHtml(playUrl)}</a></div>
   </div>
@@ -302,10 +374,10 @@ function trustPageHtml(host, caFingerprint) {
       <li>Indítsd újra a Chrome-ot, majd nyomd meg a <b>2. Játék megnyitása</b> gombot.</li>
     </ol>
     <ol class="steps" data-os="ios">
-      <li>Safari böngészőben nyomd meg az <b>1. Tanúsítvány letöltése</b> gombot, majd az „Engedélyezés” gombot a profil letöltéséhez.</li>
+      <li>Safari böngészőben nyomd meg az <b>1. Tanúsítvány telepítése</b> gombot, majd az „Engedélyezés” gombot a profil letöltéséhez.</li>
       <li>Beállítások → (felül) <b>Letöltött profil</b> → Telepítés → Telepítés (jelszó / Face ID).</li>
-      <li>Beállítások → Általános → Névjegy → <b>Tanúsítványok megbízhatósági beállításai</b> → kapcsold be a teljes megbízhatóságot a „PartiMania Local CA” mellett.</li>
-      <li>Zárd be a Safarit / Chrome-ot, majd nyomd meg a <b>2. Játék megnyitása</b> gombot.</li>
+      <li>Beállítások → Általános → Névjegy → <b>Tanúsítványok megbízhatósági beállításai</b> → kapcsold be a teljes megbízhatóságot a „PartiMania Local CA” mellett. (Ezt az iOS csak kézzel engedi bekapcsolni.)</li>
+      <li>Zárd be a Safarit, majd nyomd meg a <b>2. Játék megnyitása</b> gombot.</li>
     </ol>
     <ol class="steps" data-os="windows">
       <li>Töltsd le a tanúsítványt, vagy futtasd a csomagban lévő <code>trust-ca.bat</code> fájlt.</li>
@@ -336,6 +408,18 @@ function trustPageHtml(host, caFingerprint) {
   function show(name) {
     document.querySelectorAll('.steps').forEach(function (el) { el.classList.toggle('active', el.dataset.os === name); });
     document.querySelectorAll('.tab').forEach(function (el) { el.classList.toggle('active', el.dataset.os === name); });
+    var dl = document.getElementById('dl-btn');
+    if (dl) {
+      if (name === 'ios') {
+        dl.setAttribute('href', '/ca.mobileconfig');
+        dl.removeAttribute('download');
+        dl.textContent = '1. Tanúsítvány telepítése';
+      } else {
+        dl.setAttribute('href', '/ca.crt');
+        dl.setAttribute('download', 'partijatek-ca.crt');
+        dl.textContent = '1. Tanúsítvány letöltése';
+      }
+    }
   }
   document.querySelectorAll('.tab').forEach(function (el) { el.addEventListener('click', function () { show(el.dataset.os); }); });
   show(os);
@@ -368,6 +452,10 @@ function handleTrustRequest(req, res) {
     }
     if (url.pathname === '/ca.crt' || url.pathname === '/ca.pem') {
       sendCaCert(req, res);
+      return;
+    }
+    if (url.pathname === '/ca.mobileconfig' || url.pathname === '/partijatek-ca.mobileconfig') {
+      sendIosProfile(req, res);
       return;
     }
     if (url.pathname === '/trust' || url.pathname === '/trust/' || url.pathname === '/') {
@@ -460,6 +548,10 @@ function handleRequest(req, res) {
     }
     if (url.pathname === '/ca.crt' || url.pathname === '/ca.pem') {
       sendCaCert(req, res);
+      return;
+    }
+    if (url.pathname === '/ca.mobileconfig' || url.pathname === '/partijatek-ca.mobileconfig') {
+      sendIosProfile(req, res);
       return;
     }
     if (url.pathname === '/trust' || url.pathname === '/trust/') {
