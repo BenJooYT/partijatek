@@ -1,13 +1,14 @@
-/* Fagyos csúcs scene layers & animations */
-.pm-snow-edge { fill: none; stroke: #6f8b9c; stroke-linecap: round; stroke-linejoin: round; opacity: .9; }
-.pm-snow-base { fill: none; stroke: #d3dfe7; stroke-linecap: round; stroke-linejoin: round; }
-.pm-snow-light { fill: none; stroke: #e7eff4; stroke-linecap: round; stroke-linejoin: round; opacity: .45; }
-.pm-chain { fill: none; stroke: rgba(74, 104, 124, .55); stroke-linecap: round; stroke-linejoin: round; }
-.pm-chain.pm-branch { stroke: rgba(158, 122, 72, .8); stroke-dasharray: 11 10; }
-.pm-chain.hot { stroke: #c5914a; stroke-dasharray: none; opacity: 1; filter: drop-shadow(0 0 4px rgba(197, 145, 74, .5)); }
-.portal-arc { fill: none; stroke: #8fb6c4; stroke-dasharray: 2 13; stroke-linecap: round; opacity: .25; animation: pmDash 6s linear infinite; }
-
+/* Multi-biome board scene layers & animations */
 .board-fx { pointer-events: none; }
+
+.pm-chain { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pm-chain.pm-theme-forest { stroke: rgba(226, 232, 208, .58); }
+.pm-chain.pm-theme-winter { stroke: rgba(66, 96, 118, .62); }
+.pm-chain.pm-theme-desert { stroke: rgba(112, 84, 46, .58); }
+.pm-chain.pm-theme-volcano { stroke: rgba(222, 204, 176, .4); }
+.pm-chain.pm-branch { stroke: rgba(188, 150, 90, .78); stroke-dasharray: 11 10; }
+.pm-chain.hot { stroke: #e6c77e; stroke-dasharray: none; opacity: 1; filter: drop-shadow(0 0 4px rgba(230, 199, 126, .5)); }
+.portal-arc { fill: none; stroke: #9fb8ad; stroke-dasharray: 2 13; stroke-linecap: round; opacity: .24; animation: pmDash 6s linear infinite; }
 
 .sway { transform-box: fill-box; transform-origin: 50% 96%; animation: pmSway 4.8s ease-in-out infinite alternate; }
 .spin { transform-box: fill-box; transform-origin: 50% 50%; animation: pmSpin 16s linear infinite; }
@@ -20,10 +21,14 @@
 .portal-spin-rev { transform-box: fill-box; transform-origin: 50% 50%; animation: pmSpinRev 15s linear infinite; }
 .smoke { animation: pmSmoke var(--dur, 5s) ease-out infinite; animation-delay: var(--del, 0s); }
 .slide { animation: pmSlide var(--dur, 7s) ease-in-out infinite alternate; animation-delay: var(--del, 0s); }
+.swim { animation: pmSwim var(--dur, 6s) ease-in-out infinite alternate; animation-delay: var(--del, 0s); }
+.floaty { animation: pmFloaty var(--dur, 6s) ease-in-out infinite alternate; animation-delay: var(--del, 0s); }
+.firefly { animation: pmFirefly var(--dur, 5s) ease-in-out infinite alternate; animation-delay: var(--del, 0s); }
 .snow-fall { animation: pmSnowFall var(--dur, 10s) linear infinite; animation-delay: var(--del, 0s); }
+.dust { animation: pmDust var(--dur, 6s) ease-in-out infinite alternate; animation-delay: var(--del, 0s); }
+.ember { animation: pmEmber var(--dur, 4.5s) ease-out infinite; animation-delay: var(--del, 0s); }
 .flag-wave { transform-box: fill-box; transform-origin: 0% 50%; animation: pmFlag 3.4s ease-in-out infinite alternate; animation-delay: var(--del, 0s); }
 .shimmer { animation: pmShimmer 4.6s ease-in-out infinite alternate; animation-delay: var(--del, 0s); }
-.aurora { animation: pmAurora 8s ease-in-out infinite alternate; }
 
 @keyframes pmSway { from { transform: rotate(-2deg); } to { transform: rotate(2.2deg); } }
 @keyframes pmSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -35,13 +40,17 @@
 @keyframes pmCloudDrift { from { transform: translateX(-34px); } to { transform: translateX(34px); } }
 @keyframes pmSmoke { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 22% { opacity: .22; } 100% { transform: translate(14px, -82px) scale(1.7); opacity: 0; } }
 @keyframes pmSlide { from { transform: translate(-24px, 2px) rotate(-3deg); } to { transform: translate(26px, -2px) rotate(4deg); } }
+@keyframes pmSwim { from { transform: translate(-18px, 3px) rotate(-4deg); } to { transform: translate(20px, -4px) rotate(5deg); } }
+@keyframes pmFloaty { from { transform: translateY(-7px); } to { transform: translateY(9px); } }
+@keyframes pmFirefly { 0% { transform: translate(0, 0); opacity: .35; } 45% { opacity: 1; } 100% { transform: translate(13px, -19px); opacity: .5; } }
 @keyframes pmSnowFall {
   0% { transform: translate(0, -44px); opacity: 0; }
   10% { opacity: var(--op, .7); }
   85% { opacity: var(--op, .7); }
   100% { transform: translate(26px, 110px); opacity: 0; }
 }
+@keyframes pmDust { from { transform: translate(0, 0); opacity: .22; } to { transform: translate(17px, -8px); opacity: .55; } }
+@keyframes pmEmber { 0% { transform: translate(0, 0) scale(.6); opacity: 0; } 20% { opacity: .72; } 100% { transform: translate(10px, -68px) scale(1.25); opacity: 0; } }
 @keyframes pmFlag { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
 @keyframes pmShimmer { from { opacity: .2; } to { opacity: .58; } }
-@keyframes pmAurora { from { opacity: .45; } to { opacity: .8; } }
 @keyframes pmDash { to { stroke-dashoffset: -80; } }
