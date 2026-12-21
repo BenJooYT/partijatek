@@ -2,7 +2,7 @@
 
 Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a pálya, a telefonok a kontrollerek. 2–12 játékos, teljesen magyar felülettel.
 
-A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú zöld sziget központi tóval, tündérfényű csillaglámpás fával, vándorló szélmalommal, ősi romokkal, sátras-kempingezős pihenőhellyel, pislákoló mécsesekkel és sűrű, ringó fenyves-erdővel. A három elágazásból három hosszú, kifelé kanyarodó kalandút nyílik (+21–23 extra lépés a rövid úthoz képest), és **mindegyiknek saját témája van**: északnyugaton a **Fagyos csúcs** (hómező, jeges tó, fenyves, csillagvizsgáló, faház kéményfüsttel, hóemberek, hulló hó), északkeleten a **Sivatagi karaván** (homokdűnék, pálmák, kaktuszok, piramis, oázis, bazársátor, teve, szálló por), délen pedig a **Parázs szurdok** (sötét bazaltvidék, vulkáni kráter izzó lávatóval, elszenesedett fák, obszidiánkristályok, repkedő parazsak). Sok díszlet mozog is (ringó fák és pálmák, hulló hó, lebegő por és parázs, forgó szélmalom és távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok).
+A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú zöld sziget központi tóval, tündérfényű csillaglámpás fával, vándorló szélmalommal, ősi romokkal, sátras-kempingezős pihenőhellyel, pislákoló mécsesekkel és sűrű, ringó fenyves-erdővel. A három elágazásból három hosszú, kifelé kanyarodó kalandút nyílik (+21–23 extra lépés a rövid úthoz képest), és **mindegyiknek saját témája van**: északnyugaton a **Fagyos csúcs** (hómező, jeges tó, fenyves, csillagvizsgáló, faház kéményfüsttel, hóemberek, hulló hó), északkeleten a **Sivatagi karaván** (homokdűnék, pálmák, kaktuszok, piramis, oázis, bazársátor, teve, szálló por), délen pedig a **Parázs szurdok** (sötét bazaltvidék, vulkáni kráter izzó lávatóval, elszenesedett fák, obszidiánkristályok, repkedő parazsak). Sok díszlet mozog is (ringó fák és pálmák, hulló hó, lebegő por és parázs, forgó szélmalom és távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok). A pálya réteges, kiemelt 3D-s megjelenést kapott: a szigetek és a három kalandút vastag, sziklás oldalfallal, vetett árnyékkal és fény-árnyék rétegekkel emelkedik ki, a mezők domború, fényes felszínű korongok, a játékosbábuk pedig árnyékos, színes 3D-s figurák (aktív körben enyhén lebegnek).
 
 ## Letöltés (házigazda csomag)
 
@@ -10,12 +10,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.14.1-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.14.1-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.14.1-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.14.1-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.14.1-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.14.1.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.15.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.15.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.15.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.15.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.15.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.15.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:

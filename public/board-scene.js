@@ -355,6 +355,14 @@
     <linearGradient id="pmSandRock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c7ad7c"/><stop offset="1" stop-color="#8c6e47"/></linearGradient>
     <linearGradient id="pmObsidian" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b5f7a"/><stop offset=".5" stop-color="#423c50"/><stop offset="1" stop-color="#252230"/></linearGradient>
     <radialGradient id="pmLava" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#d39a66"/><stop offset="55%" stop-color="#ac6342"/><stop offset="100%" stop-color="#5c3227"/></radialGradient>
+    <linearGradient id="pmCliff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d5a50"/><stop offset=".5" stop-color="#16363a"/><stop offset="1" stop-color="#06131b"/></linearGradient>
+    <linearGradient id="pmCliffWinter" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9dbe5"/><stop offset=".5" stop-color="#89a9bd"/><stop offset="1" stop-color="#4c6c85"/></linearGradient>
+    <linearGradient id="pmCliffDesert" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d3ba88"/><stop offset=".5" stop-color="#9d7c50"/><stop offset="1" stop-color="#5c452d"/></linearGradient>
+    <linearGradient id="pmCliffVolcano" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b4756"/><stop offset=".5" stop-color="#282632"/><stop offset="1" stop-color="#0e0d15"/></linearGradient>
+    <linearGradient id="pmSurfaceShade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".17"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/><stop offset=".72" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".32"/></linearGradient>
+    <radialGradient id="pmSkyVignette" cx="50%" cy="48%" r="76%"><stop offset="0" stop-color="#1a2a55" stop-opacity=".18"/><stop offset=".55" stop-color="#050914" stop-opacity="0"/><stop offset="1" stop-color="#01030b" stop-opacity=".68"/></radialGradient>
+    <filter id="pmLiftShadow" x="-18%" y="-25%" width="136%" height="165%"><feDropShadow dx="0" dy="30" stdDeviation="18" flood-color="#02050f" flood-opacity=".6"/></filter>
+    <filter id="pmSoftShadow" x="-25%" y="-30%" width="150%" height="175%"><feDropShadow dx="9" dy="15" stdDeviation="8" flood-color="#02050f" flood-opacity=".5"/></filter>
   </defs>`;
 
   function scene(L, opts) {
@@ -565,8 +573,9 @@
     ])
       sky.push(cloud(L.width * fx0, L.height * fy0, sc0 * s, dur, rnd() * 12));
     bg.push(...sky);
+    bg.push(`<rect x="0" y="0" width="${L.width}" height="${L.height}" fill="url(#pmSkyVignette)"/>`);
 
-    // main forest island blob
+    // main forest island blob – raised/extruded 3D landmass
     const islandPts = [];
     for (let i = 0; i < 26; i++) {
       const a = (i / 26) * Math.PI * 2;
@@ -574,9 +583,16 @@
       islandPts.push({ x: ringC.x + Math.cos(a) * islandRx * wob, y: ringC.y + Math.sin(a) * islandRy * wob });
     }
     const islandD = closedCurveD(islandPts);
-    bg.push(
-      `<path d="${islandD}" fill="none" stroke="#040918" stroke-width="${f(30 * s)}" opacity=".5"/><path d="${islandD}" fill="url(#pmIsland)" stroke="#2f6559" stroke-width="${f(4 * s)}" opacity="1"/>`
-    );
+    const cliffDepth = 46 * s;
+    let island3d = `<g filter="url(#pmLiftShadow)">`;
+    for (const k of [1, 0.82, 0.64, 0.46, 0.28, 0.1]) {
+      island3d += `<path d="${islandD}" transform="translate(0 ${f(cliffDepth * k)})" fill="url(#pmCliff)" stroke="#06141b" stroke-width="${f(2.2 * s)}"/>`;
+    }
+    island3d += `<path d="${islandD}" fill="url(#pmIsland)" stroke="#3c7d6e" stroke-width="${f(4.6 * s)}"/>`;
+    island3d += `<path d="${islandD}" fill="url(#pmSurfaceShade)"/>`;
+    island3d += `<path d="${islandD}" fill="none" stroke="rgba(214,247,227,.18)" stroke-width="${f(2.4 * s)}" transform="translate(0 ${f(-2.4 * s)})"/>`;
+    island3d += `</g>`;
+    bg.push(island3d);
     // clearing patches on forest island
     for (const [cx0, cy0, rx0, ry0] of [
       [campPos.x, campPos.y, 2.6, 1.9],
@@ -602,9 +618,20 @@
       const ew = fk.bandHalf * 2 + 0.56 * sp,
         bw = fk.bandHalf * 2,
         lw = fk.bandHalf * 1.15;
-      forkTerrain.push(`<path d="${chainDs[fk.ci]}" fill="none" stroke="${th.edge}" stroke-width="${f(ew)}" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/><path d="${padD}" fill="${th.edge}" opacity=".9"/>`);
+      const cliffGrad =
+        fk.theme === 'winter' ? 'url(#pmCliffWinter)' : fk.theme === 'desert' ? 'url(#pmCliffDesert)' : 'url(#pmCliffVolcano)';
+      const depth = (fk.theme === 'winter' ? 38 : 33) * s;
+      forkTerrain.push(`<g filter="url(#pmLiftShadow)">`);
+      for (const k of [1, 0.8, 0.6, 0.4, 0.2]) {
+        forkTerrain.push(
+          `<path d="${chainDs[fk.ci]}" transform="translate(0 ${f(depth * k)})" fill="none" stroke="${cliffGrad}" stroke-width="${f(ew)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${padD}" transform="translate(0 ${f(depth * k)})" fill="${cliffGrad}" stroke="#07141a" stroke-width="${f(2 * s)}"/>`
+        );
+      }
+      forkTerrain.push(`<path d="${chainDs[fk.ci]}" fill="none" stroke="${th.edge}" stroke-width="${f(ew)}" stroke-linecap="round" stroke-linejoin="round" opacity=".92"/><path d="${padD}" fill="${th.edge}" opacity=".92" stroke="#09161b" stroke-width="${f(2.4 * s)}"/>`);
       forkTerrain.push(`<path d="${chainDs[fk.ci]}" fill="none" stroke="${th.base}" stroke-width="${f(bw)}" stroke-linecap="round" stroke-linejoin="round"/><path d="${padD}" fill="${th.base}"/>`);
-      forkTerrain.push(`<path d="${chainDs[fk.ci]}" fill="none" stroke="${th.light}" stroke-width="${f(lw)}" stroke-linecap="round" stroke-linejoin="round" opacity=".42"/>`);
+      forkTerrain.push(`<path d="${padD}" fill="url(#pmSurfaceShade)"/>`);
+      forkTerrain.push(`<path d="${chainDs[fk.ci]}" fill="none" stroke="${th.light}" stroke-width="${f(lw)}" stroke-linecap="round" stroke-linejoin="round" opacity=".42"/><path d="${chainDs[fk.ci]}" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="${f(2.2 * s)}" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 ${f(-3 * s)})"/>`);
+      forkTerrain.push(`</g>`);
     }
     bg.push(...forkTerrain);
 
@@ -617,7 +644,7 @@
     }
     const lakeD = closedCurveD(lakePts);
     bg.push(
-      `<path d="${lakeD}" fill="none" stroke="#1b4b45" stroke-width="${f(16 * s)}" opacity=".8"/><path d="${lakeD}" fill="url(#pmWater)" stroke="#3a7465" stroke-width="${f(4 * s)}" opacity=".95"/><ellipse cx="${f(ringC.x - lakeRx * 0.2)}" cy="${f(ringC.y - lakeRy * 0.25)}" rx="${f(lakeRx * 0.55)}" ry="${f(lakeRy * 0.42)}" fill="#8fb6bf" opacity=".12"/>`
+      `<path d="${lakeD}" fill="none" stroke="#05161a" stroke-width="${f(18 * s)}" opacity=".55" transform="translate(0 ${f(7 * s)})"/><path d="${lakeD}" fill="none" stroke="#1b4b45" stroke-width="${f(16 * s)}" opacity=".8"/><path d="${lakeD}" fill="url(#pmWater)" stroke="#4b8575" stroke-width="${f(4.2 * s)}" opacity=".96"/><path d="${lakeD}" fill="url(#pmSurfaceShade)" opacity=".65"/><path d="${lakeD}" fill="none" stroke="rgba(213,240,234,.3)" stroke-width="${f(2.4 * s)}" transform="translate(0 ${f(-3 * s)})"/><ellipse cx="${f(ringC.x - lakeRx * 0.2)}" cy="${f(ringC.y - lakeRy * 0.25)}" rx="${f(lakeRx * 0.55)}" ry="${f(lakeRy * 0.42)}" fill="#8fb6bf" opacity=".14"/>`
     );
     for (let i = 0; i < 4; i++) {
       const a = rnd() * Math.PI * 2,
@@ -794,7 +821,10 @@
       scatter(count, rad, (x, y, m) => forkZone(fk, x, y, m), 0.58, 0.28, cb);
     }
 
-    // lane paths
+    // lane paths – dark extruded shadow under the raised track
+    const pathShadow = L.chains
+      .map((ch, i) => `<path class="pm-chain-shadow" d="${chainDs[i]}" stroke-width="${f((ch.branch ? 7.4 : 9.2) * s)}" transform="translate(0 ${f(8 * s)})"/>`)
+      .join('');
     const pathMarkup = L.chains
       .map((ch, i) => {
         const fk = forkByCi.get(i);
@@ -802,7 +832,7 @@
         return `<path class="pm-chain ${ch.branch ? 'pm-branch' : ''} pm-theme-${theme}" data-chain="${i}" d="${chainDs[i]}" stroke-width="${f((ch.branch ? 7.4 : 9.2) * s)}"/>`;
       })
       .join('');
-    bg.push(pathMarkup);
+    bg.push(pathShadow, pathMarkup);
 
     // ------- FX -------
     // portal rings & arcs

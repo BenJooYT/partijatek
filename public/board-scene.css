@@ -1,13 +1,14 @@
 /* Multi-biome board scene layers & animations */
 .board-fx { pointer-events: none; }
 
-.pm-chain { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pm-chain-shadow { fill: none; stroke: rgba(3, 7, 16, .6); stroke-linecap: round; stroke-linejoin: round; }
+.pm-chain { fill: none; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 3px 2.5px rgba(2, 6, 14, .55)); }
 .pm-chain.pm-theme-forest { stroke: rgba(226, 232, 208, .58); }
 .pm-chain.pm-theme-winter { stroke: rgba(66, 96, 118, .62); }
 .pm-chain.pm-theme-desert { stroke: rgba(112, 84, 46, .58); }
 .pm-chain.pm-theme-volcano { stroke: rgba(222, 204, 176, .4); }
 .pm-chain.pm-branch { stroke: rgba(188, 150, 90, .78); stroke-dasharray: 11 10; }
-.pm-chain.hot { stroke: #e6c77e; stroke-dasharray: none; opacity: 1; filter: drop-shadow(0 0 4px rgba(230, 199, 126, .5)); }
+.pm-chain.hot { stroke: #e6c77e; stroke-dasharray: none; opacity: 1; filter: drop-shadow(0 3px 2px rgba(2, 6, 14, .55)) drop-shadow(0 0 5px rgba(230, 199, 126, .65)); }
 .portal-arc { fill: none; stroke: #9fb8ad; stroke-dasharray: 2 13; stroke-linecap: round; opacity: .24; animation: pmDash 6s linear infinite; }
 
 .sway { transform-box: fill-box; transform-origin: 50% 96%; animation: pmSway 4.8s ease-in-out infinite alternate; }

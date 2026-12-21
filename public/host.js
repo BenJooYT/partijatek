@@ -10,7 +10,7 @@
     String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function offsetTransform(dx, dy) {
-    return `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
+    return `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-100% + 18px + ${dy.toFixed(1)}px))`;
   }
 
   const socket = io();
@@ -579,12 +579,13 @@
         if (!el) {
           el = document.createElement('div');
           el.className = 'token';
-          el.textContent = initial;
-          el.style.background = COLORS[p.colorIndex] || '#888';
+          el.innerHTML = `<div class="token-shadow"></div><div class="token-figure"><div class="token-head"></div><div class="token-body"></div><div class="token-base"></div><span class="token-initial"></span></div>`;
+          el._initial = el.querySelector('.token-initial');
           layer.appendChild(el);
           tokenEls.set(p.id, el);
         }
-        if (el.textContent !== initial) el.textContent = initial;
+        el.style.setProperty('--tc', COLORS[p.colorIndex] || '#888');
+        if (el._initial.textContent !== initial) el._initial.textContent = initial;
         const ang = -Math.PI / 2 + (2 * Math.PI * k) / Math.max(1, n);
         const dx = Math.cos(ang) * radius;
         const dy = Math.sin(ang) * radius;
