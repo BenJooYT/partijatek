@@ -374,6 +374,36 @@
           <div class="prompt-count">Bolt zár: <b data-until="${pr.endsAt}">15</b> mp</div>
           <button id="btn-shop-skip" class="btn btn-ghost btn-big">Tovább</button>
         </div>`;
+    } else if (promptMine('trap')) {
+      mainHtml = `
+        <div class="prompt-card trap-card">
+          <div class="prompt-star">⚠</div>
+          <h2>Csapda!</h2>
+          <p>Fizetsz <b>${pr.cost || 5} érmét</b>, vagy kimarad a következő dobásod?</p>
+          <div class="prompt-coins">Neked ${me.coins} érméd van</div>
+          <button id="btn-trap-pay" class="btn btn-gold btn-big" ${me.coins < (pr.cost || 5) ? 'disabled' : ''}>Fizetek ${pr.cost || 5} érmét</button>
+          <button id="btn-trap-skip" class="btn btn-ghost btn-big">Kihagyom a kört</button>
+          <div class="prompt-count">Választás: <b data-until="${pr.endsAt}">9</b> mp</div>
+        </div>`;
+    } else if (promptMine('modifier')) {
+      mainHtml = `
+        <div class="prompt-card modifier-card">
+          <div class="prompt-star">✦</div>
+          <h2>Eseménykártya</h2>
+          <p>Válassz egyet – az egész társaságra érvényes!</p>
+          <div class="mod-card-list">
+            ${(pr.cards || [])
+              .map(
+                (c, i) => `
+              <button class="mod-pick" data-card="${c.id}" style="--mc:${c.color || '#ffcb3d'};animation-delay:${i * 0.1}s">
+                <span class="mod-pick-icon">${esc(c.icon || '✦')}</span>
+                <span class="mod-pick-main"><b>${esc(c.name)}</b><small>${esc(c.desc)}</small></span>
+              </button>`
+              )
+              .join('')}
+          </div>
+          <div class="prompt-count">Választás: <b data-until="${pr.endsAt}">12</b> mp</div>
+        </div>`;
     } else if (duelMe) {
       const myWins = pr.wins[me.id] || 0;
       const oppWins = duelOpp ? pr.wins[duelOpp.id] || 0 : 0;
@@ -443,6 +473,18 @@
         `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} a boltban vásárol…`,
         `<div class="prompt-count">Bolt zár: <b data-until="${pr.endsAt}">15</b> mp</div>`
       );
+    } else if (pr && pr.type === 'trap') {
+      const who = st.players.find((p) => p.id === pr.playerId);
+      mainHtml = waitPrompt(
+        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} a csapdával küzd…`,
+        `<div class="prompt-count">Választás: <b data-until="${pr.endsAt}">9</b> mp</div>`
+      );
+    } else if (pr && pr.type === 'modifier') {
+      const who = st.players.find((p) => p.id === pr.playerId);
+      mainHtml = waitPrompt(
+        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} eseménykártyát választ…`,
+        `<div class="prompt-count">Választás: <b data-until="${pr.endsAt}">12</b> mp</div>`
+      );
     } else if (isMyTurn) {
       mainHtml = `
         <div class="turn-card">
@@ -495,8 +537,11 @@
       )
       .join('');
 
+    const modBanner = st.modifier
+      ? `<div class="modifier-banner" style="--mc:${st.modifier.color || '#ffcb3d'}"><b>${esc(st.modifier.icon || '✦')} ${esc(st.modifier.name)}</b><span>${esc(st.modifier.desc || '')}</span></div>`
+      : '';
     const gm = $('game-main');
-    gm.innerHTML = `<div class="board-status">${mainHtml}${inventoryHtml}<div class="standings">${standings}</div></div>`;
+    gm.innerHTML = `<div class="board-status">${modBanner}${mainHtml}${inventoryHtml}<div class="standings">${standings}</div></div>`;
 
     stopPhoneDiceTimers();
     const lmNow = st.lastMove;
@@ -610,6 +655,35 @@
           b.disabled = true;
         });
         socket.emit('player:useItem', { itemId: btn.dataset.item });
+      });
+    });
+    const trapPay = $('btn-trap-pay');
+    const trapSkip = $('btn-trap-skip');
+    if (trapPay || trapSkip) {
+      const sendTrap = (pay) => {
+        if (trapPay) trapPay.disabled = true;
+        if (trapSkip) trapSkip.disabled = true;
+        socket.emit('player:trapChoice', { pay });
+      };
+      if (trapPay) {
+        trapPay.addEventListener('click', () => {
+          if (!trapPay.disabled) sendTrap(true);
+        });
+      }
+      if (trapSkip) {
+        trapSkip.addEventListener('click', () => {
+          if (!trapSkip.disabled) sendTrap(false);
+        });
+      }
+    }
+    const modBtns = gm.querySelectorAll('.mod-pick');
+    modBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        modBtns.forEach((b) => {
+          b.disabled = true;
+        });
+        socket.emit('player:modifierPick', { cardId: btn.dataset.card });
       });
     });
   }

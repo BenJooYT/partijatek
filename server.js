@@ -318,6 +318,16 @@ io.on('connection', (socket) => {
     if (c) c.room.handleUseItem(c.playerId, String(data?.itemId || ''));
   });
 
+  socket.on('player:trapChoice', (data = {}) => {
+    const c = playerContext(socket);
+    if (c) c.room.handleTrapChoice(c.playerId, !!data?.pay);
+  });
+
+  socket.on('player:modifierPick', (data = {}) => {
+    const c = playerContext(socket);
+    if (c) c.room.handleModifierPick(c.playerId, String(data?.cardId || ''));
+  });
+
   socket.on('mg:tap', () => {
     const c = playerContext(socket);
     if (c) c.room.handleMgEvent(c.playerId, 'tap');

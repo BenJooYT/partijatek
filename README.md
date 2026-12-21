@@ -8,12 +8,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.6.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.6.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.6.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.6.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.6.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.6.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.7.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.7.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.7.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.7.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.7.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.7.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -70,6 +70,10 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
    - **BOLT:** a telefonon egy tárgyat vásárolhatsz (15 mp)
    - **VS:** Kő-Papír-Olló párbaj egy véletlen ellenféllel – 5 érme a tét, első a 2 győzelemig (max. 5 kör; 6 mp választás és 2,4 mp felfedés körönként, döntetlen esetén nincs éremcsere)
    - **Csillagmező** (arany ragyogás): 20 érméért csillagot vehetsz (csillagkuponnal 10 érme); megvásárlás után a csillag új, szabad kék mezőre költözik
+   - **⚠ Csapda:** válassz a telefonon: fizetsz 5 érmét, vagy kimarad a következő dobásod (9 mp; időtúllépésnél fizetsz, ha tudsz, különben kimaradsz)
+   - **⇄ Csere:** helyet cserélsz egy véletlen másik játékossal
+   - **CSŐ:** átcsúszol a páros cső másik kijáratára (4 ↔ 18 és 45 ↔ 48)
+   - **KÁRTYA:** három felforduló eseménykártya közül választasz a telefonon (12 mp) – a kiválasztott módosító az egész társaságra érvényes, amíg egy másik kártyamezőre lépés le nem cseréli
 4. A kör végén mindenki egyszerre játszik egy minijátékot; a helyezés érméket ér (győztes: +10).
 5. A játék végén a legtöbb csillaggal (majd a legtöbb érmével) rendelkező játékos nyer. A TV-n az „Új játék” gombbal a csatlakozott játékosokkal újrakezdhető.
 
@@ -82,6 +86,21 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
 | **Csillagkupon** | 10 érme | Passzív: a következő csillagvásárlás csak 10 érmébe kerül, a kupon felhasználódik |
 
 A tárgyakat a **BOLT** mezőn lehet megvenni, a szerencsés mezők pedig véletlen tárgyat adnak. A telefon pályaképernyőjén a „Tárgyaid” panel mutatja őket, és a saját körödben a használható tárgyak mellett **Használ** gomb jelenik meg.
+
+### Eseménykártyák (kör-módosítók)
+
+A **KÁRTYA** mezőre lépő játékos a telefonján – és a tévén is látványosan – három felforduló kártya közül választ egyet. A kiválasztott kártya mindenkire egyszerre érvényes, amíg valaki más kártyamezőre nem lép és le nem cseréli (a felkínált lapok között az aktív kártya nem szerepel):
+
+| Kártya | Hatás |
+| --- | --- |
+| **Aranyóra** | Kék mezők +5 érmét adnak (+3 helyett) |
+| **Vásári láz** | A boltban minden tárgy 3 érme olcsóbb (min. 1) |
+| **Párbajláz** | A párbajok tétje 10 érme (5 helyett) |
+| **Szerencsevadászat** | A szerencsés mezők +2 érme bónuszt adnak |
+| **Csillagünnep** | A csillag 15 érmébe kerül (kuponnal továbbra is 10) |
+| **Csendes zóna** | Piros mezők −1, balszerencse −2 érmét vesz el |
+
+Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látható.
 
 ## Minijátékok
 
@@ -110,7 +129,7 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 ## Fájlok
 
 - `server.js` – HTTPS szerver, szobák, Socket.IO események
-- `game.js` – szoba-/körlogika, 49 mezős elágazó pálya, szerencsekártyák, tárgyak, bolt, párbaj, pontozás
+- `game.js` – szoba-/körlogika, 49 mezős elágazó pálya, mezőgimmickek (csapda, csere, cső, eseménykártyák), szerencsekártyák, tárgyak, bolt, párbaj, pontozás
 - `minigames.js` – a tizenhét minijáték szerveroldali logikája (a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)
 - `public/host.html`, `host.js`, `host.css` – TV oldal
 - `public/sfx.js` – TV-s hangeffektek (Web Audio szintézis, külső hangfájlok nélkül)

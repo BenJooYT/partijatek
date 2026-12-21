@@ -13,6 +13,20 @@ const DUEL_REVEAL_MS = 2400;
 const DUEL_MAX_ROUNDS = 5;
 const BRANCH_PROMPT_MS = 9000;
 const SHOP_PROMPT_MS = 15000;
+const TRAP_COST = 5;
+const TRAP_PROMPT_MS = 9000;
+const MODIFIER_PROMPT_MS = 12000;
+
+const PIPE_PAIRS = { 4: 18, 18: 4, 45: 48, 48: 45 };
+
+const MODIFIER_CARDS = [
+  { id: 'gold', name: 'Aranyóra', short: 'Kék mezők +5', desc: 'A kék mezők mostantól +5 érmét adnak.', color: '#ffd75e', icon: '☀' },
+  { id: 'market', name: 'Vásári láz', short: 'Bolt −3 érme', desc: 'A boltban minden tárgy 3 érmével olcsóbb (min. 1).', color: '#38bdf8', icon: '⌂' },
+  { id: 'duel', name: 'Párbajláz', short: 'Párbaj tét 10', desc: 'A párbajok tétje 10 érme lesz.', color: '#fb7185', icon: '⚔' },
+  { id: 'lucky', name: 'Szerencsevadászat', short: '☘ +2 érme', desc: 'A szerencsés mezők 2 extra érmét adnak.', color: '#4ade80', icon: '☘' },
+  { id: 'star', name: 'Csillagünnep', short: 'Csillag 15 érme', desc: 'A csillag 15 érmébe kerül (kuponnal 10).', color: '#f59e0b', icon: '★' },
+  { id: 'calm', name: 'Csendes zóna', short: 'Piros −1 · ☠ −2', desc: 'A piros mezők csak −1, a balszerencse csak −2 érmét vesz el.', color: '#a855f7', icon: '☮' },
+];
 const ROUND_OPTIONS = [5, 8, 10, 15];
 const INTRO_MS = 6400;
 const RESULTS_MS = 14000;
@@ -32,22 +46,22 @@ const BOARD_TILES = [
   { x: 2, y: 7, type: 'blue' },
   { x: 3, y: 7, type: 'blue' },
   { x: 4, y: 7, type: 'red' },
-  { x: 5, y: 7, type: 'chance' },
+  { x: 5, y: 7, type: 'pipe' },
   { x: 6, y: 7, type: 'blue' },
   { x: 7, y: 7, type: 'shop' },
-  { x: 8, y: 7, type: 'blue' },
+  { x: 8, y: 7, type: 'swap' },
   { x: 9, y: 7, type: 'blue' },
   { x: 10, y: 7, type: 'red' },
   { x: 11, y: 7, type: 'blue' },
-  { x: 12, y: 7, type: 'blue' },
+  { x: 12, y: 7, type: 'trap' },
   { x: 13, y: 7, type: 'vs' },
   { x: 13, y: 6, type: 'red' },
   { x: 13, y: 5, type: 'blue' },
-  { x: 13, y: 4, type: 'chance' },
+  { x: 13, y: 4, type: 'modifier' },
   { x: 13, y: 3, type: 'blue' },
   { x: 13, y: 2, type: 'lucky' },
-  { x: 13, y: 1, type: 'blue' },
-  { x: 12, y: 1, type: 'red' },
+  { x: 13, y: 1, type: 'pipe' },
+  { x: 12, y: 1, type: 'swap' },
   { x: 11, y: 1, type: 'badluck' },
   { x: 10, y: 1, type: 'vs' },
   { x: 9, y: 1, type: 'blue' },
@@ -55,10 +69,10 @@ const BOARD_TILES = [
   { x: 7, y: 1, type: 'blue' },
   { x: 6, y: 1, type: 'chance' },
   { x: 5, y: 1, type: 'blue' },
-  { x: 4, y: 1, type: 'blue' },
-  { x: 3, y: 1, type: 'lucky' },
+  { x: 4, y: 1, type: 'chance' },
+  { x: 3, y: 1, type: 'trap' },
   { x: 2, y: 1, type: 'blue' },
-  { x: 1, y: 1, type: 'red' },
+  { x: 1, y: 1, type: 'modifier' },
   { x: 1, y: 2, type: 'blue' },
   { x: 1, y: 3, type: 'blue' },
   { x: 1, y: 4, type: 'red' },
@@ -69,14 +83,14 @@ const BOARD_TILES = [
   { x: 7, y: 2, type: 'lucky' },
   { x: 6, y: 2, type: 'badluck' },
   { x: 5, y: 2, type: 'red' },
-  { x: 2, y: 3, type: 'blue' },
-  { x: 3, y: 3, type: 'chance' },
+  { x: 2, y: 3, type: 'trap' },
+  { x: 3, y: 3, type: 'modifier' },
   { x: 3, y: 4, type: 'lucky' },
   { x: 3, y: 5, type: 'blue' },
-  { x: 2, y: 5, type: 'blue' },
+  { x: 2, y: 5, type: 'pipe' },
   { x: 9, y: 6, type: 'shop' },
   { x: 10, y: 6, type: 'vs' },
-  { x: 11, y: 6, type: 'badluck' },
+  { x: 11, y: 6, type: 'pipe' },
 ];
 
 const BOARD_LINKS = [
@@ -204,6 +218,7 @@ class Room {
     this.intervals = [];
     this.pendingMove = null;
     this.promptSeq = 0;
+    this.modifier = null;
   }
 
   getPlayer(id) {
@@ -254,8 +269,9 @@ class Room {
       spaces: this.spaces,
       board: { tiles: BOARD_TILES, links: BOARD_LINKS },
       itemDefs: ITEMS,
+      modifier: this.modifier ? { ...this.modifier } : null,
       starIndex: this.starIndex,
-      starCost: STAR_COST,
+      starCost: this.starBaseCost(),
       maxPlayers: MAX_PLAYERS,
       players: this.players.map((p) => ({
         id: p.id,
@@ -266,6 +282,7 @@ class Room {
         pos: p.pos,
         items: [...(p.items || [])],
         bonusSteps: p.bonusSteps || 0,
+        skipTurn: !!p.skipTurn,
         connected: p.connected,
       })),
       currentPlayerId: this.currentPlayerId,
@@ -345,6 +362,7 @@ class Room {
       pos: 0,
       items: [],
       bonusSteps: 0,
+      skipTurn: false,
       connected: true,
       socketId,
       joinIndex: this.joinSeq++,
@@ -382,6 +400,11 @@ class Room {
         this.later(() => this.handleStarChoice(playerId, false), 700);
       } else if (pr && pr.type === 'shop' && pr.playerId === playerId) {
         this.later(() => this.handleShopSkip(playerId), 700);
+      } else if (pr && pr.type === 'trap' && pr.playerId === playerId) {
+        this.later(() => this.handleTrapChoice(playerId, false), 700);
+      } else if (pr && pr.type === 'modifier' && pr.playerId === playerId) {
+        const first = pr.cards && pr.cards[0];
+        if (first) this.later(() => this.handleModifierPick(playerId, first.id), 700);
       } else if (pr && pr.type === 'branch' && pr.playerId === playerId) {
         const opt = pr.options && pr.options[0];
         if (opt) this.handleBranchChoice(playerId, opt.tile);
@@ -422,9 +445,11 @@ class Room {
       p.pos = 0;
       p.items = [];
       p.bonusSteps = 0;
+      p.skipTurn = false;
     }
     this.round = 0;
     this.starIndex = STAR_HOME;
+    this.modifier = null;
     this.logs = [];
     this.results = null;
     this.winnerId = null;
@@ -478,6 +503,19 @@ class Room {
       }
       const p = this.getPlayer(this.turnOrder[this.turnIndex]);
       if (p && p.connected) {
+        if (p.skipTurn) {
+          p.skipTurn = false;
+          p.bonusSteps = 0;
+          this.currentPlayerId = p.id;
+          this.step = 'resolve';
+          this.prompt = null;
+          this.pendingMove = null;
+          this.lastMove = null;
+          this.logPush(`${p.name} a csapdában ragadt – kimarad a köre.`);
+          this.broadcast();
+          this.later(() => this.nextTurn(), 2200);
+          return;
+        }
         this.currentPlayerId = p.id;
         this.step = 'awaitRoll';
         this.prompt = null;
@@ -487,6 +525,7 @@ class Room {
         this.broadcast();
         return;
       }
+      if (p && !p.connected) p.skipTurn = false;
     }
   }
 
@@ -613,8 +652,17 @@ class Room {
     this.continueMove();
   }
 
+  starBaseCost() {
+    return this.modifier && this.modifier.id === 'star' ? 15 : STAR_COST;
+  }
+
   starCostFor(p) {
-    return (p.items || []).includes('discount') ? Math.floor(STAR_COST / 2) : STAR_COST;
+    const base = this.starBaseCost();
+    return (p.items || []).includes('discount') ? Math.min(10, base) : base;
+  }
+
+  shopPriceFor(item) {
+    return this.modifier && this.modifier.id === 'market' ? Math.max(1, item.price - 3) : item.price;
   }
 
   removeItem(p, itemId) {
@@ -634,9 +682,10 @@ class Room {
     }
     if (p.pos === this.starIndex) {
       const cost = this.starCostFor(p);
+      const hasCoupon = (p.items || []).includes('discount');
       if (p.coins >= cost) {
         this.step = 'starPrompt';
-        this.prompt = { type: 'star', playerId, cost, discount: cost < STAR_COST };
+        this.prompt = { type: 'star', playerId, cost, discount: hasCoupon };
         this.broadcast();
         this.later(() => this.handleStarChoice(playerId, false), STAR_PROMPT_MS);
         return;
@@ -647,12 +696,14 @@ class Room {
     }
     const type = BOARD_TILES[p.pos].type;
     if (type === 'blue' || type === 'start') {
-      p.coins += 3;
-      this.logPush(`${p.name} +3 érmét kapott.`);
+      const gain = this.modifier && this.modifier.id === 'gold' ? 5 : 3;
+      p.coins += gain;
+      this.logPush(`${p.name} +${gain} érmét kapott.`);
       this.afterResolve(2800);
     } else if (type === 'red') {
-      p.coins = Math.max(0, p.coins - 2);
-      this.logPush(`${p.name} -2 érmét veszített.`);
+      const lossBase = this.modifier && this.modifier.id === 'calm' ? 1 : 2;
+      p.coins = Math.max(0, p.coins - lossBase);
+      this.logPush(`${p.name} -${lossBase} érmét veszített.`);
       this.afterResolve(2800);
     } else if (type === 'chance') {
       const card = CHANCE_CARDS[Math.floor(Math.random() * CHANCE_CARDS.length)];
@@ -660,18 +711,20 @@ class Room {
       this.logPush(`${p.name} szerencsekártyája: ${card.text}`);
       this.afterResolve(4200);
     } else if (type === 'lucky') {
-      p.coins += 4;
+      const bonusCoins = this.modifier && this.modifier.id === 'lucky' ? 6 : 4;
+      p.coins += bonusCoins;
       if (!p.items) p.items = [];
       if (p.items.length < ITEM_MAX) {
         const itemId = ITEM_IDS[Math.floor(Math.random() * ITEM_IDS.length)];
         p.items.push(itemId);
-        this.logPush(`${p.name} szerencsés mező: +4 érme és ${ITEMS[itemId].name}!`);
+        this.logPush(`${p.name} szerencsés mező: +${bonusCoins} érme és ${ITEMS[itemId].name}!`);
       } else {
-        this.logPush(`${p.name} szerencsés mező: +4 érme (a tarsoly tele van).`);
+        this.logPush(`${p.name} szerencsés mező: +${bonusCoins} érme (a tarsoly tele van).`);
       }
       this.afterResolve(3600);
     } else if (type === 'badluck') {
-      const loss = Math.min(4, p.coins);
+      const badBase = this.modifier && this.modifier.id === 'calm' ? 2 : 4;
+      const loss = Math.min(badBase, p.coins);
       p.coins -= loss;
       if (loss > 0) this.logPush(`${p.name} balszerencse mező: -${loss} érme.`);
       else this.logPush(`${p.name} balszerencse mezőn állt, de nem volt mit veszítenie.`);
@@ -680,9 +733,112 @@ class Room {
       this.startShop(p);
     } else if (type === 'vs') {
       this.startDuel(p);
+    } else if (type === 'trap') {
+      this.startTrap(p);
+    } else if (type === 'swap') {
+      this.handleSwapTile(p);
+    } else if (type === 'pipe') {
+      this.handlePipeTile(p);
+    } else if (type === 'modifier') {
+      this.startModifier(p);
     } else {
       this.afterResolve(2000);
     }
+  }
+
+  startTrap(p) {
+    const token = ++this.promptSeq;
+    this.step = 'trapPrompt';
+    this.prompt = {
+      type: 'trap',
+      playerId: p.id,
+      cost: TRAP_COST,
+      endsAt: Date.now() + TRAP_PROMPT_MS,
+      token,
+    };
+    this.broadcast();
+    this.later(() => {
+      if (this.phase !== 'board' || this.step !== 'trapPrompt' || !this.prompt || this.prompt.type !== 'trap' || this.prompt.token !== token) return;
+      const cur = this.getPlayer(p.id);
+      const pay = !!(cur && cur.connected && cur.coins >= TRAP_COST);
+      this.handleTrapChoice(p.id, pay);
+    }, TRAP_PROMPT_MS);
+  }
+
+  handleTrapChoice(playerId, pay) {
+    if (this.phase !== 'board' || this.step !== 'trapPrompt' || !this.prompt || this.prompt.type !== 'trap') return;
+    if (this.prompt.playerId !== playerId) return;
+    const p = this.getPlayer(playerId);
+    if (!p) return;
+    const cost = this.prompt.cost || TRAP_COST;
+    this.prompt = null;
+    if (pay && p.connected && p.coins >= cost) {
+      p.coins -= cost;
+      this.logPush(`${p.name} fizetett ${cost} érmét és kiszabadult a csapdából.`);
+    } else {
+      p.skipTurn = true;
+      this.logPush(`${p.name} csapdába esett – kimarad a következő köre!`);
+    }
+    this.afterResolve(3000);
+  }
+
+  handleSwapTile(p) {
+    const connected = this.players.filter((o) => o.id !== p.id && o.connected);
+    const pool = connected.length ? connected : this.players.filter((o) => o.id !== p.id);
+    if (!pool.length) {
+      this.logPush(`${p.name} cseremezőre lépett, de nincs kivel helyet cserélnie.`);
+      this.afterResolve(2600);
+      return;
+    }
+    const o = pool[Math.floor(Math.random() * pool.length)];
+    const tmp = p.pos;
+    p.pos = o.pos;
+    o.pos = tmp;
+    this.logPush(`${p.name} cseremezőre lépett: helyet cserélt ${o.name}-nel!`);
+    this.afterResolve(3600);
+  }
+
+  handlePipeTile(p) {
+    const dest = PIPE_PAIRS[p.pos];
+    if (dest === undefined || dest === p.pos) {
+      this.afterResolve(2000);
+      return;
+    }
+    p.pos = dest;
+    this.logPush(`${p.name} beszállt a csőbe, és a másik kijáraton bukkant fel!`);
+    this.afterResolve(3400);
+  }
+
+  startModifier(p) {
+    const pool = MODIFIER_CARDS.filter((c) => !this.modifier || c.id !== this.modifier.id);
+    const offers = shuffle(pool).slice(0, 3).map((c) => ({ ...c }));
+    const token = ++this.promptSeq;
+    this.step = 'modifierPrompt';
+    this.prompt = {
+      type: 'modifier',
+      playerId: p.id,
+      cards: offers,
+      endsAt: Date.now() + MODIFIER_PROMPT_MS,
+      token,
+    };
+    this.broadcast();
+    this.later(() => {
+      if (this.phase !== 'board' || this.step !== 'modifierPrompt' || !this.prompt || this.prompt.type !== 'modifier' || this.prompt.token !== token) return;
+      if (offers[0]) this.handleModifierPick(p.id, offers[0].id);
+    }, MODIFIER_PROMPT_MS);
+  }
+
+  handleModifierPick(playerId, cardId) {
+    if (this.phase !== 'board' || this.step !== 'modifierPrompt' || !this.prompt || this.prompt.type !== 'modifier') return;
+    if (this.prompt.playerId !== playerId) return;
+    const p = this.getPlayer(playerId);
+    if (!p) return;
+    const card = (this.prompt.cards || []).find((c) => c.id === cardId);
+    if (!card) return;
+    this.prompt = null;
+    this.modifier = { ...card, chosenBy: p.name };
+    this.logPush(`${p.name} eseménykártyát húzott: ${card.name} – ${card.desc}`);
+    this.afterResolve(4200);
   }
 
   afterResolve(ms) {
@@ -729,7 +885,7 @@ class Room {
     this.prompt = {
       type: 'shop',
       playerId: p.id,
-      offers: ITEM_IDS.map((id) => ({ ...ITEMS[id] })),
+      offers: ITEM_IDS.map((id) => ({ ...ITEMS[id], price: this.shopPriceFor(ITEMS[id]) })),
       endsAt: Date.now() + SHOP_PROMPT_MS,
       full: (p.items || []).length >= ITEM_MAX,
       token,
@@ -776,6 +932,7 @@ class Room {
     }
     const opp = pool[Math.floor(Math.random() * pool.length)];
     const token = ++this.promptSeq;
+    const stake = this.modifier && this.modifier.id === 'duel' ? 10 : DUEL_STAKE;
     this.step = 'duel';
     this.prompt = {
       type: 'duel',
@@ -788,10 +945,10 @@ class Room {
       deadline: Date.now() + DUEL_PICK_MS,
       hasPicked: { [p.id]: false, [opp.id]: false },
       picks: {},
-      stake: DUEL_STAKE,
+      stake,
       token,
     };
-    this.logPush(`Párbaj! ${p.name} kihívta ${opp.name}-t (Kő-Papír-Olló, ${DUEL_STAKE} érme a tét).`);
+    this.logPush(`Párbaj! ${p.name} kihívta ${opp.name}-t (Kő-Papír-Olló, ${stake} érme a tét).`);
     this.broadcast();
     this.scheduleDuelTimeout(token, 1);
   }
@@ -1053,6 +1210,7 @@ class Room {
       p.pos = 0;
       p.items = [];
       p.bonusSteps = 0;
+      p.skipTurn = false;
     }
     this.phase = 'lobby';
     this.step = null;
@@ -1065,6 +1223,7 @@ class Room {
     this.lastMove = null;
     this.currentPlayerId = null;
     this.starIndex = STAR_HOME;
+    this.modifier = null;
     this.logs = [];
     this.broadcast();
   }
@@ -1093,6 +1252,8 @@ module.exports = {
   BOARD_LINKS,
   BOARD_NEXT,
   ITEMS,
+  MODIFIER_CARDS,
+  PIPE_PAIRS,
   STAR_COST,
   START_COINS,
 };

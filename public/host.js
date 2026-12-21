@@ -57,6 +57,26 @@
       sfx('coin');
       return;
     }
+    if (/kiszabadult a csapdából/.test(s)) {
+      sfx('coin');
+      return;
+    }
+    if (/csapdába esett|csapdában ragadt/.test(s)) {
+      sfx('stun');
+      return;
+    }
+    if (/cseremezőre lépett/.test(s)) {
+      sfx('chance');
+      return;
+    }
+    if (/beszállt a csőbe/.test(s)) {
+      sfx('chance');
+      return;
+    }
+    if (/eseménykártyát/.test(s)) {
+      sfx('chance');
+      return;
+    }
     if (/továbbállt a boltból/.test(s)) {
       sfx('click');
       return;
@@ -226,6 +246,7 @@
   let camTile = -1;
   let camWalkPid = null;
   let lastBoardPromptSig = '';
+  let lastModifierId = null;
   const SPACING = 128;
 
   const DICE_ANIM_MS = 2400;
@@ -296,7 +317,11 @@
   }
 
   function tileClassFor(type) {
-    if (['blue', 'red', 'chance', 'start', 'lucky', 'badluck', 'shop', 'vs'].includes(type)) return `tile-${type}`;
+    if (
+      ['blue', 'red', 'chance', 'start', 'lucky', 'badluck', 'shop', 'vs', 'trap', 'swap', 'pipe', 'modifier'].includes(type)
+    ) {
+      return `tile-${type}`;
+    }
     return 'tile-blue';
   }
 
@@ -309,6 +334,10 @@
     if (type === 'badluck') return '☠';
     if (type === 'shop') return 'BOLT';
     if (type === 'vs') return 'VS';
+    if (type === 'trap') return '⚠';
+    if (type === 'swap') return '⇄';
+    if (type === 'pipe') return 'CSŐ';
+    if (type === 'modifier') return 'KÁRTYA';
     return '?';
   }
 
@@ -322,7 +351,11 @@
       ['#16a34a', '☘ Szerencse'],
       ['#7c3aed', '☠ Balszerencse'],
       ['#0369a1', 'BOLT'],
-      ['#9f1239', 'VS Párbaj'],
+      ['#9f1239', 'VS'],
+      ['#ea580c', '⚠ Csapda'],
+      ['#db2777', '⇄ Csere'],
+      ['#0d9488', 'CSŐ'],
+      ['#a855f7', 'KÁRTYA'],
     ];
     el.innerHTML = items
       .map(([c, t]) => `<span class="legend-chip"><span class="legend-dot" style="background:${c}"></span>${t}</span>`)
@@ -398,6 +431,12 @@
     camTile = -1;
     camWalkPid = null;
     lastBoardPromptSig = '';
+    lastModifierId = null;
+    const badge = $('modifier-badge');
+    if (badge) {
+      badge.classList.add('hidden');
+      badge.innerHTML = '';
+    }
     tokenEls.forEach((el) => el.remove());
     tokenEls.clear();
     tileEls.clear();
@@ -652,6 +691,27 @@
         </div>
         <div class="bp-duel-score">${pr.wins[pr.playerId] || 0} : ${pr.wins[pr.opponentId] || 0}</div>
         ${reveal ? `<div class="bp-result">${resultHtml}</div>` : `<div class="bp-timer">Válasszatok a telefonotokon: <b data-until="${pr.deadline}">6</b> mp</div>`}`;
+    } else if (pr.type === 'trap') {
+      const who = st.players.find((p) => p.id === pr.playerId);
+      if (changed) sfx('stun');
+      html = `
+        <div class="bp-title">⚠ Csapda – ${esc(who ? who.name : '?')}</div>
+        <div class="bp-timer">Fizet ${pr.cost || 5} érmét, vagy kimarad a következő köre… · <b data-until="${pr.endsAt}">9</b> mp</div>`;
+    } else if (pr.type === 'modifier') {
+      const who = st.players.find((p) => p.id === pr.playerId);
+      if (changed) sfx('chance');
+      html = `
+        <div class="bp-title">${esc(who ? who.name : '?')} eseménykártyát húz<span class="bp-dice">válassz egyet!</span></div>
+        <div class="bp-cards">${(pr.cards || [])
+          .map(
+            (c, i) => `<div class="mod-card" style="--mc:${c.color || '#ffcb3d'};animation-delay:${i * 0.12}s">
+              <div class="mod-card-icon">${esc(c.icon || '✦')}</div>
+              <div class="mod-card-name">${esc(c.name)}</div>
+              <div class="mod-card-desc">${esc(c.desc)}</div>
+            </div>`
+          )
+          .join('')}</div>
+        <div class="bp-timer">Választás a telefonon: <b data-until="${pr.endsAt}">12</b> mp</div>`;
     } else if (pr.type === 'star') {
       const who = st.players.find((p) => p.id === pr.playerId);
       html = `<div class="bp-title">★ ${esc(who ? who.name : '?')} a csillagmezőn – ${pr.cost} érme${pr.discount ? ' (csillagkuponnal)' : ''}</div><div class="bp-timer">Választás a telefonon…</div>`;
@@ -720,8 +780,32 @@
       buildBoard(st.board);
     }
     renderStar(st.starIndex, st.starCost);
+    const badge = $('modifier-badge');
+    if (badge) {
+      if (st.modifier) {
+        if (lastModifierId !== st.modifier.id) {
+          lastModifierId = st.modifier.id;
+          badge.innerHTML = `${esc(st.modifier.icon || '✦')} ${esc(st.modifier.name)} <span>${esc(st.modifier.short || st.modifier.desc)}</span>`;
+          badge.style.setProperty('--mod', st.modifier.color || '#ffcb3d');
+          badge.classList.remove('hidden');
+          badge.classList.remove('pop');
+          void badge.offsetWidth;
+          badge.classList.add('pop');
+        }
+      } else if (lastModifierId !== null) {
+        lastModifierId = null;
+        badge.classList.add('hidden');
+        badge.innerHTML = '';
+      }
+    }
     for (const p of st.players) {
-      if (localPos[p.id] === undefined) localPos[p.id] = p.pos;
+      if (localPos[p.id] === undefined) {
+        localPos[p.id] = p.pos;
+        continue;
+      }
+      if (camWalkPid === p.id) continue;
+      if (st.step === 'moving' && st.lastMove && st.lastMove.playerId === p.id) continue;
+      localPos[p.id] = p.pos;
     }
     renderTokens();
 
@@ -762,6 +846,8 @@
       if (st.step === 'branch') txt = 'irányt választ…';
       else if (st.step === 'starPrompt') txt = 'a csillagon gondolkodik…';
       else if (st.step === 'shopPrompt') txt = 'a boltban vásárol…';
+      else if (st.step === 'trapPrompt') txt = 'a csapdával küzd…';
+      else if (st.step === 'modifierPrompt') txt = 'eseménykártyát választ…';
       else if (st.step === 'moving') txt = 'lép…';
       else if (st.step === 'resolve') txt = 'köre…';
       turnHtml = `${dot} ${esc(cur.name)} ${txt}`;

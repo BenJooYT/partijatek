@@ -311,6 +311,48 @@ body.host {
   color: var(--muted);
 }
 
+.modifier-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: clamp(12px, 1.15vw, 18px);
+  font-weight: 900;
+  color: #0b1026;
+  background: linear-gradient(90deg, var(--mod, #ffcb3d), rgba(255, 255, 255, 0.9));
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 22px -6px var(--mod, #ffcb3d);
+}
+
+.modifier-badge.hidden {
+  display: none;
+}
+
+.modifier-badge span {
+  font-size: 0.82em;
+  font-weight: 800;
+  color: rgba(11, 16, 38, 0.78);
+}
+
+.modifier-badge.pop {
+  animation: modPop 0.6s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes modPop {
+  0% {
+    transform: scale(0.6) rotate(-4deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.1) rotate(2deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
 .board-head-right b {
   color: var(--cyan);
   letter-spacing: 0.12em;
@@ -444,6 +486,32 @@ body.host {
   letter-spacing: 0.04em;
 }
 
+.tile-trap {
+  background: linear-gradient(160deg, #fb923c, #c2410c);
+  color: #2a0f00;
+  border-color: rgba(255, 255, 255, 0.5);
+  font-size: 26px;
+}
+
+.tile-swap {
+  background: linear-gradient(160deg, #f472b6, #be185d);
+  font-size: 26px;
+}
+
+.tile-pipe {
+  background: linear-gradient(160deg, #2dd4bf, #0f766e);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.tile-modifier {
+  background: linear-gradient(160deg, #fde68a, #c084fc 48%, #7c3aed);
+  color: #1b1233;
+  border-color: rgba(255, 255, 255, 0.65);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
 .tile.branch-junction {
   border-color: #ffcb3d;
   box-shadow: 0 0 0 4px rgba(255, 203, 61, 0.55), 0 0 28px rgba(255, 203, 61, 0.6);
@@ -526,10 +594,10 @@ body.host {
 .legend-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 11px;
+  gap: 4px;
+  font-size: 10.5px;
   font-weight: 800;
-  padding: 3px 8px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(7, 11, 30, 0.74);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -673,7 +741,7 @@ body.host {
 .board-prompt {
   position: absolute;
   left: 50%;
-  top: 52px;
+  top: 60px;
   transform: translateX(-50%);
   z-index: 12;
   min-width: min(520px, 80%);
@@ -848,6 +916,61 @@ body.host {
   font-size: clamp(16px, 1.45vw, 22px);
   font-weight: 900;
   color: #7dffa0;
+}
+
+.bp-cards {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 10px 0 4px;
+  perspective: 900px;
+}
+
+.mod-card {
+  flex: 1;
+  max-width: 215px;
+  min-width: 0;
+  padding: 10px 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.02)), #121a3e;
+  border: 2px solid var(--mc, #ffcb3d);
+  box-shadow: 0 0 22px -7px var(--mc, #ffcb3d), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  animation: cardFlipIn 0.55s cubic-bezier(0.22, 0.9, 0.3, 1) both;
+  transform-origin: center;
+}
+
+.mod-card-icon {
+  font-size: 26px;
+  line-height: 1;
+  color: var(--mc, #ffcb3d);
+  text-shadow: 0 0 14px var(--mc, #ffcb3d);
+  margin-bottom: 3px;
+}
+
+.mod-card-name {
+  font-size: clamp(12.5px, 1.05vw, 18px);
+  font-weight: 900;
+  margin-bottom: 3px;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+
+.mod-card-desc {
+  font-size: clamp(11px, 0.95vw, 14px);
+  color: #cfd6f6;
+  font-weight: 600;
+  line-height: 1.28;
+}
+
+@keyframes cardFlipIn {
+  from {
+    transform: rotateY(90deg) translateY(10px);
+    opacity: 0;
+  }
+  to {
+    transform: rotateY(0) translateY(0);
+    opacity: 1;
+  }
 }
 
 .player-cards {
