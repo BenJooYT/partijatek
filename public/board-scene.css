@@ -1,0 +1,264 @@
+.pm-land-edge {
+  fill: none;
+  stroke: #112725;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pm-land-mid {
+  fill: none;
+  stroke: #214438;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pm-land-inner {
+  fill: none;
+  stroke: #2a5445;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.92;
+}
+
+.pm-chain {
+  fill: none;
+  stroke: rgba(222, 227, 208, 0.3);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pm-chain.pm-branch {
+  stroke: rgba(196, 164, 102, 0.44);
+  stroke-dasharray: 12 11;
+}
+
+.pm-chain.hot {
+  stroke: #e3c47c;
+  stroke-dasharray: none;
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgba(227, 196, 124, 0.5));
+}
+
+.portal-arc {
+  fill: none;
+  stroke: #9fb8ad;
+  stroke-dasharray: 2 13;
+  stroke-linecap: round;
+  opacity: 0.24;
+  animation: pmDash 6s linear infinite;
+}
+
+.sway {
+  transform-box: fill-box;
+  transform-origin: 50% 96%;
+  animation: pmSway 4.8s ease-in-out infinite alternate;
+}
+
+.spin {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: pmSpin 16s linear infinite;
+}
+
+.flicker {
+  animation: pmFlicker 2.4s ease-in-out infinite alternate;
+}
+
+.pulse {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: pmPulse 3s ease-in-out infinite alternate;
+}
+
+.twinkle {
+  animation: pmTwinkle 3s ease-in-out infinite alternate;
+}
+
+.cloud-drift {
+  animation: pmCloudDrift 38s ease-in-out infinite alternate;
+}
+
+.portal-spin {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: pmSpin 9s linear infinite;
+}
+
+.portal-spin-rev {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: pmSpinRev 14s linear infinite;
+}
+
+.firefly {
+  animation: pmFirefly var(--dur, 5s) ease-in-out infinite alternate;
+  animation-delay: var(--del, 0s);
+}
+
+.smoke {
+  animation: pmSmoke var(--dur, 4.5s) ease-out infinite;
+  animation-delay: var(--del, 0s);
+}
+
+.floaty {
+  animation: pmFloaty var(--dur, 6s) ease-in-out infinite alternate;
+  animation-delay: var(--del, 0s);
+}
+
+.swim {
+  animation: pmSwim var(--dur, 6s) ease-in-out infinite alternate;
+  animation-delay: var(--del, 0s);
+}
+
+.flag-wave {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: pmFlag 3.2s ease-in-out infinite alternate;
+  animation-delay: var(--del, 0s);
+}
+
+.shimmer {
+  animation: pmShimmer 4.2s ease-in-out infinite alternate;
+  animation-delay: var(--del, 0s);
+}
+
+@keyframes pmSway {
+  from {
+    transform: rotate(-2.4deg);
+  }
+  to {
+    transform: rotate(2.6deg);
+  }
+}
+
+@keyframes pmSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pmSpinRev {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes pmFlicker {
+  0% {
+    opacity: 0.62;
+  }
+  40% {
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0.86;
+  }
+}
+
+@keyframes pmPulse {
+  from {
+    opacity: 0.3;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 0.62;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes pmTwinkle {
+  from {
+    opacity: 0.32;
+  }
+  to {
+    opacity: 0.88;
+  }
+}
+
+@keyframes pmCloudDrift {
+  from {
+    transform: translateX(-30px);
+  }
+  to {
+    transform: translateX(30px);
+  }
+}
+
+@keyframes pmFirefly {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0.22;
+  }
+  45% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate(13px, -19px);
+    opacity: 0.35;
+  }
+}
+
+@keyframes pmSmoke {
+  0% {
+    transform: translate(0, 0) scale(0.5);
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.2;
+  }
+  100% {
+    transform: translate(12px, -78px) scale(1.6);
+    opacity: 0;
+  }
+}
+
+@keyframes pmFloaty {
+  from {
+    transform: translateY(-8px);
+  }
+  to {
+    transform: translateY(10px);
+  }
+}
+
+@keyframes pmSwim {
+  from {
+    transform: translate(-24px, 5px) rotate(-5deg);
+  }
+  to {
+    transform: translate(30px, -6px) rotate(6deg);
+  }
+}
+
+@keyframes pmFlag {
+  from {
+    transform: rotate(-8deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes pmShimmer {
+  from {
+    opacity: 0.14;
+  }
+  to {
+    opacity: 0.42;
+  }
+}
+
+@keyframes pmDash {
+  to {
+    stroke-dashoffset: -80;
+  }
+}

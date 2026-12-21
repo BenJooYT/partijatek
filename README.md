@@ -2,18 +2,20 @@
 
 Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a pálya, a telefonok a kontrollerek. 2–8 játékos, teljesen magyar felülettel.
 
+A pálya a **Csillagfény-sziget**: nagy, organikus, kanyargós erdei sziget tóval, szélmalommal, romokkal, sátortáborral, hatalmas lámpásfával és gazdag díszletekkel – néhány mozog is (szentjánosbogarak, ringó fák, lebegő lufi és lampionok, forgó szélmalom és csőportálok, úszkáló halak, hullámzó tó, sétáló felhők).
+
 ## Letöltés (házigazda csomag)
 
 A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platformos zip-ek **tartalmazzák a Node.js futtatókörnyezetet és a függőségeket is**, így semmit nem kell telepíteni – csak kicsomagolni és elindítani:
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.7.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.7.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.7.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.7.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.7.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.7.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.8.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.8.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.8.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.8.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.8.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.8.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:

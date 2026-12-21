@@ -242,7 +242,7 @@
   let tileCenters = [];
   let worldW = 0;
   let worldH = 0;
-  let pathLines = [];
+  let pathCurves = [];
   let camTile = -1;
   let camWalkPid = null;
   let lastBoardPromptSig = '';
@@ -345,41 +345,35 @@
     const el = $('board-legend');
     if (!el || el.childElementCount) return;
     const items = [
-      ['#3b82f6', 'Kék +3'],
-      ['#ef4444', 'Piros −2'],
-      ['#eab308', '? Kártya'],
-      ['#16a34a', '☘ Szerencse'],
-      ['#7c3aed', '☠ Balszerencse'],
-      ['#0369a1', 'BOLT'],
-      ['#9f1239', 'VS'],
-      ['#ea580c', '⚠ Csapda'],
-      ['#db2777', '⇄ Csere'],
-      ['#0d9488', 'CSŐ'],
-      ['#a855f7', 'KÁRTYA'],
+      ['#537ca9', 'Kék +3'],
+      ['#a86b64', 'Piros −2'],
+      ['#b0923f', '? Kártya'],
+      ['#6fa882', '☘ Szerencse'],
+      ['#9a86b3', '☠ Balszerencse'],
+      ['#6496ad', 'BOLT'],
+      ['#b0747d', 'VS Párbaj'],
+      ['#c68f5e', '⚠ Csapda'],
+      ['#b07d95', '⇄ Csere'],
+      ['#6da39b', 'CSŐ'],
+      ['#a892bb', 'KÁRTYA'],
     ];
     el.innerHTML = items
       .map(([c, t]) => `<span class="legend-chip"><span class="legend-dot" style="background:${c}"></span>${t}</span>`)
       .join('');
   }
 
-  function buildBoard(board) {
+  function buildBoard(board, starIndex) {
     if (!board || !Array.isArray(board.tiles) || !board.tiles.length) return;
-    const tiles = board.tiles;
-    const links = board.links || [];
-    const xs = tiles.map((t) => t.x);
-    const ys = tiles.map((t) => t.y);
-    const minX = Math.min(...xs);
-    const maxX = Math.max(...xs);
-    const minY = Math.min(...ys);
-    const maxY = Math.max(...ys);
-    const pad = 96;
-    worldW = (maxX - minX) * SPACING + pad * 2;
-    worldH = (maxY - minY) * SPACING + pad * 2;
-    tileCenters = tiles.map((t) => ({
-      x: pad + (t.x - minX) * SPACING,
-      y: pad + (t.y - minY) * SPACING,
-      type: t.type,
-    }));
+    if (!window.PMScene) return;
+    const layout = window.PMScene.buildLayout(board, {
+      spacing: SPACING,
+      pad: Math.round(SPACING * 3.2),
+      starHome: starIndex,
+    });
+    const scene = window.PMScene.scene(layout, { starHome: starIndex });
+    worldW = layout.width;
+    worldH = layout.height;
+    tileCenters = layout.centers.map((c, i) => ({ x: c.x, y: c.y, type: board.tiles[i].type }));
     const world = $('board-world');
     world.style.width = `${worldW}px`;
     world.style.height = `${worldH}px`;
@@ -387,27 +381,25 @@
     svg.setAttribute('width', String(worldW));
     svg.setAttribute('height', String(worldH));
     svg.setAttribute('viewBox', `0 0 ${worldW} ${worldH}`);
-    const outCount = new Map();
-    for (const [a] of links) outCount.set(a, (outCount.get(a) || 0) + 1);
-    svg.innerHTML = '';
-    pathLines = [];
-    for (const [a, b] of links) {
-      const A = tileCenters[a];
-      const B = tileCenters[b];
-      if (!A || !B) continue;
-      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      line.setAttribute('x1', A.x);
-      line.setAttribute('y1', A.y);
-      line.setAttribute('x2', B.x);
-      line.setAttribute('y2', B.y);
-      if ((outCount.get(a) || 0) > 1) line.classList.add('branch');
-      svg.appendChild(line);
-      pathLines.push({ a, b, el: line });
+    svg.innerHTML = scene.bg;
+    const fx = $('board-fx');
+    if (fx) {
+      fx.setAttribute('width', String(worldW));
+      fx.setAttribute('height', String(worldH));
+      fx.setAttribute('viewBox', `0 0 ${worldW} ${worldH}`);
+      fx.innerHTML = scene.fx;
     }
+    pathCurves = layout.chains
+      .map((ch, i) => ({
+        nodes: ch.nodes,
+        branch: ch.branch,
+        el: svg.querySelector(`.pm-chain[data-chain="${i}"]`),
+      }))
+      .filter((c) => c.el);
     const wrap = $('board-tiles');
     wrap.innerHTML = '';
     tileEls.clear();
-    tiles.forEach((t, i) => {
+    board.tiles.forEach((t, i) => {
       const c = tileCenters[i];
       const el = document.createElement('div');
       el.className = `tile ${tileClassFor(t.type)}`;
@@ -440,12 +432,14 @@
     tokenEls.forEach((el) => el.remove());
     tokenEls.clear();
     tileEls.clear();
-    pathLines = [];
+    pathCurves = [];
     boardBuilt = false;
     tileCenters = [];
     $('board-tiles').innerHTML = '';
     $('board-tokens').innerHTML = '';
     $('board-paths').innerHTML = '';
+    const fxEl = $('board-fx');
+    if (fxEl) fxEl.innerHTML = '';
     const pr = $('board-prompt');
     if (pr) {
       pr.classList.add('hidden');
@@ -456,6 +450,10 @@
   }
 
   function renderStar(starIndex, starCost) {
+    const sfxEl = $('board-fx') && $('board-fx').querySelector('[data-star-fx]');
+    if (sfxEl && tileCenters[starIndex]) {
+      sfxEl.setAttribute('transform', `translate(${tileCenters[starIndex].x} ${tileCenters[starIndex].y})`);
+    }
     for (const [i, el] of tileEls) {
       const isStar = i === starIndex;
       el.classList.toggle('has-star', isStar);
@@ -524,8 +522,8 @@
     const vw = vp.clientWidth;
     const vh = vp.clientHeight;
     if (!vw || !vh) return 0.85;
-    const z = Math.min(vw / (SPACING * 7.6), vh / (SPACING * 5.2));
-    return Math.max(0.5, Math.min(1.5, z));
+    const z = Math.min(vw / (SPACING * 8.8), vh / (SPACING * 6.0));
+    return Math.max(0.42, Math.min(1.5, z));
   }
 
   function applyCamera(wx, wy, mode) {
@@ -602,7 +600,7 @@
       el.innerHTML = '';
     }
     for (const [, tile] of tileEls) tile.classList.remove('branch-junction', 'branch-option');
-    for (const l of pathLines) l.el.classList.remove('hot');
+    for (const c of pathCurves) c.el.classList.remove('hot');
     lastBoardPromptSig = '';
   }
 
@@ -625,7 +623,7 @@
     const changed = sig !== lastBoardPromptSig;
     lastBoardPromptSig = sig;
     for (const [, tile] of tileEls) tile.classList.remove('branch-junction', 'branch-option');
-    for (const l of pathLines) l.el.classList.remove('hot');
+    for (const c of pathCurves) c.el.classList.remove('hot');
     let html = '';
     if (pr.type === 'branch') {
       const who = st.players.find((p) => p.id === pr.playerId);
@@ -635,8 +633,8 @@
         if (i === pr.tile) tile.classList.add('branch-junction');
         else if (optSet.has(i)) tile.classList.add('branch-option');
       }
-      for (const l of pathLines) {
-        if (l.a === pr.tile && optSet.has(l.b)) l.el.classList.add('hot');
+      for (const c of pathCurves) {
+        if (c.nodes[0] === pr.tile && c.nodes.length > 1 && optSet.has(c.nodes[1])) c.el.classList.add('hot');
       }
       if (changed) sfx('beep');
       html = `
@@ -777,7 +775,7 @@
     $('board-round').textContent = `${st.round} / ${st.roundsTotal}. kör`;
     $('board-code').textContent = st.code;
     if (!boardBuilt || !st.board || tileEls.size !== st.board.tiles.length) {
-      buildBoard(st.board);
+      buildBoard(st.board, st.starIndex);
     }
     renderStar(st.starIndex, st.starCost);
     const badge = $('modifier-badge');
