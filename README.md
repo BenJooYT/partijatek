@@ -10,12 +10,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.14.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.14.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.14.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.14.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.14.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.14.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.14.1-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.14.1-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.14.1-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.14.1-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.14.1-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.14.1.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -123,7 +123,7 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 | **Buborékbunyó** | Lökd ki a többieket a ringből – a ring lassan szűkül, 52 mp-en át kell a porondon maradni | virtuális joystick |
 | **Pörgős bunyó** | Töltsd fel a lökést, és zúdítsd a többiekre – 48 mp-en át maradj a ringben | joystick + tölthető lökés gomb |
 | **Zászlóparancs** | Figyeld a tévét, és nyomd meg a zászló színét – 18 kör, aki hibázik vagy elkésik, életet veszít | érintés (4 színes gomb) |
-| **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban – az életek elfogyásával kiestél, és addig megy, amíg csak egy játékos marad (a bombák üteme és az életek száma a létszámhoz igazodik) | érintés (nagy TOVÁBB gomb) |
+| **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban – minden bomba véletlenszerűen 5–20 mp után robban, az életek elfogyásával kiestél, és addig megy, amíg csak egy játékos marad (2 fő: 3 élet, 3 fő: 2 élet, 4+ fő: 1 élet) | érintés (nagy TOVÁBB gomb) |
 | **Billegő bajnokság** | Döntsd a keretet, görgesd a teknőst, és fedd fel az 5×5-ös táblát 4 körben elsőként | virtuális joystick |
 | **Zsákmányfogó** | Vedd célba a többieket, lopj érmét, és rázd le, aki megfogott – 55 mp | joystick + MEGRAGAD / SZABADULJ |
 | **Kötélhúzás** | **Csapat vs csapat:** 5 kör × 12 mp – húzd át a kötelet a saját oldaladra a csapatoddal, a legtöbb kört nyerő csapat győz | érintés (HÚZD! gomb) |

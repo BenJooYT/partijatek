@@ -1634,9 +1634,9 @@ function startPotato(room) {
   const startsAt = now + COUNTDOWN_MS;
   const players = room.players;
   const count = players.length;
-  const startLives = count <= 2 ? 7 : count === 3 ? 4 : count === 4 ? 3 : count <= 8 ? 2 : 1;
-  const FUSE_MIN = 2900;
-  const FUSE_RANGE = 1000;
+  const startLives = count <= 2 ? 3 : count === 3 ? 2 : 1;
+  const FUSE_MIN = 5000;
+  const FUSE_RANGE = 15001;
   const GAP_MS = 2300;
   const FINAL_DELAY_MS = 1800;
   const lives = {};
