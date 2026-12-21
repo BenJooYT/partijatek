@@ -20,6 +20,9 @@
       chance: noop,
       star: noop,
       diceRoll: noop,
+      shakeStart: noop,
+      shakeStop: noop,
+      diceSettle: noop,
       boom: noop,
       punch: noop,
       warn: noop,
@@ -34,6 +37,7 @@
   let master = null;
   let noiseBuf = null;
   let muted = false;
+  let shakeTimer = null;
   try {
     muted = localStorage.getItem('pm_muted') === '1';
   } catch (_) {
@@ -181,6 +185,34 @@
       }
       tone({ freq: 200, to: 85, dur: 0.2, type: 'triangle', vol: 0.34, delay: sec - 0.06 });
       noise({ dur: 0.16, vol: 0.24, freq: 180, to: 90, q: 0.7, delay: sec - 0.08 });
+    },
+    shakeStart() {
+      if (shakeTimer) return;
+      const rattle = () => {
+        noise({ dur: 0.075, vol: 0.16, freq: 520 + Math.random() * 360, q: 1.3 });
+        tone({ freq: 145 + Math.random() * 105, dur: 0.045, type: 'square', vol: 0.075 });
+      };
+      rattle();
+      shakeTimer = setInterval(rattle, 105);
+    },
+    shakeStop() {
+      if (shakeTimer) {
+        clearInterval(shakeTimer);
+        shakeTimer = null;
+      }
+    },
+    diceSettle() {
+      noise({ dur: 0.3, vol: 0.17, freq: 430, to: 165, q: 1.1 });
+      [0, 70, 148, 225].forEach((ms, i) => {
+        tone({
+          freq: 205 - i * 22 + Math.random() * 24,
+          dur: 0.045,
+          type: 'square',
+          vol: 0.1 - i * 0.014,
+          delay: ms / 1000,
+        });
+      });
+      tone({ freq: 185, to: 85, dur: 0.17, type: 'triangle', vol: 0.27, delay: 0.28 });
     },
     boom() {
       noise({ dur: 0.55, vol: 0.55, freq: 190, to: 55, q: 0.7 });

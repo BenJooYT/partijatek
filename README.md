@@ -10,12 +10,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.11.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.11.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.11.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.11.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.11.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.11.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.12.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.12.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.12.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.12.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.12.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.12.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -34,7 +34,7 @@ A tévén nyisd meg a házigazda címet, a telefonokon (Chrome) a `/play` címet
 
 A TV-s oldal és a telefonos kontroller is automatikusan teljes képernyőre vált (a böngészők csak felhasználói művelet – koppintás, kattintás vagy billentyű – után engedik, ezért az első érintésre lép érvénybe).
 
-A TV-s oldal szintetizált hangeffekteket játszik (kockadobás, lépések, érmék, szerencsekártya, csillag, minijátékok, eredményhirdetés). A telefonok nem játszanak hangot. A TV jobb alsó sarkában lévő **Hang: be / Hang: ki** gombbal bármikor némítható (a beállítás megjegyzésre kerül). Az első kattintásig a böngésző néma maradhat, mert csak felhasználói művelet után engedi a hangot.
+A TV-s oldal szintetizált hangeffekteket játszik (kockadobás, lépések, érmék, szerencsekártya, csillag, minijátékok, eredményhirdetés). A dobó telefon a saját dobásakor halk kockarázogató hangot játszik (rázás közben, majd a kocka megállásakor) – a többi telefon néma marad. A TV jobb alsó sarkában lévő **Hang: be / Hang: ki** gombbal bármikor némítható (a beállítás megjegyzésre kerül). Az első kattintásig a böngésző néma maradhat, mert csak felhasználói művelet után engedi a hangot (a telefonnál az első koppintás oldja fel).
 
 Kézi indítás forráskódból (Node.js 18+ szükséges):
 
@@ -63,7 +63,7 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
 
 1. A TV létrehoz egy 4 betűs szobakódot. A telefonokon írd be a kódot, válassz nevet és színt.
 2. A házigazda a TV-n kiválasztja a körök számát (5 / 8 / 10 / 15), majd elindítja a játékot.
-3. Minden körben minden játékos dob egy kockával (1–10), és a pályán lépked. A 107 mezős pályán három elágazás van; mindegyiknél választhatsz egy rövid belső út és egy sokkal hosszabb, kifelé kanyarodó, saját témájú kalandút között (+21–23 extra lépés). Ha a dobás elágazáshoz ér, a játékos a telefonján választ irányt (9 mp; időtúllépésnél a rövid út érvényesül). A TV kamerája csak az aktuális játékos környékét mutatja, és követi a bábukat lépés közben.
+3. Minden körben minden játékos dob egy kockával (1–10), és a pályán lépked. A saját körödben a **DOBJ!** gomb megnyomása mellett a telefon **2 mp-ig tartó rázásával** is dobhatsz: a képernyőn egy csík töltődik, közben a telefon kockarázogató hangot ad, és ha megtelt, a kocka elpattan. Ha az eszköz nem támogatja a mozgásérzékelőt (vagy az engedélyt elutasítottad), a DOBJ! gomb mindig működik – iPhone-on az első koppintáskor a böngésző egyszer engedélyt kér a mozgásérzékeléshez. A 107 mezős pályán három elágazás van; mindegyiknél választhatsz egy rövid belső út és egy sokkal hosszabb, kifelé kanyarodó, saját témájú kalandút között (+21–23 extra lépés). Ha a dobás elágazáshoz ér, a játékos a telefonján választ irányt (9 mp; időtúllépésnél a rövid út érvényesül). A TV kamerája csak az aktuális játékos környékét mutatja, és követi a bábukat lépés közben.
    - **Kék mező:** +3 érme
    - **Piros mező:** −2 érme
    - **? Szerencsekártya:** véletlen hatás (érmék, csillag, csere, adóbeszedés…)
@@ -144,7 +144,7 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 - `public/board-scene.js`, `board-scene.css` – a többvilágú pályavilág (Csillagfény-erdő fő sziget + Fagyos csúcs, Sivatagi karaván és Parázs szurdok elágazó világok; görbe ösvények, tavak, épületek, díszletek és animációk) generálása; ugyanezt használja a TV és az előnézeti térkép
 - `minigames.js` – a huszonegy minijáték szerveroldali logikája (mindenki mindenki ellen, csapat vs csapat és 1 mindenki ellen formátumokkal; a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)
 - `public/host.html`, `host.js`, `host.css` – TV oldal
-- `public/sfx.js` – TV-s hangeffektek (Web Audio szintézis, külső hangfájlok nélkül)
+- `public/sfx.js` – hangeffektek (Web Audio szintézis, külső hangfájlok nélkül): TV-oldali effektek, valamint a dobó telefon kockarázogató és kocka-megállási hangjai
 - `public/play.html`, `player.js`, `player.css` – telefon kontroller
 - `public/common.css` – közös stílusok
 

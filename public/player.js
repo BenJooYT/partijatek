@@ -65,6 +65,170 @@
     if (typeof v === 'number') clockOffset = v - Date.now();
   }
 
+  /* ---------- phone dice shake ---------- */
+
+  const SHAKE_NEED_MS = 2000;
+  const SHAKE_THRESHOLD = 2.4;
+  const shake = {
+    active: false,
+    locked: false,
+    progress: 0,
+    lastSampleAt: 0,
+    lastStrongAt: 0,
+    lastVibAt: 0,
+    soundOn: false,
+    stopTimer: null,
+    lastTickAt: 0,
+    gravity: null,
+    granted: typeof window.DeviceMotionEvent !== 'undefined' && typeof window.DeviceMotionEvent.requestPermission !== 'function',
+    denied: false,
+    asked: false,
+  };
+  let shakeSubmit = null;
+
+  function phoneSfx(name) {
+    try {
+      if (window.Sfx && typeof window.Sfx[name] === 'function') {
+        window.Sfx[name].apply(window.Sfx, Array.prototype.slice.call(arguments, 1));
+      }
+    } catch (_) {
+      // ignore
+    }
+  }
+
+  function stopShakeSound() {
+    if (shake.stopTimer) {
+      clearTimeout(shake.stopTimer);
+      shake.stopTimer = null;
+    }
+    if (shake.soundOn) {
+      shake.soundOn = false;
+      phoneSfx('shakeStop');
+    }
+  }
+
+  function scheduleShakeSoundStop() {
+    if (shake.stopTimer) clearTimeout(shake.stopTimer);
+    shake.stopTimer = setTimeout(() => {
+      shake.stopTimer = null;
+      if (!shake.soundOn) return;
+      if (performance.now() - shake.lastStrongAt > 170) stopShakeSound();
+      else scheduleShakeSoundStop();
+    }, 180);
+  }
+
+  function requestMotionPermission() {
+    return new Promise((resolve) => {
+      try {
+        if (typeof window.DeviceMotionEvent === 'undefined') {
+          resolve(false);
+          return;
+        }
+        if (typeof window.DeviceMotionEvent.requestPermission === 'function') {
+          window.DeviceMotionEvent.requestPermission()
+            .then((s) => {
+              shake.granted = s === 'granted';
+              shake.denied = !shake.granted;
+              if (!shake.granted) stopShakeSound();
+              resolve(shake.granted);
+            })
+            .catch(() => {
+              shake.denied = true;
+              resolve(false);
+            });
+        } else {
+          shake.granted = true;
+          resolve(true);
+        }
+      } catch (_) {
+        shake.denied = true;
+        resolve(false);
+      }
+    });
+  }
+
+  window.addEventListener('devicemotion', (e) => {
+    if (!shake.active || shake.locked) return;
+    const a = e.accelerationIncludingGravity || e.acceleration;
+    if (!a || typeof a.x !== 'number' || typeof a.y !== 'number' || typeof a.z !== 'number') return;
+    const now = performance.now();
+    const dt = shake.lastSampleAt ? Math.max(4, Math.min(80, now - shake.lastSampleAt)) : 16;
+    shake.lastSampleAt = now;
+    if (!shake.gravity) {
+      shake.gravity = { x: a.x, y: a.y, z: a.z };
+      shake.lastStrongAt = 0;
+      return;
+    }
+    const alpha = 0.2;
+    shake.gravity.x += (a.x - shake.gravity.x) * alpha;
+    shake.gravity.y += (a.y - shake.gravity.y) * alpha;
+    shake.gravity.z += (a.z - shake.gravity.z) * alpha;
+    const dx = a.x - shake.gravity.x;
+    const dy = a.y - shake.gravity.y;
+    const dz = a.z - shake.gravity.z;
+    const dyn = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (dyn > SHAKE_THRESHOLD) {
+      shake.lastStrongAt = now;
+      shake.progress = Math.min(SHAKE_NEED_MS, shake.progress + dt * Math.min(1, 0.45 + dyn / 10));
+      if (!shake.soundOn) {
+        shake.soundOn = true;
+        phoneSfx('shakeStart');
+      }
+      scheduleShakeSoundStop();
+      if (navigator.vibrate && now - shake.lastVibAt > 220) {
+        try {
+          navigator.vibrate(8);
+        } catch (_) {
+          // ignore
+        }
+        shake.lastVibAt = now;
+      }
+      if (shake.progress >= SHAKE_NEED_MS && shakeSubmit) shakeSubmit();
+    }
+  });
+
+  window.addEventListener(
+    'pointerdown',
+    () => {
+      phoneSfx('unlock');
+      if (!shake.asked && typeof window.DeviceMotionEvent !== 'undefined' && typeof window.DeviceMotionEvent.requestPermission === 'function') {
+        shake.asked = true;
+        requestMotionPermission();
+      }
+    },
+    { passive: true }
+  );
+  window.addEventListener('keydown', () => phoneSfx('unlock'), { passive: true });
+
+  function updateShakeMeter() {
+    const fill = $('shake-fill');
+    const lbl = $('shake-label');
+    const enable = $('shake-enable');
+    if (!fill || !lbl) return;
+    const needsPermission =
+      typeof window.DeviceMotionEvent !== 'undefined' &&
+      typeof window.DeviceMotionEvent.requestPermission === 'function' &&
+      !shake.granted;
+    if (enable) enable.classList.toggle('hidden', !needsPermission);
+    if (shake.locked) {
+      fill.style.width = '100%';
+      lbl.textContent = 'Dobás…';
+      return;
+    }
+    const p = Math.max(0, Math.min(1, shake.progress / SHAKE_NEED_MS));
+    fill.style.width = `${Math.round(p * 100)}%`;
+    const secs = (shake.progress / 1000).toFixed(1);
+    if (typeof window.DeviceMotionEvent === 'undefined') {
+      lbl.textContent = 'A rázás nem támogatott – nyomd meg a DOBJ gombot!';
+    } else if (needsPermission && shake.denied) {
+      lbl.textContent = 'Rázás nincs engedélyezve – nyomd meg a DOBJ gombot!';
+    } else if (shake.progress > 40) {
+      lbl.textContent = shake.progress > 1500 ? `Majdnem kész! ${secs} / 2.0 mp` : `Rázd tovább! ${secs} / 2.0 mp`;
+    } else {
+      lbl.textContent = 'Rázd a telefont 2 mp-ig a dobáshoz!';
+    }
+  }
+
   const views = {
     join: $('view-join'),
     lobby: $('view-lobby'),
@@ -220,6 +384,15 @@
 
   function resetPlayUI() {
     stopPhoneDiceTimers();
+    shake.active = false;
+    shake.locked = false;
+    shake.progress = 0;
+    shake.lastSampleAt = 0;
+    shake.lastStrongAt = 0;
+    shake.lastTickAt = 0;
+    shake.gravity = null;
+    stopShakeSound();
+    shakeSubmit = null;
     for (const fn of cleanupFns) {
       try {
         fn();
@@ -497,10 +670,15 @@
       );
     } else if (isMyTurn) {
       mainHtml = `
-        <div class="turn-card">
+        <div class="turn-card shake-turn">
           <div class="turn-label">Te jössz!</div>
+          <div class="shake-meter">
+            <div class="shake-meter-fill" id="shake-fill"></div>
+          </div>
+          <div class="shake-label" id="shake-label">Rázd a telefont 2 mp-ig a dobáshoz!</div>
           <button id="btn-roll" class="dice-btn"><span class="dice-face">?</span><span>DOBJ!</span></button>
-          <div class="turn-hint">${me.bonusSteps ? `Bónusz: +${me.bonusSteps} lépés a dobáshoz!` : 'Nyomd meg, és dobj a kockával!'}</div>
+          <div class="turn-hint">${me.bonusSteps ? `Bónusz: +${me.bonusSteps} lépés a dobáshoz! ` : ''}Rázd a telefont 2 mp-ig, vagy nyomd meg a gombot!</div>
+          <button id="shake-enable" class="btn btn-ghost shake-enable hidden" type="button">Rázás engedélyezése</button>
         </div>`;
     } else {
       const lm = st.lastMove;
@@ -587,16 +765,61 @@
 
     const rollBtn = $('btn-roll');
     if (rollBtn) {
-      rollBtn.addEventListener('click', () => {
-        if (rollBtn.disabled) return;
+      shake.active = true;
+      shake.locked = false;
+      shake.progress = 0;
+      shake.lastSampleAt = 0;
+      shake.lastStrongAt = 0;
+      shake.lastTickAt = 0;
+      shake.soundOn = false;
+      shake.gravity = null;
+      const submitRoll = (source) => {
+        if (shake.locked || rollBtn.disabled) return;
+        shake.locked = true;
+        shake.active = false;
+        stopShakeSound();
         rollBtn.disabled = true;
+        if (source === 'shake') {
+          phoneSfx('diceSettle');
+          if (navigator.vibrate) {
+            try {
+              navigator.vibrate([28, 24, 46]);
+            } catch (_) {
+              // ignore
+            }
+          }
+        } else {
+          phoneSfx('diceRoll', 900);
+        }
         const face = rollBtn.querySelector('.dice-face');
         const anim = setInterval(() => {
           if (face) face.textContent = String(1 + Math.floor(Math.random() * 10));
         }, 60);
         socket.emit('player:roll');
         setTimeout(() => clearInterval(anim), 1400);
-      });
+      };
+      shakeSubmit = () => submitRoll('shake');
+      rollBtn.addEventListener('click', () => submitRoll('tap'));
+      const enableBtn = $('shake-enable');
+      if (enableBtn) {
+        enableBtn.addEventListener('click', () => {
+          requestMotionPermission().then(() => updateShakeMeter());
+        });
+      }
+      updateShakeMeter();
+      tickFn = () => {
+        const t = performance.now();
+        if (shake.active && !shake.locked) {
+          const dt = shake.lastTickAt ? Math.max(4, Math.min(60, t - shake.lastTickAt)) : 16;
+          shake.lastTickAt = t;
+          if (shake.lastStrongAt && t - shake.lastStrongAt > 300) {
+            shake.progress = Math.max(0, shake.progress - dt * 1.8);
+          }
+          if (shake.soundOn && t - shake.lastStrongAt > 180) stopShakeSound();
+        }
+        updateShakeMeter();
+        if (shake.active && shake.progress >= SHAKE_NEED_MS && shakeSubmit) shakeSubmit();
+      };
     }
     const yes = $('btn-star-yes');
     const no = $('btn-star-no');
