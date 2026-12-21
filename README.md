@@ -10,12 +10,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.10.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.10.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.10.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.10.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.10.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.10.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.11.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.11.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.11.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.11.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.11.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.11.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -76,7 +76,10 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
    - **⇄ Csere:** helyet cserélsz egy véletlen másik játékossal
    - **CSŐ:** átcsúszol a páros cső másik kijáratára (a főkörön 4 ↔ 18, a két hosszú kalandúton 72 ↔ 97)
    - **KÁRTYA:** három felforduló eseménykártya közül választasz a telefonon (12 mp) – a kiválasztott módosító az egész társaságra érvényes, amíg egy másik kártyamezőre lépés le nem cseréli
-4. A kör végén mindenki egyszerre játszik egy minijátékot; a helyezés érméket ér (győztes: +10).
+4. A kör végén mindenki egyszerre játszik egy minijátékot. A játékok három formátumúak lehetnek:
+   - **Mindenki mindenki ellen:** a helyezés érmei (győztes: +10, aztán 8, 6, 5, 4, 3, 1, 0).
+   - **Csapat vs csapat:** a két csapatot a játék sorsolja (Piros csapat / Kék csapat); ha az egyik csapat nyer, minden tagja +10 érmét kap, döntetlennél mindkét csapat +5-öt.
+   - **1 mindenki ellen:** egy játékos a többiek ellen játszik (pl. Szellem a Szellemvadászok ellen, Tolvaj az Őrök ellen). Ha a magányos játékos nyer, +10 érme jár; ha a többiek nyernek, mindenki +5 érmét kap (egyetlen ellenfél esetén +10).
 5. A játék végén a legtöbb csillaggal (majd a legtöbb érmével) rendelkező játékos nyer. A TV-n az „Új játék” gombbal a csatlakozott játékosokkal újrakezdhető.
 
 ### Tárgyak (tarsoly, legfeljebb 3)
@@ -123,8 +126,14 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 | **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban – mindenki 5 élettel indul | érintés (nagy TOVÁBB gomb) |
 | **Billegő bajnokság** | Döntsd a keretet, görgesd a teknőst, és fedd fel az összes lapot elsőként | virtuális joystick |
 | **Zsákmányfogó** | Vedd célba a többieket, lopj érmét, és rázd le, aki megfogott | joystick + MEGRAGAD / SZABADULJ |
-| **Kötélhúzás** | Húzd át a kötelet a saját oldaladra a csapatoddal | érintés (HÚZD! gomb) |
+| **Kötélhúzás** | **Csapat vs csapat:** húzd át a kötelet a saját oldaladra a csapatoddal | érintés (HÚZD! gomb) |
+| **Rakétaroham** | **Csapat vs csapat:** nyomkodd a gombot, és töltsétek fel a csapatotok rakétáját elsőként 100 pontig | érintés (HAJTS! gomb) |
+| **Csapatstaféta** | **Csapat vs csapat:** váltott váltásban csak az aktív futó nyomhat – 24 pontért versenyeztek | érintés (FUTOK! gomb) |
+| **Kísértetjárás** | **1 mindenki ellen:** a Szellem 5 körön át szobát választ, a Szellemvadászok közösen keresik – ki találja el többször? | érintés (szobagombok) |
+| **Bankrabló** | **1 mindenki ellen:** a Tolvaj a zsákmányt, az Őrök a riasztást töltik – ki ér előbb 42 pontig? | érintés (LOPAKODJ! / RIASZTÁS!) |
 | **Izzófutás** | Fuss az izzóval a szellemek elől a foglalatig – üss, ha Boo támad | érintés (FUTÁS! / ÜTÉS!) |
+
+A csapat- és 1 mindenki elleni játékoknál a TV és a telefon is kiírja a csapatot/szerepet (pl. „Te vagy a Szellem”), és az eredményhirdetés csapatszintű érméket oszt.
 
 A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a telefont, amíg a visszaszámlálás tart. Ha a mozgásérzékelő nem érhető el, az alsó sávon ujjal is lehet irányítani.
 
@@ -133,7 +142,7 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 - `server.js` – HTTPS szerver, szobák, Socket.IO események
 - `game.js` – szoba-/körlogika, 107 mezős elágazó pálya (három hosszú, kifelé kanyarodó, saját témájú kalandúttal), mezőgimmickek (csapda, csere, cső, eseménykártyák), szerencsekártyák, tárgyak, bolt, párbaj, pontozás
 - `public/board-scene.js`, `board-scene.css` – a többvilágú pályavilág (Csillagfény-erdő fő sziget + Fagyos csúcs, Sivatagi karaván és Parázs szurdok elágazó világok; görbe ösvények, tavak, épületek, díszletek és animációk) generálása; ugyanezt használja a TV és az előnézeti térkép
-- `minigames.js` – a tizenhét minijáték szerveroldali logikája (a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)
+- `minigames.js` – a huszonegy minijáték szerveroldali logikája (mindenki mindenki ellen, csapat vs csapat és 1 mindenki ellen formátumokkal; a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)
 - `public/host.html`, `host.js`, `host.css` – TV oldal
 - `public/sfx.js` – TV-s hangeffektek (Web Audio szintézis, külső hangfájlok nélkül)
 - `public/play.html`, `player.js`, `player.css` – telefon kontroller

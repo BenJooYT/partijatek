@@ -276,6 +276,12 @@ const CHANCE_CARDS = [
   { text: 'Ajándék a banktól: +3 érme.', apply: (r, p) => { p.coins += 3; } },
 ];
 
+const FORMAT_LABELS = {
+  ffa: 'Mindenki mindenki ellen',
+  team: 'Csapat vs csapat',
+  solo: '1 mindenki ellen',
+};
+
 const AWARDS = {
   2: [10, 0],
   3: [10, 5, 0],
@@ -1231,10 +1237,13 @@ class Room {
     this.step = 'intro';
     const type = this.pickMinigame();
     const meta = MINIGAMES[type];
+    const format = meta.format || 'ffa';
     this.publicMinigame = {
       type,
       name: meta.name,
       desc: meta.desc,
+      format,
+      formatLabel: FORMAT_LABELS[format] || FORMAT_LABELS.ffa,
       intro: true,
       introEndsAt: Date.now() + INTRO_MS,
       serverNow: Date.now(),
@@ -1247,39 +1256,169 @@ class Room {
     }, INTRO_MS);
   }
 
-  finishMinigame(type, scores, details) {
+  finishMinigame(type, scores, details, outcome) {
     if (this.phase !== 'minigame') return;
     this.clearTimers();
     this.mgHandler = null;
     this.publicMinigame = null;
     const meta = MINIGAMES[type];
-    const sorted = [...this.players].sort(
-      (a, b) => (scores[b.id] || 0) - (scores[a.id] || 0) || a.joinIndex - b.joinIndex
-    );
-    const awards = AWARDS[sorted.length] || [10, 0];
+    const format = meta.format || 'ffa';
+    const formatLabel = FORMAT_LABELS[format] || FORMAT_LABELS.ffa;
     const rows = [];
-    let prevScore = null;
-    let prevPlace = 0;
-    sorted.forEach((p, i) => {
-      const s = scores[p.id] || 0;
-      const place = prevScore !== null && s === prevScore ? prevPlace : i + 1;
-      prevScore = s;
-      prevPlace = place;
-      const coinsAwarded = awards[Math.min(place - 1, awards.length - 1)] || 0;
-      p.coins += coinsAwarded;
-      rows.push({
-        playerId: p.id,
-        place,
-        score: s,
-        detail: details[p.id] || '',
-        coinsAwarded,
+    let outcomeText = '';
+    let teamResults = null;
+
+    if (format === 'team' && outcome && outcome.teams) {
+      const teams = outcome.teams;
+      const teamNames = outcome.teamNames || ['Piros csapat', 'Kék csapat'];
+      const teamColors = outcome.teamColors || ['#b06a63', '#4f78a8'];
+      const winnerTeam = outcome.winnerTeam === 0 || outcome.winnerTeam === 1 ? outcome.winnerTeam : null;
+      const teamScores = outcome.teamScores || [0, 0];
+      const tied = winnerTeam === null;
+      const ordered = [...this.players].sort((a, b) => {
+        const ta = teams[a.id] === 0 ? 0 : 1;
+        const tb = teams[b.id] === 0 ? 0 : 1;
+        if (!tied) {
+          const wa = ta === winnerTeam ? 0 : 1;
+          const wb = tb === winnerTeam ? 0 : 1;
+          if (wa !== wb) return wa - wb;
+        }
+        if (ta !== tb) return ta - tb;
+        return a.joinIndex - b.joinIndex;
       });
-    });
+      ordered.forEach((p) => {
+        const team = teams[p.id] === 0 ? 0 : 1;
+        const won = !tied && team === winnerTeam;
+        const coinsAwarded = tied ? 5 : won ? 10 : 0;
+        p.coins += coinsAwarded;
+        rows.push({
+          playerId: p.id,
+          place: tied ? 1 : won ? 1 : 2,
+          placeLabel: tied ? 'Döntetlen' : won ? 'Győztes' : 'Vesztes',
+          resultLabel: tied ? 'Döntetlen' : won ? 'Győzelem' : 'Vereség',
+          won,
+          team,
+          teamLabel: teamNames[team],
+          teamColor: teamColors[team],
+          score: scores[p.id] || 0,
+          detail: details[p.id] || '',
+          coinsAwarded,
+        });
+      });
+      outcomeText = tied
+        ? 'Döntetlen! Mindkét csapat +5 érme.'
+        : `A ${teamNames[winnerTeam]} nyert! Minden tag +10 érme.`;
+      teamResults = [0, 1].map((team) => ({
+        team,
+        name: teamNames[team],
+        color: teamColors[team],
+        score: teamScores[team] || 0,
+        winner: tied ? null : winnerTeam === team,
+        coinsAwarded: tied ? 5 : winnerTeam === team ? 10 : 0,
+        memberIds: this.players.filter((p) => (teams[p.id] === 0 ? 0 : 1) === team).map((p) => p.id),
+      }));
+    } else if (format === 'solo' && outcome && outcome.soloId) {
+      const soloId = outcome.soloId;
+      const soloP = this.getPlayer(soloId);
+      const hunters = (outcome.hunters || this.players.filter((p) => p.id !== soloId).map((p) => p.id)).filter((id) =>
+        this.getPlayer(id)
+      );
+      const soloWon = !!outcome.soloWon;
+      const soloRole = outcome.soloRole || 'Magányos';
+      const hunterRole = outcome.hunterRole || 'Vadászok';
+      const soloColor = outcome.soloColor || '#b07d95';
+      const hunterColor = outcome.hunterColor || '#5f8a7a';
+      const hunterCoins = hunters.length <= 1 ? 10 : 5;
+      const ordered = [];
+      if (soloWon) {
+        if (soloP) ordered.push(soloP);
+        for (const id of hunters) ordered.push(this.getPlayer(id));
+      } else {
+        for (const id of hunters) ordered.push(this.getPlayer(id));
+        if (soloP) ordered.push(soloP);
+      }
+      const soloCoins = soloWon ? 10 : 0;
+      const perHunter = soloWon ? 0 : hunterCoins;
+      ordered.forEach((p) => {
+        const isSolo = p.id === soloId;
+        const won = isSolo ? soloWon : !soloWon;
+        const coinsAwarded = isSolo ? soloCoins : perHunter;
+        p.coins += coinsAwarded;
+        rows.push({
+          playerId: p.id,
+          place: won ? 1 : 2,
+          placeLabel: won ? 'Győztes' : 'Vesztes',
+          resultLabel: won ? 'Győzelem' : 'Vereség',
+          won,
+          teamLabel: isSolo ? soloRole : hunterRole,
+          teamColor: isSolo ? soloColor : hunterColor,
+          score: scores[p.id] || 0,
+          detail: details[p.id] || '',
+          coinsAwarded,
+        });
+      });
+      const singleHunter = !soloWon && hunters.length === 1 ? this.getPlayer(hunters[0]) : null;
+      if (soloWon) outcomeText = `${soloP ? soloP.name : soloRole} (${soloRole}) győzött! +10 érme.`;
+      else if (singleHunter) outcomeText = `${singleHunter.name} győzött! +10 érme.`;
+      else outcomeText = `A ${hunterRole} győztek! Mindenki +${hunterCoins} érme.`;
+      teamResults = [
+        {
+          team: 'solo',
+          name: soloRole,
+          color: soloColor,
+          score: outcome.soloScore ?? 0,
+          winner: soloWon,
+          coinsAwarded: soloCoins,
+          memberIds: [soloId],
+        },
+        {
+          team: 'hunters',
+          name: hunterRole,
+          color: hunterColor,
+          score: outcome.hunterScore ?? 0,
+          winner: !soloWon,
+          coinsAwarded: perHunter,
+          memberIds: hunters,
+        },
+      ];
+    } else {
+      const sorted = [...this.players].sort(
+        (a, b) => (scores[b.id] || 0) - (scores[a.id] || 0) || a.joinIndex - b.joinIndex
+      );
+      const awards = AWARDS[sorted.length] || [10, 0];
+      let prevScore = null;
+      let prevPlace = 0;
+      sorted.forEach((p, i) => {
+        const s = scores[p.id] || 0;
+        const place = prevScore !== null && s === prevScore ? prevPlace : i + 1;
+        prevScore = s;
+        prevPlace = place;
+        const coinsAwarded = awards[Math.min(place - 1, awards.length - 1)] || 0;
+        p.coins += coinsAwarded;
+        rows.push({
+          playerId: p.id,
+          place,
+          placeLabel: `${place}.`,
+          resultLabel: place === 1 ? 'Győzelem' : 'Vereség',
+          won: place === 1,
+          teamLabel: null,
+          teamColor: null,
+          score: s,
+          detail: details[p.id] || '',
+          coinsAwarded,
+        });
+      });
+    }
+
     this.phase = 'results';
     this.step = 'results';
     this.results = {
       type,
       name: meta.name,
+      format,
+      formatLabel,
+      outcomeText,
+      teamResults,
       rows,
       endsAt: Date.now() + RESULTS_MS,
       serverNow: Date.now(),

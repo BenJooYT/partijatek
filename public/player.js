@@ -205,6 +205,11 @@
   let potatoUi = null;
   let lastPotato = null;
   let lastTug = null;
+  let lastRace = null;
+  let ghostUi = null;
+  let lastGhostRound = null;
+  let lastGhostReveal = null;
+  let lastHeist = null;
   let bulbUi = null;
   let duelLocalPick = null;
   const DUEL_LABELS = { rock: 'Kő', paper: 'Papír', scissors: 'Olló' };
@@ -235,6 +240,11 @@
     potatoUi = null;
     lastPotato = null;
     lastTug = null;
+    lastRace = null;
+    ghostUi = null;
+    lastGhostRound = null;
+    lastGhostReveal = null;
+    lastHeist = null;
     bulbUi = null;
     playKey = null;
     const gm = $('game-main');
@@ -695,11 +705,18 @@
     if (!mg) return;
     if (mg.intro) {
       resetPlayUI();
+      const fmtNote =
+        mg.format === 'team'
+          ? `<div class="mg-intro-format team">Csapat vs csapat</div>`
+          : mg.format === 'solo'
+            ? `<div class="mg-intro-format solo">1 mindenki ellen</div>`
+            : '';
       $('game-main').innerHTML = `
         <div class="mg-intro-phone">
-          <div class="mg-intro-kicker">Minijáték</div>
+          <div class="mg-intro-kicker">Minijáték${mg.formatLabel && mg.format !== 'ffa' ? ` · ${esc(mg.formatLabel)}` : ''}</div>
           <h2 class="mg-p-name">${esc(mg.name)}</h2>
           <p class="mg-p-desc">${esc(mg.desc)}</p>
+          ${fmtNote}
           <div class="mg-big-count" data-until="${mg.introEndsAt}">6</div>
           <div class="mg-intro-note">Nézz a tévére!</div>
         </div>`;
@@ -727,6 +744,10 @@
     else if (mg.type === 'bag') buildBagPhone(mg, me);
     else if (mg.type === 'tug') buildTugPhone(mg, me);
     else if (mg.type === 'bulb') buildBulbPhone(mg, me);
+    else if (mg.type === 'rocket') buildRocketPhone(mg, me);
+    else if (mg.type === 'relay') buildRelayPhone(mg, me);
+    else if (mg.type === 'ghost') buildGhostPhone(mg, me);
+    else if (mg.type === 'heist') buildHeistPhone(mg, me);
   }
 
   function buildMashPhone(mg, me) {
@@ -1734,10 +1755,12 @@
 
   function buildTugPhone(mg, me) {
     const team = mg.teams ? mg.teams[me.id] : 0;
-    const teamName = (mg.teamNames && mg.teamNames[team]) || (team === 0 ? 'Bal csapat' : 'Jobb csapat');
+    const teamName = (mg.teamNames && mg.teamNames[team]) || (team === 0 ? 'Piros csapat' : 'Kék csapat');
+    const teamColor = (mg.teamColors && mg.teamColors[team]) || (team === 0 ? '#b06a63' : '#4f78a8');
+    const teamNames = mg.teamNames || ['Piros csapat', 'Kék csapat'];
     $('game-main').innerHTML = `
       <div class="tug-phone ${team === 0 ? 'team-left' : 'team-right'}">
-        <div class="tug-phone-team">${esc(teamName)}</div>
+        <div class="tug-phone-team" style="color:${teamColor}">${esc(teamName)}</div>
         <div class="tug-phone-meter"><div class="tug-phone-center"></div><div id="tug-phone-knot" class="tug-phone-knot"></div></div>
         <div class="tug-phone-status" id="tug-phone-status">Készülj…</div>
         <button id="tug-btn" class="btn tug-btn">HÚZD!</button>
@@ -1772,12 +1795,272 @@
       } else {
         status.textContent = d
           ? d.pos > 0.05
-            ? 'A bal csapat húz!'
+            ? `A ${teamNames[0]} húz!`
             : d.pos < -0.05
-              ? 'A jobb csapat húz!'
+              ? `A ${teamNames[1]} húz!`
               : 'Félúton a kötél!'
           : 'Húzd! Húzd!';
       }
+    };
+  }
+
+  function buildRocketPhone(mg, me) {
+    const team = mg.teams ? mg.teams[me.id] : 0;
+    const teamName = (mg.teamNames && mg.teamNames[team]) || (team === 0 ? 'Piros csapat' : 'Kék csapat');
+    const teamColor = (mg.teamColors && mg.teamColors[team]) || (team === 0 ? '#b06a63' : '#4f78a8');
+    const target = mg.target || 100;
+    $('game-main').innerHTML = `
+      <div class="race-phone rocket-phone" style="--tc:${teamColor}">
+        <div class="race-phone-team">${esc(teamName)}</div>
+        <div class="race-phone-bar"><div class="race-phone-fill" id="rocket-phone-fill"></div></div>
+        <div class="race-phone-val" id="rocket-phone-val">0 / ${target}</div>
+        <button id="rocket-btn" class="btn race-tap-btn" disabled>HAJTS!</button>
+        <div class="race-phone-count" id="rocket-phone-count">0 nyomás</div>
+        <div class="arena-hint">Nyomd amilyen gyorsan csak tudod – a csapatotok rakétáját töltöd!</div>
+      </div>`;
+    const btn = $('rocket-btn');
+    const fill = $('rocket-phone-fill');
+    const valEl = $('rocket-phone-val');
+    const countEl = $('rocket-phone-count');
+    let presses = 0;
+    let ended = false;
+    btn.addEventListener('pointerdown', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (ended) return;
+      const t = serverNow();
+      if (t < mg.startsAt || t > mg.startsAt + mg.duration) return;
+      presses += 1;
+      countEl.textContent = `${presses} nyomás`;
+      socket.emit('mg:event', { kind: 'rocketTap' });
+    });
+    tickFn = (now) => {
+      const d = lastRace && lastRace.game === 'rocket' ? lastRace : null;
+      const val = d ? d.progress[team] || 0 : 0;
+      const tgt = (d && d.target) || target;
+      fill.style.width = `${Math.max(0, Math.min(100, (val / tgt) * 100))}%`;
+      valEl.textContent = `${val} / ${tgt}`;
+      if (now < mg.startsAt) {
+        btn.disabled = true;
+      } else if (now > mg.startsAt + mg.duration || val >= tgt) {
+        btn.disabled = true;
+        if (!ended) ended = true;
+      } else {
+        btn.disabled = false;
+      }
+    };
+  }
+
+  function buildRelayPhone(mg, me) {
+    const team = mg.teams ? mg.teams[me.id] : 0;
+    const teamName = (mg.teamNames && mg.teamNames[team]) || (team === 0 ? 'Piros csapat' : 'Kék csapat');
+    const teamColor = (mg.teamColors && mg.teamColors[team]) || (team === 0 ? '#b06a63' : '#4f78a8');
+    const target = mg.target || 24;
+    $('game-main').innerHTML = `
+      <div class="race-phone relay-phone" style="--tc:${teamColor}">
+        <div class="race-phone-team">${esc(teamName)}</div>
+        <div class="relay-phone-status" id="relay-phone-status">Készülj…</div>
+        <div class="race-phone-bar"><div class="race-phone-fill" id="relay-phone-fill"></div></div>
+        <div class="race-phone-val" id="relay-phone-val">0 / ${target}</div>
+        <button id="relay-btn" class="btn race-tap-btn" disabled>FUTOK!</button>
+        <div class="arena-hint" id="relay-phone-hint">Csak az aktív futó nyomhat! Figyeld, mikor te jössz.</div>
+      </div>`;
+    const btn = $('relay-btn');
+    const fill = $('relay-phone-fill');
+    const valEl = $('relay-phone-val');
+    const statusEl = $('relay-phone-status');
+    let ended = false;
+    btn.addEventListener('pointerdown', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (btn.disabled || ended) return;
+      socket.emit('mg:event', { kind: 'relayTap' });
+    });
+    tickFn = (now) => {
+      const d = lastRace && lastRace.game === 'relay' ? lastRace : null;
+      const prog = d ? d.progress[team] || 0 : 0;
+      const tgt = (d && d.target) || target;
+      fill.style.width = `${Math.max(0, Math.min(100, (prog / tgt) * 100))}%`;
+      valEl.textContent = `${prog} / ${tgt}`;
+      const activeId = d && d.active ? d.active[team] : null;
+      const activeP = activeId && state ? state.players.find((p) => p.id === activeId) : null;
+      if (now < mg.startsAt) {
+        statusEl.textContent = 'Készülj…';
+        btn.disabled = true;
+      } else if (prog >= tgt) {
+        statusEl.textContent = 'CÉLBA ÉRTETEK!';
+        btn.disabled = true;
+      } else if (now > mg.startsAt + mg.duration || ended) {
+        statusEl.textContent = 'Vége!';
+        btn.disabled = true;
+        ended = ended || now > mg.startsAt + mg.duration;
+      } else if (activeId === me.id) {
+        btn.disabled = false;
+        statusEl.textContent = 'TE FUTSZ! NYOMD!';
+      } else {
+        btn.disabled = true;
+        statusEl.textContent = activeP ? `${activeP.name} fut… várd a váltást!` : 'Várd a váltást…';
+      }
+    };
+  }
+
+  function buildGhostPhone(mg, me) {
+    const solo = me.id === mg.soloId;
+    const color = solo ? mg.soloColor || '#b07d95' : mg.hunterColor || '#5f8a7a';
+    const rooms =
+      mg.rooms ||
+      Array.from({ length: mg.roomsCount || 3 }, (_, i) => ({
+        id: i,
+        name: `${i + 1}. szoba`,
+        color: '#6f8aa8',
+      }));
+    const cols = rooms.length <= 4 ? rooms.length : rooms.length <= 6 ? 3 : 4;
+    $('game-main').innerHTML = `
+      <div class="ghost-phone ${solo ? 'solo' : 'hunter'}" style="--tc:${color}">
+        <div class="ghost-phone-role">${solo ? `TE VAGY A ${esc(mg.soloRole || 'SZELLEM')}` : `TE VAGY ${esc(mg.hunterRole || 'SZELLEMVADÁSZ')}`}</div>
+        <div class="ghost-phone-head">
+          <span id="ghost-phone-round">1 / ${mg.totalRounds || 5}. kör</span>
+          <span id="ghost-phone-score"></span>
+        </div>
+        <div class="ghost-phone-prompt" id="ghost-phone-prompt">Készülj…</div>
+        <div class="ghost-phone-grid" id="ghost-phone-grid" style="grid-template-columns:repeat(${cols},1fr)">
+          ${rooms
+            .map(
+              (r) =>
+                `<button class="ghost-room-btn" data-room="${r.id}" style="--rc:${r.color}" disabled><span class="ghost-room-btn-num">${r.id + 1}</span><span class="ghost-room-btn-name">szoba</span></button>`
+            )
+            .join('')}
+        </div>
+        <div class="ghost-phone-feedback" id="ghost-phone-feedback"></div>
+      </div>`;
+    const grid = $('ghost-phone-grid');
+    const promptEl = $('ghost-phone-prompt');
+    const roundEl = $('ghost-phone-round');
+    const scoreEl = $('ghost-phone-score');
+    const feedbackEl = $('ghost-phone-feedback');
+    const btns = Array.from(grid.querySelectorAll('.ghost-room-btn'));
+    let activeRound = 0;
+    let roundEndsAt = 0;
+    let roundActive = false;
+    let chosenRoom = null;
+    const onRound = (d) => {
+      activeRound = d.round;
+      roundEndsAt = d.endsAt;
+      roundActive = true;
+      chosenRoom = null;
+      roundEl.textContent = `${d.round} / ${d.totalRounds}. kör`;
+      promptEl.textContent = solo ? 'Hova bújsz el? Válassz szobát!' : 'Melyik szobában bujkál a Szellem?';
+      feedbackEl.textContent = '';
+      btns.forEach((b) => {
+        b.disabled = false;
+        b.classList.remove('chosen', 'ghost', 'correct', 'wrong');
+      });
+    };
+    const onReveal = (d) => {
+      roundActive = false;
+      const myPick = d.picks ? d.picks[meId] : undefined;
+      btns.forEach((b) => {
+        const rid = Number(b.dataset.room);
+        b.disabled = true;
+        if (rid === d.ghostRoom) b.classList.add('ghost');
+        if (rid === myPick) {
+          b.classList.add('chosen');
+          b.classList.add(rid === d.ghostRoom ? 'correct' : 'wrong');
+        }
+      });
+      scoreEl.textContent = `${d.soloEscapes} – ${d.hunterFinds}`;
+      promptEl.textContent = d.escaped ? 'A Szellem megúszta ezt a kört!' : 'A Vadászok megtalálták a Szellemet!';
+      if (solo) {
+        feedbackEl.textContent = d.escaped
+          ? `Megúsztad! A vadászok nem találtak meg a ${d.ghostRoom + 1}. szobában.`
+          : `Elkaptak! ${d.foundBy.length} vadász megtalált a ${d.ghostRoom + 1}. szobában.`;
+      } else {
+        feedbackEl.textContent =
+          myPick === d.ghostRoom
+            ? `ELTALÁLTAD! A Szellem a ${d.ghostRoom + 1}. szobában volt.`
+            : `Nem találtad el – a Szellem a ${d.ghostRoom + 1}. szobában volt.`;
+      }
+    };
+    ghostUi = { onRound, onReveal };
+    btns.forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        if (e && e.preventDefault) e.preventDefault();
+        if (!roundActive || chosenRoom !== null) return;
+        const t = serverNow();
+        if (t < mg.startsAt || t > roundEndsAt + 200) return;
+        const rid = Number(btn.dataset.room);
+        chosenRoom = rid;
+        btn.classList.add('chosen');
+        btns.forEach((b) => {
+          b.disabled = true;
+        });
+        socket.emit('mg:event', { kind: 'ghostPick', round: activeRound, room: rid });
+        feedbackEl.textContent = `Választottad: ${rid + 1}. szoba – várj a felfedésre…`;
+      });
+    });
+    if (lastGhostRound) {
+      onRound(lastGhostRound);
+      if (lastGhostReveal && lastGhostReveal.round === lastGhostRound.round) onReveal(lastGhostReveal);
+    }
+    tickFn = (now) => {
+      if (!roundActive) return;
+      if (now > roundEndsAt + 250) {
+        roundActive = false;
+        btns.forEach((b) => {
+          b.disabled = true;
+        });
+        promptEl.textContent = 'Felfedés…';
+      }
+    };
+  }
+
+  function buildHeistPhone(mg, me) {
+    const solo = me.id === mg.soloId;
+    const color = solo ? mg.soloColor || '#c99a5b' : mg.hunterColor || '#4f78a8';
+    const target = mg.target || 42;
+    $('game-main').innerHTML = `
+      <div class="heist-phone ${solo ? 'solo' : 'hunter'}" style="--tc:${color}">
+        <div class="heist-phone-role">${solo ? 'TE VAGY A TOLVAJ' : 'TE VAGY ŐR'}</div>
+        <div class="heist-phone-bars">
+          <div class="heist-phone-bar-row">
+            <span>Zsákmány</span>
+            <div class="heist-phone-bar"><div id="heist-phone-solo"></div></div>
+            <b id="heist-phone-solo-val">0</b>
+          </div>
+          <div class="heist-phone-bar-row">
+            <span>Riasztás</span>
+            <div class="heist-phone-bar alert"><div id="heist-phone-gang"></div></div>
+            <b id="heist-phone-gang-val">0</b>
+          </div>
+        </div>
+        <button id="heist-btn" class="btn race-tap-btn" disabled>${solo ? 'LOPAKODJ!' : 'RIASZTÁS!'}</button>
+        <div class="race-phone-count" id="heist-phone-count">0 akció</div>
+        <div class="arena-hint">${solo ? 'Nyomd, hogy tele legyen a zsák – az őrök a riasztót töltik!' : 'Nyomjátok együtt, hogy megszólaljon a riasztó – a tolvaj lop!'}</div>
+      </div>`;
+    const btn = $('heist-btn');
+    const soloFill = $('heist-phone-solo');
+    const gangFill = $('heist-phone-gang');
+    const soloVal = $('heist-phone-solo-val');
+    const gangVal = $('heist-phone-gang-val');
+    const countEl = $('heist-phone-count');
+    let actions = 0;
+    btn.addEventListener('pointerdown', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (btn.disabled) return;
+      const t = serverNow();
+      if (t < mg.startsAt || t > mg.startsAt + mg.duration) return;
+      actions += 1;
+      countEl.textContent = `${actions} akció`;
+      socket.emit('mg:event', { kind: 'heistTap' });
+    });
+    tickFn = (now) => {
+      const d = lastHeist;
+      const tgt = (d && d.target) || target;
+      const s = d ? d.soloProgress : 0;
+      const g = d ? d.gangProgress : 0;
+      soloFill.style.width = `${Math.max(0, Math.min(100, (s / tgt) * 100))}%`;
+      gangFill.style.width = `${Math.max(0, Math.min(100, (g / tgt) * 100))}%`;
+      soloVal.textContent = String(Math.floor(s));
+      gangVal.textContent = String(Math.floor(g));
+      btn.disabled = now < mg.startsAt || now > mg.startsAt + mg.duration || s >= tgt || g >= tgt;
     };
   }
 
@@ -2071,23 +2354,35 @@
 
   function renderResultsPhone(st, me) {
     const r = st.results;
+    const fmt = r.format && r.format !== 'ffa';
     const myRow = r.rows.find((x) => x.playerId === me.id) || { place: '-', detail: '', coinsAwarded: 0 };
     const items = r.rows
       .map((row) => {
         const p = st.players.find((x) => x.id === row.playerId);
         if (!p) return '';
-        return `<div class="res-item ${p.id === me.id ? 'me' : ''}">
-          <div class="res-item-place">${row.place}.</div>
-          <div class="res-item-name"><span class="dot" style="background:${COLORS[p.colorIndex] || '#888'}"></span><span>${esc(p.name)}</span></div>
+        const tag = row.teamLabel
+          ? `<span class="res-item-team" style="color:${row.teamColor || '#aaa'}">${esc(row.teamLabel)}</span>`
+          : '';
+        return `<div class="res-item ${p.id === me.id ? 'me' : ''} ${row.won ? 'won' : ''}">
+          <div class="res-item-place">${fmt ? (row.won ? '★' : '·') : `${row.place}.`}</div>
+          <div class="res-item-name"><span class="dot" style="background:${COLORS[p.colorIndex] || '#888'}"></span><span>${esc(p.name)}</span>${tag}</div>
           <div class="res-item-coins">+${row.coinsAwarded}</div>
         </div>`;
       })
       .join('');
+    const big = fmt
+      ? myRow.placeLabel === 'Döntetlen'
+        ? 'DÖNTETLEN'
+        : myRow.won
+          ? 'GYŐZELEM!'
+          : 'VERESÉG'
+      : `${myRow.place}. hely`;
     $('game-main').innerHTML = `
       <div class="res-wrap">
-        <div class="res-kicker">${esc(r.name)} – vége</div>
-        <div class="res-place-big">${myRow.place}. hely</div>
+        <div class="res-kicker">${esc(r.name)} – vége${r.formatLabel ? ` · ${esc(r.formatLabel)}` : ''}</div>
+        <div class="res-place-big ${fmt ? (myRow.won ? 'win' : myRow.placeLabel === 'Döntetlen' ? 'tie' : 'lose') : ''}">${big}</div>
         <div class="res-detail-big">${esc(myRow.detail)}</div>
+        ${r.outcomeText ? `<div class="res-outcome">${esc(r.outcomeText)}</div>` : ''}
         <div class="res-coins-big">+${myRow.coinsAwarded} érme</div>
         <div class="res-list">${items}</div>
         <div class="res-next">Következő kör hamarosan…</div>
@@ -2173,6 +2468,29 @@
   socket.on('mg:tug', (d) => {
     syncClock(d.serverNow);
     lastTug = d;
+  });
+
+  socket.on('mg:race', (d) => {
+    syncClock(d.serverNow);
+    lastRace = d;
+  });
+
+  socket.on('mg:ghostRound', (d) => {
+    syncClock(d.serverNow);
+    lastGhostRound = d;
+    lastGhostReveal = null;
+    if (ghostUi) ghostUi.onRound(d);
+  });
+
+  socket.on('mg:ghostReveal', (d) => {
+    syncClock(d.serverNow);
+    lastGhostReveal = d;
+    if (ghostUi) ghostUi.onReveal(d);
+  });
+
+  socket.on('mg:heist', (d) => {
+    syncClock(d.serverNow);
+    lastHeist = d;
   });
 
   socket.on('mg:bulb', (d) => {

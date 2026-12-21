@@ -2166,3 +2166,552 @@ body.host {
   border-color: rgba(255, 255, 255, 0.4);
   color: #ffffff;
 }
+
+/* ---------- non-FFA results ---------- */
+
+.results-sub {
+  text-align: center;
+  margin: -1vh 0 1.6vh;
+  font-size: clamp(16px, 1.5vw, 26px);
+  font-weight: 800;
+  color: var(--gold);
+}
+
+.res-team-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--tc, #555);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: clamp(10px, 0.82vw, 15px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  margin-left: 8px;
+}
+
+.res-row.fmt-team .res-place,
+.res-row.fmt-solo .res-place {
+  width: clamp(96px, 8vw, 150px);
+  font-size: clamp(14px, 1.2vw, 22px);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.res-row.fmt-team .res-detail,
+.res-row.fmt-solo .res-detail {
+  flex: 1;
+}
+
+/* ---------- race arenas (rocket / relay) ---------- */
+
+.race-stage {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 1.4vh 2.4vw;
+  width: 100%;
+  height: 100%;
+  align-items: stretch;
+}
+
+.race-team {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8vh;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  border: 1px solid color-mix(in srgb, var(--tc) 55%, transparent);
+  border-radius: 22px;
+  padding: 1.2vh 1.4vw;
+  min-height: 0;
+}
+
+.race-team-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-weight: 900;
+}
+
+.race-team-name {
+  color: var(--tc);
+  font-size: clamp(18px, 1.8vw, 32px);
+  letter-spacing: 0.02em;
+}
+
+.race-team-val {
+  font-size: clamp(14px, 1.2vw, 22px);
+  color: #dfe6ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.rocket-lane {
+  position: relative;
+  flex: 1;
+  min-height: 120px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(5, 9, 25, 0.7), rgba(15, 23, 54, 0.8));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.rocket-grid {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(0deg, transparent 0 34px, rgba(255, 255, 255, 0.055) 34px 36px);
+}
+
+.rocket-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 80%, #ffffff 20%), var(--tc));
+  opacity: 0.72;
+  transition: height 0.08s linear;
+}
+
+.rocket-ship {
+  position: absolute;
+  left: 50%;
+  bottom: 0%;
+  transform: translateX(-50%) rotate(-45deg);
+  font-size: clamp(24px, 2.6vw, 48px);
+  line-height: 1;
+  transition: bottom 0.08s linear;
+  filter: drop-shadow(0 0 12px color-mix(in srgb, var(--tc) 70%, transparent));
+}
+
+.rocket-goal {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.race-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 7vh;
+  overflow: hidden;
+}
+
+.race-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: clamp(11px, 0.9vw, 16px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.race-chip .dot,
+.relay-chip .dot {
+  width: 10px;
+  height: 10px;
+}
+
+.race-msg {
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: clamp(15px, 1.3vw, 24px);
+  font-weight: 900;
+  color: var(--gold);
+}
+
+.relay-stage {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2vh;
+  width: 100%;
+  height: 100%;
+}
+
+.relay-lane {
+  border: 1px solid color-mix(in srgb, var(--tc) 55%, transparent);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  padding: 1.2vh 1.6vw;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8vh;
+}
+
+.relay-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 900;
+}
+
+.relay-team-name {
+  color: var(--tc);
+  font-size: clamp(18px, 1.8vw, 32px);
+}
+
+.relay-val {
+  color: #dfe6ff;
+  font-size: clamp(14px, 1.2vw, 22px);
+  font-variant-numeric: tabular-nums;
+}
+
+.relay-track {
+  position: relative;
+  height: 5.4vh;
+  min-height: 46px;
+  border-radius: 999px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 28px, rgba(255, 255, 255, 0.03) 28px 56px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.relay-leg-line {
+  position: absolute;
+  left: 4%;
+  right: 6%;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 50%, transparent), rgba(255, 255, 255, 0.1));
+  border-radius: 999px;
+}
+
+.relay-runner {
+  position: absolute;
+  top: 50%;
+  left: 4%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transition: left 0.08s linear;
+}
+
+.relay-runner-dot {
+  width: clamp(26px, 2.4vw, 42px);
+  height: clamp(26px, 2.4vw, 42px);
+  border-radius: 50%;
+  background: var(--tc);
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--tc) 70%, transparent);
+}
+
+.relay-runner-name {
+  font-size: clamp(11px, 0.9vw, 16px);
+  font-weight: 900;
+  color: #ffffff;
+  background: rgba(7, 11, 30, 0.72);
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.relay-finish {
+  position: absolute;
+  right: 2%;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.relay-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.relay-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: clamp(11px, 0.9vw, 16px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.relay-chip.active {
+  background: color-mix(in srgb, var(--tc) 38%, transparent);
+  border-color: var(--tc);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--tc) 40%, transparent);
+  color: #ffffff;
+}
+
+/* ---------- ghost arena ---------- */
+
+.ghost-stage {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.8vh;
+}
+
+.ghost-roles {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4vw;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.ghost-role {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 1vh 1.2vw;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid color-mix(in srgb, var(--tc) 55%, transparent);
+  min-width: 16vw;
+  max-width: 36vw;
+}
+
+.ghost-role-label {
+  font-size: clamp(13px, 1.05vw, 20px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tc);
+}
+
+.ghost-role-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+
+.ghost-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(28px, 3vw, 54px);
+  font-weight: 900;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.ghost-score-sep {
+  color: var(--muted);
+  font-size: 0.6em;
+}
+
+.ghost-round-label {
+  font-weight: 900;
+  color: var(--gold);
+  font-size: clamp(16px, 1.4vw, 26px);
+}
+
+.ghost-rooms {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.2vw;
+  width: 100%;
+}
+
+.ghost-room {
+  width: clamp(90px, 9vw, 170px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.ghost-door {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 16px 16px 8px 8px;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--rc) 70%, #ffffff 6%), color-mix(in srgb, var(--rc) 55%, #070b1e 45%));
+  border: 3px solid color-mix(in srgb, var(--rc) 55%, #ffffff 18%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ghost-door-num {
+  font-size: clamp(24px, 2.4vw, 44px);
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.ghost-door-mark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(34px, 3.4vw, 64px);
+  background: rgba(7, 11, 30, 0.35);
+  border-radius: 13px 13px 5px 5px;
+}
+
+.ghost-room.ghost-here .ghost-door {
+  border-color: #f4ecff;
+  box-shadow: 0 0 34px rgba(190, 150, 220, 0.55);
+  transform: scale(1.05);
+}
+
+.ghost-room-hitters {
+  min-height: 26px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  align-items: center;
+}
+
+.ghost-hitter-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffffff;
+  border: 2px solid rgba(255, 255, 255, 0.65);
+}
+
+.ghost-found-tag {
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.ghost-found-tag.caught {
+  background: rgba(255, 91, 110, 0.24);
+  color: #ff9aa8;
+  border: 1px solid rgba(255, 91, 110, 0.45);
+}
+
+.ghost-found-tag.escaped {
+  background: rgba(52, 211, 153, 0.18);
+  color: #7de8bd;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+}
+
+.ghost-caption {
+  font-size: clamp(15px, 1.3vw, 24px);
+  font-weight: 800;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* ---------- heist arena ---------- */
+
+.heist-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2vw;
+  padding-bottom: 4vh;
+}
+
+.heist-side {
+  flex: 1;
+  max-width: 34vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2vh;
+  padding: 2vh 1.6vw;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid color-mix(in srgb, var(--tc) 55%, transparent);
+}
+
+.heist-role {
+  font-size: clamp(18px, 1.8vw, 32px);
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--tc);
+}
+
+.heist-player {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+  min-height: 34px;
+}
+
+.heist-bar {
+  width: 100%;
+  height: 4vh;
+  min-height: 32px;
+  border-radius: 999px;
+  background: rgba(5, 9, 25, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.heist-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 70%, #ffffff 10%), var(--tc));
+  transition: width 0.08s linear;
+}
+
+.heist-val {
+  font-size: clamp(16px, 1.5vw, 28px);
+  font-weight: 900;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.heist-vs {
+  font-size: clamp(22px, 2.4vw, 44px);
+  font-weight: 900;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.heist-caption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: clamp(15px, 1.3vw, 24px);
+  font-weight: 900;
+  color: var(--gold);
+}

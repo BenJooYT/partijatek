@@ -64,12 +64,64 @@ const MINIGAMES = {
   tug: {
     name: 'Kötélhúzás',
     desc: 'Húzd át a kötelet a saját oldaladra a csapatoddal!',
+    format: 'team',
   },
   bulb: {
     name: 'Izzófutás',
     desc: 'Fuss az izzóval a szellemek elől a foglalatig – üss, ha Boo támad!',
   },
+  rocket: {
+    name: 'Rakétaroham',
+    desc: 'Nyomkodd a gombot a csapatodért – töltsétek fel a rakétát elsőként!',
+    format: 'team',
+  },
+  relay: {
+    name: 'Csapatstaféta',
+    desc: 'Váltott váltásban fussatok: csak az aktív futó nyomhat a telefonján!',
+    format: 'team',
+  },
+  ghost: {
+    name: 'Kísértetjárás',
+    desc: 'A Szellem elbújik egy szobában, a Szellemvadászok közösen keresik – ki találja el többször?',
+    format: 'solo',
+  },
+  heist: {
+    name: 'Bankrabló',
+    desc: 'A Tolvaj a zsákmányt tölti, az Őrök a riasztót – ki ér előbb a végére?',
+    format: 'solo',
+  },
 };
+
+const TEAM_DEFS = [
+  { name: 'Piros csapat', color: '#b06a63' },
+  { name: 'Kék csapat', color: '#4f78a8' },
+];
+const GHOST_ROOM_COLORS = ['#6f8aa8', '#a3736d', '#6f9a7f', '#c39a5b', '#8b7da8', '#5f9aa0', '#b0768d', '#8b8f6a'];
+
+function buildTeams(players) {
+  const shuffled = shuffle(players);
+  const teams = {};
+  const teamIds = [[], []];
+  shuffled.forEach((p, i) => {
+    const team = i % 2;
+    teams[p.id] = team;
+    teamIds[team].push(p.id);
+  });
+  return {
+    teams,
+    teamIds,
+    teamNames: TEAM_DEFS.map((d) => d.name),
+    teamColors: TEAM_DEFS.map((d) => d.color),
+  };
+}
+
+function pickSolo(players) {
+  const solo = players[Math.floor(Math.random() * players.length)];
+  return {
+    soloId: solo.id,
+    hunters: players.filter((p) => p.id !== solo.id).map((p) => p.id),
+  };
+}
 
 const COLOR_PALETTE = [
   { id: 'piros', name: 'Piros', hex: '#e53935' },
@@ -1643,13 +1695,7 @@ function startTug(room) {
   const duration = 12000;
   const TAP_PULL = 0.12;
   const players = room.players;
-  const teams = {};
-  const teamIds = [[], []];
-  players.forEach((p, i) => {
-    const team = i % 2;
-    teams[p.id] = team;
-    teamIds[team].push(p.id);
-  });
+  const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
   const teamSize = teamIds.map((t) => Math.max(1, t.length));
   const teamPulls = [0, 0];
   const pulls = {};
@@ -1662,10 +1708,14 @@ function startTug(room) {
     type: 'tug',
     name: MINIGAMES.tug.name,
     desc: MINIGAMES.tug.desc,
+    format: 'team',
+    formatLabel: 'Csapat vs csapat',
     startsAt,
     duration,
     teams,
-    teamNames: ['Bal csapat', 'Jobb csapat'],
+    teamIds,
+    teamNames,
+    teamColors,
     serverNow: now,
   };
 
@@ -1681,7 +1731,13 @@ function startTug(room) {
       scores[p.id] = (won ? 1000000 : 0) + (pulls[p.id] || 0);
       details[p.id] = `${pulls[p.id] || 0} húzás · ${winnerTeam === null ? 'döntetlen' : won ? 'győztes csapat' : 'vesztes csapat'}`;
     }
-    room.finishMinigame('tug', scores, details);
+    room.finishMinigame('tug', scores, details, {
+      winnerTeam,
+      teamScores: [...teamPulls],
+      teams,
+      teamNames,
+      teamColors,
+    });
   }
 
   room.mgHandler = {
@@ -1853,6 +1909,455 @@ function startBulb(room) {
   room.broadcast();
 }
 
+function startRocket(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const duration = 11000;
+  const TARGET = 100;
+  const players = room.players;
+  const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
+  const progress = [0, 0];
+  const taps = {};
+  for (const p of players) taps[p.id] = 0;
+  let finished = false;
+  const endsAt = startsAt + duration;
+
+  room.publicMinigame = {
+    type: 'rocket',
+    name: MINIGAMES.rocket.name,
+    desc: MINIGAMES.rocket.desc,
+    format: 'team',
+    formatLabel: 'Csapat vs csapat',
+    startsAt,
+    duration,
+    target: TARGET,
+    teams,
+    teamIds,
+    teamNames,
+    teamColors,
+    serverNow: now,
+  };
+
+  function emitRace(t) {
+    room.emit('mg:race', {
+      game: 'rocket',
+      progress: [...progress],
+      target: TARGET,
+      endsAt,
+      teamNames,
+      teamColors,
+      serverNow: t,
+    });
+  }
+
+  function finishRocket(winnerTeam) {
+    if (finished) return;
+    finished = true;
+    let w = winnerTeam;
+    if (w === undefined) w = progress[0] > progress[1] ? 0 : progress[1] > progress[0] ? 1 : null;
+    const scores = {};
+    const details = {};
+    for (const p of players) {
+      const team = teams[p.id];
+      scores[p.id] = progress[team] * 100 + Math.min(99, taps[p.id]);
+      details[p.id] = `${taps[p.id]} nyomás · csapat ${progress[team]}/${TARGET}`;
+    }
+    room.finishMinigame('rocket', scores, details, {
+      winnerTeam: w,
+      teamScores: [...progress],
+      teams,
+      teamNames,
+      teamColors,
+    });
+  }
+
+  room.mgHandler = {
+    event(playerId, kind) {
+      if (finished || kind !== 'rocketTap') return;
+      const team = teams[playerId];
+      if (team === undefined) return;
+      const t = Date.now();
+      if (t < startsAt || t > endsAt) return;
+      taps[playerId] += 1;
+      if (progress[team] < TARGET) progress[team] += 1;
+      if (progress[team] >= TARGET) {
+        emitRace(t);
+        finishRocket(team);
+      }
+    },
+  };
+
+  room.every(() => {
+    if (finished) return;
+    const t = Date.now();
+    if (t < startsAt) return;
+    if (t >= endsAt) {
+      emitRace(t);
+      finishRocket();
+      return;
+    }
+    emitRace(t);
+  }, 80);
+  room.later(() => finishRocket(), startsAt - now + duration);
+  room.broadcast();
+}
+
+function startRelay(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const duration = 14000;
+  const TARGET = 24;
+  const LEG_TAPS = 6;
+  const players = room.players;
+  const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
+  const progress = [0, 0];
+  const taps = {};
+  for (const p of players) taps[p.id] = 0;
+  let finished = false;
+  const endsAt = startsAt + duration;
+
+  room.publicMinigame = {
+    type: 'relay',
+    name: MINIGAMES.relay.name,
+    desc: MINIGAMES.relay.desc,
+    format: 'team',
+    formatLabel: 'Csapat vs csapat',
+    startsAt,
+    duration,
+    target: TARGET,
+    legTaps: LEG_TAPS,
+    teams,
+    teamIds,
+    teamNames,
+    teamColors,
+    serverNow: now,
+  };
+
+  function activeFor(team) {
+    if (progress[team] >= TARGET) return null;
+    const ids = teamIds[team];
+    if (!ids || !ids.length) return null;
+    const leg = Math.floor(progress[team] / LEG_TAPS);
+    return ids[leg % ids.length];
+  }
+
+  function emitRace(t) {
+    room.emit('mg:race', {
+      game: 'relay',
+      progress: [...progress],
+      active: [activeFor(0), activeFor(1)],
+      target: TARGET,
+      legTaps: LEG_TAPS,
+      teamIds,
+      teamNames,
+      teamColors,
+      endsAt,
+      serverNow: t,
+    });
+  }
+
+  function finishRelay(winnerTeam) {
+    if (finished) return;
+    finished = true;
+    let w = winnerTeam;
+    if (w === undefined) w = progress[0] > progress[1] ? 0 : progress[1] > progress[0] ? 1 : null;
+    const scores = {};
+    const details = {};
+    for (const p of players) {
+      const team = teams[p.id];
+      scores[p.id] = progress[team] * 1000 + Math.min(999, taps[p.id] * 10);
+      details[p.id] = `${taps[p.id]} nyomás · csapat ${progress[team]}/${TARGET}`;
+    }
+    room.finishMinigame('relay', scores, details, {
+      winnerTeam: w,
+      teamScores: [...progress],
+      teams,
+      teamNames,
+      teamColors,
+    });
+  }
+
+  room.mgHandler = {
+    event(playerId, kind, payload) {
+      if (finished || kind !== 'relayTap') return;
+      const team = teams[playerId];
+      if (team === undefined) return;
+      const t = Date.now();
+      if (t < startsAt || t > endsAt) return;
+      if (activeFor(team) !== playerId) return;
+      taps[playerId] += 1;
+      if (progress[team] < TARGET) progress[team] += 1;
+      if (progress[team] >= TARGET) {
+        emitRace(t);
+        finishRelay(team);
+      }
+    },
+  };
+
+  room.every(() => {
+    if (finished) return;
+    const t = Date.now();
+    if (t < startsAt) return;
+    if (t >= endsAt) {
+      emitRace(t);
+      finishRelay();
+      return;
+    }
+    emitRace(t);
+  }, 70);
+  room.later(() => finishRelay(), startsAt - now + duration);
+  room.broadcast();
+}
+
+function startGhost(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const players = room.players;
+  const { soloId, hunters } = pickSolo(players);
+  const roomsCount = Math.max(3, Math.min(8, hunters.length + 2));
+  const totalRounds = 5;
+  const pickMs = 3500;
+  const revealMs = 1900;
+  const soloRole = 'Szellem';
+  const hunterRole = 'Szellemvadászok';
+  const soloColor = '#b07d95';
+  const hunterColor = '#5f8a7a';
+  const rooms = Array.from({ length: roomsCount }, (_, i) => ({
+    id: i,
+    name: `${i + 1}. szoba`,
+    color: GHOST_ROOM_COLORS[i % GHOST_ROOM_COLORS.length],
+  }));
+  const hits = {};
+  for (const p of players) hits[p.id] = 0;
+  let soloEscapes = 0;
+  let hunterFinds = 0;
+  let current = null;
+  let finished = false;
+
+  room.publicMinigame = {
+    type: 'ghost',
+    name: MINIGAMES.ghost.name,
+    desc: MINIGAMES.ghost.desc,
+    format: 'solo',
+    formatLabel: '1 mindenki ellen',
+    startsAt,
+    totalRounds,
+    pickMs,
+    revealMs,
+    roomsCount,
+    rooms,
+    soloId,
+    soloRole,
+    hunterRole,
+    soloColor,
+    hunterColor,
+    serverNow: now,
+  };
+
+  function finishGhost() {
+    if (finished) return;
+    finished = true;
+    const soloWon = soloEscapes > hunterFinds;
+    const scores = {};
+    const details = {};
+    const totalHits = hunters.reduce((a, id) => a + (hits[id] || 0), 0);
+    const totalMisses = Math.max(0, hunters.length * totalRounds - totalHits);
+    for (const p of players) {
+      if (p.id === soloId) {
+        scores[p.id] = soloEscapes * 1000 + totalMisses;
+        details[p.id] = `${soloEscapes}/${totalRounds} körben megúszta · ${totalMisses} vadász nézett mellé`;
+      } else {
+        scores[p.id] = hits[p.id] * 1000 + (soloWon ? 0 : 100);
+        details[p.id] = `${hits[p.id]} találat · ${soloEscapes} megúszott kör`;
+      }
+    }
+    room.finishMinigame('ghost', scores, details, {
+      soloId,
+      hunters,
+      soloWon,
+      soloRole,
+      hunterRole,
+      soloScore: soloEscapes,
+      hunterScore: hunterFinds,
+      soloColor,
+      hunterColor,
+    });
+  }
+
+  function startRound(r) {
+    if (finished || room.phase !== 'minigame') return;
+    const t = Date.now();
+    const ghostRoom = Math.floor(Math.random() * roomsCount);
+    current = { index: r, ghostRoom, startAt: t, endsAt: t + pickMs, picks: {} };
+    room.emit('mg:ghostRound', {
+      round: r + 1,
+      totalRounds,
+      roomsCount,
+      rooms,
+      startsAt: t,
+      endsAt: t + pickMs,
+      serverNow: t,
+    });
+    room.later(() => {
+      if (finished || !current) return;
+      const foundBy = [];
+      for (const id of hunters) {
+        if (current.picks[id] === ghostRoom) {
+          foundBy.push(id);
+          hits[id] += 1;
+        }
+      }
+      if (foundBy.length === 0) soloEscapes += 1;
+      else hunterFinds += 1;
+      room.emit('mg:ghostReveal', {
+        round: r + 1,
+        ghostRoom,
+        picks: { ...current.picks },
+        foundBy,
+        escaped: foundBy.length === 0,
+        soloEscapes,
+        hunterFinds,
+        totalRounds,
+        serverNow: Date.now(),
+      });
+      room.later(() => {
+        if (finished) return;
+        if (r + 1 < totalRounds) startRound(r + 1);
+        else finishGhost();
+      }, revealMs);
+    }, pickMs);
+  }
+
+  room.mgHandler = {
+    event(playerId, kind, payload) {
+      if (finished || !current || kind !== 'ghostPick') return;
+      if (!(playerId in hits)) return;
+      if (Number(payload && payload.round) !== current.index + 1) return;
+      const t = Date.now();
+      if (t < current.startAt || t > current.endsAt + 300) return;
+      if (playerId in current.picks) return;
+      const roomId = Number(payload && payload.room);
+      if (!Number.isInteger(roomId) || roomId < 0 || roomId >= roomsCount) return;
+      current.picks[playerId] = roomId;
+    },
+  };
+
+  room.later(() => startRound(0), startsAt - now);
+  room.broadcast();
+}
+
+function startHeist(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const duration = 10000;
+  const TARGET = 42;
+  const players = room.players;
+  const { soloId, hunters } = pickSolo(players);
+  const hunterCount = Math.max(1, hunters.length);
+  const soloRole = 'Tolvaj';
+  const hunterRole = 'Őrök';
+  const soloColor = '#c99a5b';
+  const hunterColor = '#4f78a8';
+  const taps = {};
+  for (const p of players) taps[p.id] = 0;
+  let soloProgress = 0;
+  let gangProgress = 0;
+  let finished = false;
+  const endsAt = startsAt + duration;
+
+  room.publicMinigame = {
+    type: 'heist',
+    name: MINIGAMES.heist.name,
+    desc: MINIGAMES.heist.desc,
+    format: 'solo',
+    formatLabel: '1 mindenki ellen',
+    startsAt,
+    duration,
+    target: TARGET,
+    soloId,
+    soloRole,
+    hunterRole,
+    soloColor,
+    hunterColor,
+    serverNow: now,
+  };
+
+  function emitHeist(t) {
+    room.emit('mg:heist', {
+      soloProgress: Math.round(soloProgress * 10) / 10,
+      gangProgress: Math.round(gangProgress * 10) / 10,
+      target: TARGET,
+      endsAt,
+      serverNow: t,
+    });
+  }
+
+  function finishHeist(winnerSolo) {
+    if (finished) return;
+    finished = true;
+    const soloWon = winnerSolo === undefined ? soloProgress > gangProgress : winnerSolo;
+    const scores = {};
+    const details = {};
+    for (const p of players) {
+      if (p.id === soloId) {
+        scores[p.id] = Math.round(soloProgress * 1000);
+        details[p.id] = `${Math.round(soloProgress)}/${TARGET} zsákmány · ${taps[p.id]} lopakodás`;
+      } else {
+        scores[p.id] = Math.round(gangProgress * 1000);
+        details[p.id] = `${taps[p.id]} riasztás · csapat ${Math.round(gangProgress)}/${TARGET}`;
+      }
+    }
+    room.finishMinigame('heist', scores, details, {
+      soloId,
+      hunters,
+      soloWon,
+      soloRole,
+      hunterRole,
+      soloScore: Math.round(soloProgress),
+      hunterScore: Math.round(gangProgress),
+      soloColor,
+      hunterColor,
+    });
+  }
+
+  room.mgHandler = {
+    event(playerId, kind) {
+      if (finished || kind !== 'heistTap') return;
+      if (!(playerId in taps)) return;
+      const t = Date.now();
+      if (t < startsAt || t > endsAt) return;
+      taps[playerId] += 1;
+      if (playerId === soloId) {
+        if (soloProgress < TARGET) soloProgress = Math.min(TARGET, soloProgress + 1);
+        if (soloProgress >= TARGET) {
+          emitHeist(t);
+          finishHeist(true);
+        }
+      } else {
+        if (gangProgress < TARGET) gangProgress = Math.min(TARGET, gangProgress + 1 / hunterCount);
+        if (gangProgress >= TARGET) {
+          emitHeist(t);
+          finishHeist(false);
+        }
+      }
+    },
+  };
+
+  room.every(() => {
+    if (finished) return;
+    const t = Date.now();
+    if (t < startsAt) return;
+    if (t >= endsAt) {
+      emitHeist(t);
+      finishHeist();
+      return;
+    }
+    emitHeist(t);
+  }, 80);
+  room.later(() => finishHeist(), startsAt - now + duration);
+  room.broadcast();
+}
+
 const MINIGAME_START = {
   mash: startMash,
   timing: startTiming,
@@ -1871,6 +2376,10 @@ const MINIGAME_START = {
   bag: startBag,
   tug: startTug,
   bulb: startBulb,
+  rocket: startRocket,
+  relay: startRelay,
+  ghost: startGhost,
+  heist: startHeist,
 };
 
 module.exports = { MINIGAMES, MINIGAME_START, COLOR_PALETTE };

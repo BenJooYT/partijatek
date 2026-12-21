@@ -883,15 +883,24 @@
     showScreen('results');
     const r = st.results;
     $('results-title').textContent = `Eredmény – ${r.name}`;
+    const sub = $('results-sub');
+    if (sub) {
+      sub.textContent = r.outcomeText || '';
+      sub.classList.toggle('hidden', !r.outcomeText);
+    }
+    const fmt = r.format && r.format !== 'ffa' ? `fmt-${r.format}` : '';
     const html = r.rows
       .map((row, i) => {
         const p = st.players.find((x) => x.id === row.playerId);
         if (!p) return '';
         const color = COLORS[p.colorIndex] || '#888';
         const podium = row.place <= 3 ? `p${row.place}` : '';
-        return `<div class="res-row ${podium}" style="animation-delay:${i * 60}ms">
-          <div class="res-place">${row.place}.</div>
-          <div class="res-name"><span class="dot" style="background:${color}"></span><span>${esc(p.name)}</span></div>
+        const tag = row.teamLabel
+          ? `<span class="res-team-tag" style="--tc:${row.teamColor || '#888'}">${esc(row.teamLabel)}</span>`
+          : '';
+        return `<div class="res-row ${podium} ${fmt}" style="animation-delay:${i * 60}ms">
+          <div class="res-place">${esc(row.placeLabel || `${row.place}.`)}</div>
+          <div class="res-name"><span class="dot" style="background:${color}"></span><span>${esc(p.name)}</span>${tag}</div>
           <div class="res-detail">${esc(row.detail)}</div>
           <div class="res-coins">+${row.coinsAwarded} érme</div>
         </div>`;
@@ -946,6 +955,10 @@
   let potatoData = null;
   let tugData = null;
   let bulbPunches = [];
+  let raceData = null;
+  let ghostRoundData = null;
+  let ghostRevealData = null;
+  let heistData = null;
   let introSoundCount = null;
   let startSoundCount = null;
 
@@ -962,6 +975,10 @@
     potatoData = null;
     tugData = null;
     bulbPunches = [];
+    raceData = null;
+    ghostRoundData = null;
+    ghostRevealData = null;
+    heistData = null;
     introSoundCount = null;
     startSoundCount = null;
   }
@@ -2077,6 +2094,8 @@
 
   function buildTugArena(st, mg) {
     const teams = mg.teams || {};
+    const teamNames = mg.teamNames || ['Piros csapat', 'Kék csapat'];
+    const teamColors = mg.teamColors || ['#b06a63', '#4f78a8'];
     const chips = (list) =>
       list
         .map(
@@ -2088,8 +2107,8 @@
     const right = st.players.filter((p) => teams[p.id] === 1);
     arenaEl.innerHTML = `
       <div class="tug-stage">
-        <div class="tug-team tug-left">
-          <div class="tug-team-title">Bal csapat</div>
+        <div class="tug-team tug-left" style="--tc:${teamColors[0]}">
+          <div class="tug-team-title" style="color:${teamColors[0]}">${esc(teamNames[0])}</div>
           <div class="tug-members">${chips(left)}</div>
           <div class="tug-pulls" id="tug-left-pulls">0 húzás</div>
         </div>
@@ -2100,8 +2119,8 @@
           </div>
           <div class="tug-caption">Húzd át a kötelet a saját oldaladra!</div>
         </div>
-        <div class="tug-team tug-right">
-          <div class="tug-team-title">Jobb csapat</div>
+        <div class="tug-team tug-right" style="--tc:${teamColors[1]}">
+          <div class="tug-team-title" style="color:${teamColors[1]}">${esc(teamNames[1])}</div>
           <div class="tug-members">${chips(right)}</div>
           <div class="tug-pulls" id="tug-right-pulls">0 húzás</div>
         </div>
@@ -2312,6 +2331,283 @@
     drawCountdownOverlay(ctx, W, H, now, mg.startsAt);
   }
 
+  function hostChip(p) {
+    return `<span class="race-chip"><span class="dot" style="background:${COLORS[p.colorIndex] || '#888'}"></span><span>${esc(p.name)}</span></span>`;
+  }
+
+  function buildRocketArena(st, mg) {
+    const teamNames = mg.teamNames || ['Piros csapat', 'Kék csapat'];
+    const teamColors = mg.teamColors || ['#b06a63', '#4f78a8'];
+    const target = mg.target || 100;
+    const members = (team) =>
+      st.players
+        .filter((p) => mg.teams && mg.teams[p.id] === team)
+        .map(hostChip)
+        .join('');
+    arenaEl.innerHTML = `<div class="race-stage rocket-stage">
+      ${[0, 1]
+        .map(
+          (t) => `<div class="race-team" style="--tc:${teamColors[t]}">
+          <div class="race-team-head">
+            <span class="race-team-name">${esc(teamNames[t])}</span>
+            <span class="race-team-val" id="rocket-val-${t}">0 / ${target}</span>
+          </div>
+          <div class="rocket-lane">
+            <div class="rocket-grid"></div>
+            <div class="rocket-fill" id="rocket-fill-${t}"></div>
+            <div class="rocket-ship" id="rocket-ship-${t}">🚀</div>
+            <div class="rocket-goal">CÉL</div>
+          </div>
+          <div class="race-members">${members(t)}</div>
+        </div>`
+        )
+        .join('')}
+      <div class="race-msg" id="race-center-msg">Nyomjátok a telefonotokon!</div>
+    </div>`;
+    arena = {
+      tick(now) {
+        setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
+        const d = raceData && raceData.game === 'rocket' ? raceData : null;
+        const tgt = (d && d.target) || target;
+        for (let t = 0; t < 2; t++) {
+          const val = d ? d.progress[t] || 0 : 0;
+          const pct = Math.max(0, Math.min(100, (val / tgt) * 100));
+          const fill = $(`rocket-fill-${t}`);
+          const ship = $(`rocket-ship-${t}`);
+          const lbl = $(`rocket-val-${t}`);
+          if (fill) fill.style.height = `${pct}%`;
+          if (ship) ship.style.bottom = `calc(${pct}% - 16px)`;
+          if (lbl) lbl.textContent = `${val} / ${tgt}`;
+        }
+        const msg = $('race-center-msg');
+        if (msg) {
+          if (now < mg.startsAt) msg.textContent = 'Készüljetek…';
+          else if (now > mg.startsAt + mg.duration) msg.textContent = 'Vége!';
+          else if (!d) msg.textContent = 'Nyomjátok a telefonotokon!';
+          else if (d.progress[0] === d.progress[1]) msg.textContent = 'Fej-fej mellett!';
+          else msg.textContent = `${teamNames[d.progress[0] > d.progress[1] ? 0 : 1]} vezet!`;
+        }
+      },
+    };
+  }
+
+  function buildRelayArena(st, mg) {
+    const teamNames = mg.teamNames || ['Piros csapat', 'Kék csapat'];
+    const teamColors = mg.teamColors || ['#b06a63', '#4f78a8'];
+    const target = mg.target || 24;
+    const lanes = [0, 1]
+      .map((t) => {
+        const ids =
+          (mg.teamIds && mg.teamIds[t]) ||
+          st.players.filter((p) => mg.teams && mg.teams[p.id] === t).map((p) => p.id);
+        const chips = ids
+          .map((id) => {
+            const p = st.players.find((x) => x.id === id);
+            if (!p) return '';
+            return `<span class="relay-chip" data-relay-chip="${t}:${id}"><span class="dot" style="background:${COLORS[p.colorIndex] || '#888'}"></span><span>${esc(p.name)}</span></span>`;
+          })
+          .join('');
+        return `<div class="relay-lane" style="--tc:${teamColors[t]}">
+          <div class="relay-head">
+            <span class="relay-team-name">${esc(teamNames[t])}</span>
+            <span class="relay-val" id="relay-val-${t}">0 / ${target}</span>
+          </div>
+          <div class="relay-track">
+            <div class="relay-leg-line"></div>
+            <div class="relay-runner" id="relay-runner-${t}">
+              <span class="relay-runner-name" id="relay-runner-name-${t}"></span>
+              <span class="relay-runner-dot"></span>
+            </div>
+            <div class="relay-finish">CÉL</div>
+          </div>
+          <div class="relay-members">${chips}</div>
+        </div>`;
+      })
+      .join('');
+    arenaEl.innerHTML = `<div class="relay-stage">${lanes}<div class="race-msg" id="race-center-msg">Csak az aktív futó nyomhat a telefonján!</div></div>`;
+    arena = {
+      tick(now) {
+        setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
+        const d = raceData && raceData.game === 'relay' ? raceData : null;
+        const tgt = (d && d.target) || target;
+        for (let t = 0; t < 2; t++) {
+          const prog = d ? d.progress[t] || 0 : 0;
+          const pct = Math.max(0, Math.min(100, (prog / tgt) * 100));
+          const val = $(`relay-val-${t}`);
+          const runner = $(`relay-runner-${t}`);
+          const nameEl = $(`relay-runner-name-${t}`);
+          if (val) val.textContent = `${prog} / ${tgt}`;
+          if (runner) runner.style.left = `${4 + pct * 0.9}%`;
+          const activeId = d && d.active ? d.active[t] : null;
+          const activeP = activeId ? st.players.find((p) => p.id === activeId) : null;
+          if (nameEl) nameEl.textContent = activeP ? activeP.name : prog >= tgt ? 'CÉL!' : '';
+          arenaEl.querySelectorAll(`[data-relay-chip^="${t}:"]`).forEach((el) => {
+            el.classList.toggle('active', !!activeId && el.dataset.relayChip === `${t}:${activeId}`);
+          });
+        }
+        const msg = $('race-center-msg');
+        if (msg) {
+          if (now < mg.startsAt) msg.textContent = 'Készüljetek…';
+          else if (now > mg.startsAt + mg.duration) msg.textContent = 'Vége!';
+          else msg.textContent = 'Csak az aktív futó nyomhat a telefonján!';
+        }
+      },
+    };
+  }
+
+  function ghostRoomsList(mg) {
+    return (
+      mg.rooms ||
+      Array.from({ length: mg.roomsCount || 3 }, (_, i) => ({
+        id: i,
+        name: `${i + 1}. szoba`,
+        color: '#6f8aa8',
+      }))
+    );
+  }
+
+  function buildGhostArena(st, mg) {
+    const solo = st.players.find((p) => p.id === mg.soloId);
+    const hunters = st.players.filter((p) => p.id !== mg.soloId);
+    arenaEl.innerHTML = `<div class="ghost-stage">
+      <div class="ghost-roles">
+        <div class="ghost-role" style="--tc:${mg.soloColor || '#b07d95'}">
+          <span class="ghost-role-label">${esc(mg.soloRole || 'Szellem')}</span>
+          <span class="ghost-role-members">${solo ? hostChip(solo) : ''}</span>
+        </div>
+        <div class="ghost-score"><span id="ghost-score-solo">0</span><span class="ghost-score-sep">–</span><span id="ghost-score-hunters">0</span></div>
+        <div class="ghost-role hunters" style="--tc:${mg.hunterColor || '#5f8a7a'}">
+          <span class="ghost-role-label">${esc(mg.hunterRole || 'Szellemvadászok')}</span>
+          <span class="ghost-role-members">${hunters.map(hostChip).join('')}</span>
+        </div>
+      </div>
+      <div class="ghost-round-label" id="ghost-round-label">1 / ${mg.totalRounds || 5}. kör</div>
+      <div class="ghost-rooms" id="ghost-rooms"></div>
+      <div class="ghost-caption" id="ghost-caption">Készülj…</div>
+    </div>`;
+    arena = {
+      tick(now) {
+        const r = ghostRoundData;
+        const rv = ghostRevealData;
+        if (!r) {
+          $('mg-timer-text').textContent = now < mg.startsAt ? `Készülj… ${Math.max(0, (mg.startsAt - now) / 1000).toFixed(1)}` : 'Készülj…';
+          $('mg-timer-fill').style.width = '100%';
+          $('mg-timer-fill').style.background = '#facc15';
+          return;
+        }
+        if (rv && rv.round === r.round) {
+          $('mg-timer-text').textContent = r.round >= (mg.totalRounds || 5) ? 'Vége…' : 'Következő kör…';
+          $('mg-timer-fill').style.width = '0%';
+          $('mg-timer-fill').style.background = '#facc15';
+        } else if (now <= r.endsAt) {
+          setMGTimer(now, r.startsAt, r.endsAt);
+        } else {
+          $('mg-timer-text').textContent = 'Felfedés…';
+          $('mg-timer-fill').style.width = '0%';
+          $('mg-timer-fill').style.background = '#facc15';
+        }
+      },
+    };
+    updateGhostArena(st, mg);
+  }
+
+  function updateGhostArena(st, mg) {
+    const roomsEl = $('ghost-rooms');
+    const roundLbl = $('ghost-round-label');
+    const cap = $('ghost-caption');
+    if (roundLbl) {
+      const rn = ghostRoundData ? ghostRoundData.round : 1;
+      roundLbl.textContent = `${ghostRoundData ? rn : 1} / ${(ghostRoundData && ghostRoundData.totalRounds) || mg.totalRounds || 5}. kör`;
+    }
+    if (!roomsEl) return;
+    const rd = ghostRoundData;
+    const rv = ghostRevealData && rd && ghostRevealData.round === rd.round ? ghostRevealData : null;
+    const roomsList = ghostRoomsList(mg);
+    roomsEl.innerHTML = roomsList
+      .map((room) => {
+        const hitters = rv
+          ? st.players.filter((p) => p.id !== mg.soloId && rv.picks && rv.picks[p.id] === room.id)
+          : [];
+        const ghostHere = !!rv && rv.ghostRoom === room.id;
+        let mark = rd || rv ? '?' : '';
+        if (rv) mark = ghostHere ? '👻' : '';
+        let sub = '';
+        if (rv && ghostHere) {
+          sub = hitters.length
+            ? `<span class="ghost-found-tag caught">megtalálták</span>`
+            : `<span class="ghost-found-tag escaped">megúszta</span>`;
+        } else if (hitters.length) {
+          sub = hitters.map((p) => `<span class="ghost-hitter-dot" style="background:${COLORS[p.colorIndex] || '#888'}">${esc((p.name[0] || '?').toUpperCase())}</span>`).join('');
+        }
+        if (rv && hitters.length && ghostHere) {
+          sub += hitters.map((p) => `<span class="ghost-hitter-dot" style="background:${COLORS[p.colorIndex] || '#888'}">${esc((p.name[0] || '?').toUpperCase())}</span>`).join('');
+        }
+        return `<div class="ghost-room ${ghostHere ? 'ghost-here' : ''} ${rv && hitters.length ? 'caught-room' : ''}" style="--rc:${room.color}">
+          <div class="ghost-door"><span class="ghost-door-num">${room.id + 1}</span><span class="ghost-door-mark">${mark}</span></div>
+          <div class="ghost-room-hitters">${sub}</div>
+        </div>`;
+      })
+      .join('');
+    if (cap) {
+      if (rv) cap.textContent = rv.escaped ? 'A Szellem megúszta ezt a kört!' : `Megtalálták! ${rv.foundBy.length} vadász rátalált a Szellemre.`;
+      else if (rd) cap.textContent = 'A Szellem szobát választ, a Vadászok keresik…';
+      else cap.textContent = 'Készülj…';
+    }
+    const sEl = $('ghost-score-solo');
+    const hEl = $('ghost-score-hunters');
+    if (sEl && hEl) {
+      sEl.textContent = String(rv ? rv.soloEscapes : 0);
+      hEl.textContent = String(rv ? rv.hunterFinds : 0);
+    }
+  }
+
+  function buildHeistArena(st, mg) {
+    const soloP = st.players.find((p) => p.id === mg.soloId);
+    const hunters = st.players.filter((p) => p.id !== mg.soloId);
+    const target = mg.target || 42;
+    arenaEl.innerHTML = `<div class="heist-stage">
+      <div class="heist-side solo" style="--tc:${mg.soloColor || '#c99a5b'}">
+        <div class="heist-role">${esc(mg.soloRole || 'Tolvaj')}</div>
+        <div class="heist-player">${soloP ? hostChip(soloP) : ''}</div>
+        <div class="heist-bar"><div class="heist-fill" id="heist-solo-fill"></div></div>
+        <div class="heist-val" id="heist-solo-val">0 / ${target}</div>
+      </div>
+      <div class="heist-vs">VS</div>
+      <div class="heist-side hunters" style="--tc:${mg.hunterColor || '#4f78a8'}">
+        <div class="heist-role">${esc(mg.hunterRole || 'Őrök')}</div>
+        <div class="heist-player">${hunters.map(hostChip).join('')}</div>
+        <div class="heist-bar"><div class="heist-fill" id="heist-gang-fill"></div></div>
+        <div class="heist-val" id="heist-gang-val">0 / ${target}</div>
+      </div>
+      <div class="heist-caption" id="heist-caption">Készülj…</div>
+    </div>`;
+    arena = {
+      tick(now) {
+        setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
+        const d = heistData;
+        const tgt = (d && d.target) || target;
+        const s = d ? d.soloProgress : 0;
+        const g = d ? d.gangProgress : 0;
+        const sf = $('heist-solo-fill');
+        const gf = $('heist-gang-fill');
+        const sv = $('heist-solo-val');
+        const gv = $('heist-gang-val');
+        if (sf) sf.style.width = `${Math.min(100, (s / tgt) * 100)}%`;
+        if (gf) gf.style.width = `${Math.min(100, (g / tgt) * 100)}%`;
+        if (sv) sv.textContent = `${Math.floor(s)} / ${tgt}`;
+        if (gv) gv.textContent = `${Math.floor(g)} / ${tgt}`;
+        const cap = $('heist-caption');
+        if (cap) {
+          if (now < mg.startsAt) cap.textContent = 'Készüljetek…';
+          else if (now > mg.startsAt + mg.duration) cap.textContent = 'Vége!';
+          else if (s > g) cap.textContent = 'A Tolvaj jár előrébb!';
+          else if (g > s) cap.textContent = 'Az Őrök közelednek a riasztáshoz!';
+          else cap.textContent = 'Fej-fej mellett!';
+        }
+      },
+    };
+  }
+
   function buildArenaFor(st, mg) {
     if (mg.type === 'mash') buildMashArena(st, mg);
     else if (mg.type === 'timing') buildTimingArena(st, mg);
@@ -2329,11 +2625,16 @@
     else if (mg.type === 'bag') buildBagArena(st, mg);
     else if (mg.type === 'tug') buildTugArena(st, mg);
     else if (mg.type === 'bulb') buildBulbArena(st, mg);
+    else if (mg.type === 'rocket') buildRocketArena(st, mg);
+    else if (mg.type === 'relay') buildRelayArena(st, mg);
+    else if (mg.type === 'ghost') buildGhostArena(st, mg);
+    else if (mg.type === 'heist') buildHeistArena(st, mg);
   }
 
   function renderMinigame(st) {
     const mg = st.minigame;
-    $('mg-name').textContent = mg.name;
+    const fmt = mg.format && mg.format !== 'ffa' ? ` · ${mg.formatLabel || (mg.format === 'team' ? 'Csapat vs csapat' : '1 mindenki ellen')}` : '';
+    $('mg-name').textContent = `${mg.name}${fmt}`;
     if (mg.intro) {
       if (mgKey !== null || arena || arenaEl.firstChild) {
         clearArena();
@@ -2341,6 +2642,8 @@
         resetMgEvents();
       }
       $('mg-intro').classList.remove('hidden');
+      const il = $('mg-intro-label');
+      if (il) il.textContent = mg.formatLabel ? `Következik · ${mg.formatLabel}` : 'Következik';
       $('mg-intro-name').textContent = mg.name;
       $('mg-intro-desc').textContent = mg.desc;
       $('mg-timer-text').textContent = '';
@@ -2448,6 +2751,35 @@
   socket.on('mg:tug', (d) => {
     syncClock(d.serverNow);
     tugData = d;
+  });
+
+  socket.on('mg:race', (d) => {
+    syncClock(d.serverNow);
+    raceData = d;
+  });
+
+  socket.on('mg:ghostRound', (d) => {
+    syncClock(d.serverNow);
+    ghostRoundData = d;
+    ghostRevealData = null;
+    if (mgKey && mgKey.startsWith('ghost:') && state) {
+      updateGhostArena(state, state.minigame);
+      sfx('beep');
+    }
+  });
+
+  socket.on('mg:ghostReveal', (d) => {
+    syncClock(d.serverNow);
+    ghostRevealData = d;
+    if (mgKey && mgKey.startsWith('ghost:') && state) {
+      updateGhostArena(state, state.minigame);
+      sfx('click');
+    }
+  });
+
+  socket.on('mg:heist', (d) => {
+    syncClock(d.serverNow);
+    heistData = d;
   });
 
   socket.on('mg:bulb', (d) => {

@@ -2378,3 +2378,330 @@ body.player {
   color: #fb923c;
   text-shadow: 0 0 26px rgba(251, 146, 60, 0.8);
 }
+
+/* ---------- non-FFA formatting & results ---------- */
+
+.mg-intro-format {
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mg-intro-format.team {
+  color: #ffd0c8;
+  border-color: rgba(176, 106, 99, 0.65);
+  background: rgba(176, 106, 99, 0.18);
+}
+
+.mg-intro-format.solo {
+  color: #e2d2ff;
+  border-color: rgba(176, 125, 149, 0.65);
+  background: rgba(176, 125, 149, 0.18);
+}
+
+.res-item-team {
+  font-size: 10.5px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-left: 4px;
+  white-space: nowrap;
+}
+
+.res-outcome {
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffd88a;
+  max-width: 340px;
+  line-height: 1.35;
+}
+
+.res-place-big.lose {
+  background: linear-gradient(100deg, #c9d2ec, #8892b4);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.res-place-big.tie {
+  background: linear-gradient(100deg, #fff3c4, #cbd5e1);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------- race phones (rocket / relay) ---------- */
+
+.race-phone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  text-align: center;
+}
+
+.race-phone-team {
+  font-size: 24px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--tc, #ffcb3d);
+}
+
+.race-phone-bar {
+  width: 100%;
+  height: 26px;
+  border-radius: 999px;
+  background: rgba(5, 9, 25, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.race-phone-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tc) 65%, #ffffff 10%), var(--tc));
+  transition: width 0.08s linear;
+}
+
+.race-phone-val {
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-tap-btn {
+  width: min(72vw, 290px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  font-size: clamp(28px, 8vw, 42px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+  border: 0;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--tc) 70%, #ffffff 28%), color-mix(in srgb, var(--tc) 78%, #000000 22%));
+  box-shadow: 0 14px 40px color-mix(in srgb, var(--tc) 45%, transparent), inset 0 -10px 0 rgba(0, 0, 0, 0.2);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.race-tap-btn:active {
+  transform: scale(0.97);
+  filter: brightness(1.15);
+}
+
+.race-tap-btn:disabled {
+  opacity: 0.45;
+  filter: grayscale(0.3);
+  box-shadow: none;
+}
+
+.race-phone-count {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.relay-phone-status {
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffffff;
+  min-height: 1.4em;
+}
+
+/* ---------- ghost phone ---------- */
+
+.ghost-phone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  text-align: center;
+}
+
+.ghost-phone-role {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tc, #b07d95);
+  border: 1px solid color-mix(in srgb, var(--tc, #b07d95) 60%, transparent);
+  background: color-mix(in srgb, var(--tc, #b07d95) 18%, transparent);
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+
+.ghost-phone-head {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 14px;
+  font-weight: 900;
+  color: var(--muted);
+}
+
+.ghost-phone-prompt {
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+  min-height: 1.3em;
+}
+
+.ghost-phone-grid {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+
+.ghost-room-btn {
+  border-radius: 16px;
+  border: 2px solid color-mix(in srgb, var(--rc) 65%, #ffffff 10%);
+  background: linear-gradient(170deg, color-mix(in srgb, var(--rc) 70%, #ffffff 4%), color-mix(in srgb, var(--rc) 50%, #070b1e 50%));
+  color: #ffffff;
+  padding: 18px 6px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.ghost-room-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ghost-room-btn:not(:disabled):active {
+  transform: scale(0.96);
+}
+
+.ghost-room-btn-num {
+  font-size: 30px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.ghost-room-btn-name {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+.ghost-room-btn.chosen {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);
+  opacity: 1;
+}
+
+.ghost-room-btn.ghost {
+  box-shadow: 0 0 24px rgba(210, 170, 240, 0.55);
+  opacity: 1;
+}
+
+.ghost-room-btn.correct {
+  border-color: #7de8bd;
+}
+
+.ghost-room-btn.wrong {
+  border-color: #ff8a96;
+}
+
+.ghost-phone-feedback {
+  font-size: 15px;
+  font-weight: 800;
+  color: #dfe6ff;
+  min-height: 2.6em;
+  max-width: 340px;
+  line-height: 1.35;
+}
+
+/* ---------- heist phone ---------- */
+
+.heist-phone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  text-align: center;
+}
+
+.heist-phone-role {
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tc, #c99a5b);
+  border: 1px solid color-mix(in srgb, var(--tc, #c99a5b) 60%, transparent);
+  background: color-mix(in srgb, var(--tc, #c99a5b) 18%, transparent);
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+
+.heist-phone-bars {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.heist-phone-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.heist-phone-bar-row > span {
+  width: 76px;
+  text-align: left;
+}
+
+.heist-phone-bar-row > b {
+  width: 26px;
+  text-align: right;
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.heist-phone-bar {
+  flex: 1;
+  height: 18px;
+  border-radius: 999px;
+  background: rgba(5, 9, 25, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.heist-phone-bar > div {
+  height: 100%;
+  width: 0%;
+  transition: width 0.08s linear;
+  background: #c99a5b;
+}
+
+.heist-phone-bar.alert > div {
+  background: #4f78a8;
+}
