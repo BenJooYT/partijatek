@@ -22,13 +22,26 @@
         <div id="room-code" class="code">----</div>
         <div class="join-url-label">Telefonos csatlakozás:</div>
         <div id="join-url" class="join-url">https://…/play</div>
-        <div class="qr-wrap">
-          <img id="qr-img" class="qr-img" alt="QR kód a telefonos csatlakozáshoz">
-          <div class="qr-caption">Szkenneld be a telefonoddal!</div>
+        <div class="qr-row">
+          <div id="trust-block" class="qr-block">
+            <div class="qr-step">1. Tanúsítvány</div>
+            <div class="qr-wrap">
+              <img id="qr-trust-img" class="qr-img qr-img-trust" alt="QR kód a tanúsítvány telepítéséhez">
+              <div class="qr-caption">csak első alkalommal</div>
+            </div>
+          </div>
+          <div class="qr-block">
+            <div class="qr-step">2. Játék</div>
+            <div class="qr-wrap">
+              <img id="qr-img" class="qr-img" alt="QR kód a telefonos csatlakozáshoz">
+              <div class="qr-caption">Szkenneld be a telefonoddal!</div>
+            </div>
+          </div>
         </div>
+        <a id="trust-url" class="trust-url hidden" href="#" target="_blank" rel="noopener"></a>
       </div>
       <div class="card players-card">
-        <div class="card-title">Játékosok <span id="player-count" class="pill">0 / 8</span></div>
+        <div class="card-title">Játékosok <span id="player-count" class="pill">0 / 12</span></div>
         <div id="lobby-players" class="lobby-players"></div>
         <div class="lobby-controls">
           <div class="rounds-row">
@@ -40,8 +53,8 @@
       </div>
     </div>
     <div class="howto">
-      <div><b>1.</b> Nyisd meg a telefonod Chrome böngészőjében a fenti címet</div>
-      <div><b>2.</b> Fogadd el a tanúsítvány figyelmeztetést (Speciális → Tovább)</div>
+      <div><b>1.</b> Telefonon először (csak egyszer): szkenneld be a bal oldali QR-t, és telepítsd a tanúsítványt</div>
+      <div><b>2.</b> Utána a jobb oldali QR-rel nyisd meg a játékot – már figyelmeztetés nélkül</div>
       <div><b>3.</b> Írd be a szobakódot, válassz színt és nevet</div>
     </div>
   </section>

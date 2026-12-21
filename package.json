@@ -1,6 +1,6 @@
 {
   "name": "partijatek",
-  "version": "1.15.0",
+  "version": "1.16.0",
   "private": true,
   "description": "PartiM\u00e1nia \u2013 LAN party game, TV + phones (Hungarian)",
   "main": "server.js",
@@ -8,8 +8,8 @@
     "start": "node server.js"
   },
   "dependencies": {
+    "node-forge": "^1.4.5",
     "qrcode": "^1.5.4",
-    "selfsigned": "^2.4.1",
     "socket.io": "^4.8.1",
     "yauzl": "^3.4.0"
   }

@@ -10,12 +10,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.15.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.15.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.15.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.15.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.15.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.15.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.16.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.16.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.16.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.16.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.16.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.16.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -50,14 +50,22 @@ A szerver induláskor ellenőrzi a GitHub legfrissebb kiadását (`BenJooYT/part
 - Kikapcsolás: `PARTIJATEK_NO_UPDATE=1` környezeti változóval.
 - Fejlesztői git-példányból (`.git` mappa) indítva az automatikus frissítés nem fut.
 
-### Tanúsítvány figyelmeztetés (egyszeri)
+### Tanúsítvány (első alkalommal, egyszeri)
 
-A szerver saját, önaláírt HTTPS tanúsítványt használ, hogy a telefonok mozgásérzékelője (giroszkóp) működjön – a Chrome csak HTTPS-en engedi. Első megnyitáskor minden eszközön:
+A szerver HTTPS-t használ, hogy a telefonok mozgásérzékelője (giroszkóp) működjön – a Chrome csak HTTPS-en engedi. A tanúsítvány egy helyi gyökér-tanúsítvánnyal (**PartiMania Local CA**) van aláírva; ha ezt az eszközön egyszer megbízhatónak jelölöd, a böngésző **többé nem ír ki tanúsítvány-figyelmeztetést**.
 
-1. Kattints a **Speciális / Haladó** lehetőségre
-2. Válaszd a **Tovább a(z) oldalra (nem biztonságos)** gombot
+A legegyszerűbb telepítés telefonon / TV-n:
 
-A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változásakor automatikusan újragenerálódik.
+1. A TV-s lobbyban olvasd be az **„1. Tanúsítvány”** QR-kódot (vagy nyisd meg a szerver által kiírt `http://<szerver-ip>:3001/trust` címet). Ez az oldal sima HTTP-n fut, tehát még figyelmeztetés nélkül nyílik meg.
+2. Nyomd meg a **Tanúsítvány letöltése** gombot, és kövesd az oldalon megjelenő, eszközre szabott lépéseket:
+   - **Android:** Beállítások → Biztonság → Titkosítás és hitelesítő adatok → Tanúsítvány telepítése → CA-tanúsítvány → a letöltött `partijatek-ca.crt` kiválasztása.
+   - **iPhone / iPad:** Safari letölti a profilt → Beállítások → Letöltött profil → Telepítés → majd Általános → Névjegy → Tanúsítványok megbízhatósági beállításai → teljes megbízhatóság bekapcsolása.
+   - **Windows:** futtasd a csomagban lévő `trust-ca.bat` fájlt (vagy dupla klikk a `certs\ca.crt` fájlra → telepítés a Megbízható legfelső szintű hitelesítésszolgáltatók közé).
+   - **macOS:** futtasd a `./trust-ca.sh` szkriptet, vagy Kulcsfőzés → Rendszer → a „PartiMania Local CA” beállítása „Mindig megbízható”-ra.
+   - **Linux / Chrome:** futtasd a `./trust-ca.sh` szkriptet (`certutil` / `libnss3-tools` szükséges).
+3. Utána nyomd meg a **Játék megnyitása** gombot, vagy olvasd be a lobby **„2. Játék”** QR-kódját – az `https://<szerver-ip>:3000/play` oldal már figyelmeztetés nélkül töltődik be.
+
+A TV/PC böngészőjén is érdemes egyszer telepíteni a CA-t (`trust-ca.bat` / `trust-ca.sh`), hogy a házigazda oldal is figyelmeztetés nélkül nyíljon. A tanúsítványok a `certs/` mappában vannak (`ca.pem` / `ca.crt` a helyi CA, `cert.pem` / `key.pem` a kiszolgáló tanúsítványa). A kiszolgáló tanúsítványa 397 napos, a helyi IP-cím változásakor vagy lejárat előtt automatikusan újragenerálódik; a régi, önállóan aláírt tanúsítvány első indításkor automatikusan lecserélődik. A tanúsítvány-oldal portja alapból `PORT + 1` (3001), a `TRUST_PORT` környezeti változóval módosítható (`TRUST_PORT=0` kikapcsolja).
 
 ## Játékmenet
 
@@ -139,7 +147,8 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 
 ## Fájlok
 
-- `server.js` – HTTPS szerver, szobák, Socket.IO események
+- `server.js` – HTTPS szerver (helyi CA-val aláírt tanúsítvánnyal és a tanúsítvány-telepítő oldallal), szobák, Socket.IO események
+- `trust-ca.sh`, `trust-ca.bat` – a helyi PartiMania Local CA megbízhatóvá tétele a házigazda gépén (macOS / Linux, illetve Windows)
 - `game.js` – szoba-/körlogika, 107 mezős elágazó pálya (három hosszú, kifelé kanyarodó, saját témájú kalandúttal), mezőgimmickek (csapda, csere, cső, eseménykártyák), szerencsekártyák, tárgyak, bolt, párbaj, pontozás
 - `public/board-scene.js`, `board-scene.css` – a többvilágú pályavilág (Csillagfény-erdő fő sziget + Fagyos csúcs, Sivatagi karaván és Parázs szurdok elágazó világok; görbe ösvények, tavak, épületek, díszletek és animációk) generálása; ugyanezt használja a TV és az előnézeti térkép
 - `minigames.js` – a huszonegy minijáték szerveroldali logikája (mindenki mindenki ellen, csapat vs csapat és 1 mindenki ellen formátumokkal; a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)

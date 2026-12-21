@@ -17,6 +17,7 @@
   let state = null;
   let clockOffset = 0;
   let serverPlayUrl = '';
+  let serverTrustUrl = null;
   let lastLobbyCount = -1;
   let lastLogSoundId = 0;
 
@@ -178,6 +179,7 @@
     socket.emit('host:create', {}, (res) => {
       if (!res || !res.ok) return;
       if (res.playUrl) serverPlayUrl = res.playUrl;
+      if ('trustUrl' in res) serverTrustUrl = res.trustUrl || '';
       sessionStorage.setItem('pm_host_code', res.code);
       sessionStorage.setItem('pm_host_token', res.hostToken);
       if (state && state.phase === 'lobby') renderLobby(state);
@@ -186,6 +188,21 @@
 
   function getJoinUrl() {
     return serverPlayUrl || `${location.origin}/play`;
+  }
+
+  function getTrustUrl() {
+    if (serverTrustUrl !== null) return serverTrustUrl;
+    try {
+      const u = new URL(getJoinUrl());
+      if (u.protocol !== 'https:') return '';
+      u.protocol = 'http:';
+      u.port = String(Number(u.port || 443) + 1);
+      u.pathname = '/trust';
+      u.search = '';
+      return u.toString();
+    } catch (_) {
+      return '';
+    }
   }
 
   socket.on('connect', () => {
@@ -201,6 +218,7 @@
           return;
         }
         if (res.playUrl) serverPlayUrl = res.playUrl;
+        if ('trustUrl' in res) serverTrustUrl = res.trustUrl || '';
         if (state && state.phase === 'lobby') renderLobby(state);
       });
     } else {
@@ -821,7 +839,23 @@
       qrImg.dataset.url = joinUrl;
       qrImg.src = `/qr.svg?text=${encodeURIComponent(joinUrl)}`;
     }
-    $('player-count').textContent = `${st.players.length} / 8`;
+    const trustUrl = getTrustUrl();
+    const trustBlock = $('trust-block');
+    const trustImg = $('qr-trust-img');
+    const trustLink = $('trust-url');
+    if (trustBlock) trustBlock.classList.toggle('hidden', !trustUrl);
+    if (trustLink) {
+      trustLink.classList.toggle('hidden', !trustUrl);
+      if (trustUrl) {
+        trustLink.textContent = trustUrl;
+        trustLink.href = trustUrl;
+      }
+    }
+    if (trustUrl && trustImg && trustImg.dataset.url !== trustUrl) {
+      trustImg.dataset.url = trustUrl;
+      trustImg.src = `/qr.svg?text=${encodeURIComponent(trustUrl)}`;
+    }
+    $('player-count').textContent = `${st.players.length} / ${st.maxPlayers || 12}`;
     const lp = $('lobby-players');
     if (!st.players.length) {
       setHTML(lp, '<div class="lobby-empty">Még nincs játékos. Csatlakozz telefonnal a fenti címen!</div>');
@@ -849,7 +883,7 @@
     const startBtn = $('start-btn');
     startBtn.disabled = active < 2;
     startBtn.textContent =
-      active < 2 ? `Legalább 2 játékos kell (${active}/8)` : `Indítás – ${active} játékos`;
+      active < 2 ? `Legalább 2 játékos kell (${active}/${st.maxPlayers || 12})` : `Indítás – ${active} játékos`;
   }
 
   function renderBoard(st) {

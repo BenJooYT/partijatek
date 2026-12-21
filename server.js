@@ -1,21 +1,27 @@
 'use strict';
 
 const https = require('https');
+const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const forge = require('node-forge');
 const { Server } = require('socket.io');
-const selfsigned = require('selfsigned');
 const QRCode = require('qrcode');
 const { Room } = require('./game');
 const { runStartupUpdate } = require('./updater');
 const pkg = require('./package.json');
 
 const PORT = Number(process.env.PORT) || 3000;
+const TRUST_PORT =
+  process.env.TRUST_PORT === '0' ? 0 : Number(process.env.TRUST_PORT) || (PORT < 65535 ? PORT + 1 : 0);
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const CERT_DIR = path.join(__dirname, 'certs');
 const ROOM_KEEP_MS = 10 * 60 * 1000;
+const CA_VERSION = 3;
+const LEAF_DAYS = 397;
+let certBundle = null;
 
 function getLocalIPs() {
   const out = [];
@@ -34,45 +40,351 @@ function isIP(s) {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(s);
 }
 
+function buildSans(ips) {
+  const host = String(os.hostname() || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9.-]/g, '');
+  const sans = ['localhost', '127.0.0.1', 'partijatek.local'];
+  if (host && host !== 'localhost' && !sans.includes(host)) sans.push(host);
+  if (host && host !== 'localhost' && !host.endsWith('.local') && !sans.includes(host + '.local')) {
+    sans.push(host + '.local');
+  }
+  for (const ip of [...ips].sort()) if (!sans.includes(ip)) sans.push(ip);
+  return sans;
+}
+
+function writeCertFile(filePath, data, mode) {
+  fs.writeFileSync(filePath, data, { mode });
+  try {
+    fs.chmodSync(filePath, mode);
+  } catch (_) {
+    // Windows may ignore POSIX modes
+  }
+}
+
+function readTextFile(filePath) {
+  try {
+    return fs.readFileSync(filePath, 'utf8');
+  } catch (_) {
+    return '';
+  }
+}
+
+function parseCert(pem) {
+  try {
+    return new crypto.X509Certificate(pem);
+  } catch (_) {
+    return null;
+  }
+}
+
+function randomSerial() {
+  return '01' + forge.util.bytesToHex(forge.random.getBytesSync(15));
+}
+
+function createCA() {
+  const keys = forge.pki.rsa.generateKeyPair(2048);
+  const cert = forge.pki.createCertificate();
+  cert.publicKey = keys.publicKey;
+  cert.serialNumber = randomSerial();
+  cert.validity.notBefore = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  cert.validity.notAfter = new Date();
+  cert.validity.notAfter.setFullYear(cert.validity.notAfter.getFullYear() + 10);
+  const attrs = [
+    { name: 'commonName', value: 'PartiMania Local CA' },
+    { name: 'organizationName', value: 'PartiMania' },
+    { shortName: 'OU', value: 'Local LAN CA' },
+  ];
+  cert.setSubject(attrs);
+  cert.setIssuer(attrs);
+  cert.setExtensions([
+    { name: 'basicConstraints', cA: true, critical: true, pathLenConstraint: 0 },
+    { name: 'keyUsage', keyCertSign: true, cRLSign: true, digitalSignature: true, critical: true },
+    { name: 'subjectKeyIdentifier' },
+  ]);
+  cert.sign(keys.privateKey, forge.md.sha256.create());
+  return {
+    certPem: forge.pki.certificateToPem(cert),
+    keyPem: forge.pki.privateKeyToPem(keys.privateKey),
+  };
+}
+
+function createLeaf(caCertPem, caKeyPem, sans) {
+  const caCert = forge.pki.certificateFromPem(caCertPem);
+  const caKey = forge.pki.privateKeyFromPem(caKeyPem);
+  const keys = forge.pki.rsa.generateKeyPair(2048);
+  const cert = forge.pki.createCertificate();
+  cert.publicKey = keys.publicKey;
+  cert.serialNumber = randomSerial();
+  const now = new Date();
+  cert.validity.notBefore = new Date(now.getTime() - 60 * 60 * 1000);
+  cert.validity.notAfter = new Date(now.getTime() + LEAF_DAYS * 24 * 60 * 60 * 1000);
+  cert.setSubject([
+    { name: 'commonName', value: 'PartiMania Local Server' },
+    { name: 'organizationName', value: 'PartiMania' },
+  ]);
+  cert.setIssuer(caCert.subject.attributes);
+  cert.setExtensions([
+    { name: 'basicConstraints', cA: false, critical: true },
+    { name: 'keyUsage', digitalSignature: true, keyEncipherment: true, critical: true },
+    { name: 'extKeyUsage', serverAuth: true },
+    {
+      name: 'subjectAltName',
+      altNames: sans.map((v) => (isIP(v) ? { type: 7, ip: v } : { type: 2, value: v })),
+    },
+    { name: 'subjectKeyIdentifier' },
+  ]);
+  cert.sign(caKey, forge.md.sha256.create());
+  return {
+    certPem: forge.pki.certificateToPem(cert),
+    keyPem: forge.pki.privateKeyToPem(keys.privateKey),
+  };
+}
+
+function leafIsUsable(certPem, caCertPem, minDays) {
+  const leaf = parseCert(certPem);
+  const ca = parseCert(caCertPem);
+  if (!leaf || !ca) return false;
+  try {
+    if (!leaf.checkIssued(ca) || !leaf.verify(ca.publicKey)) return false;
+  } catch (_) {
+    return false;
+  }
+  const now = Date.now();
+  if (new Date(leaf.validFrom).getTime() > now + 24 * 60 * 60 * 1000) return false;
+  return new Date(leaf.validTo).getTime() > now + minDays * 24 * 60 * 60 * 1000;
+}
+
 function loadOrCreateCert(ips) {
-  const sans = ['localhost', '127.0.0.1', ...ips];
+  const sans = buildSans(ips);
+  fs.mkdirSync(CERT_DIR, { recursive: true });
   const metaPath = path.join(CERT_DIR, 'meta.json');
+  const caCertPath = path.join(CERT_DIR, 'ca.pem');
+  const caCrtPath = path.join(CERT_DIR, 'ca.crt');
+  const caKeyPath = path.join(CERT_DIR, 'ca-key.pem');
   const certPath = path.join(CERT_DIR, 'cert.pem');
   const keyPath = path.join(CERT_DIR, 'key.pem');
+
+  let meta = {};
   try {
-    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-    if (
-      JSON.stringify(meta.sans) === JSON.stringify(sans) &&
-      fs.existsSync(certPath) &&
-      fs.existsSync(keyPath)
-    ) {
-      return {
-        cert: fs.readFileSync(certPath),
-        key: fs.readFileSync(keyPath),
-      };
-    }
+    meta = JSON.parse(readTextFile(metaPath) || '{}');
   } catch (_) {
-    // regenerate below
+    meta = {};
   }
-  fs.mkdirSync(CERT_DIR, { recursive: true });
-  const pems = selfsigned.generate(
-    [{ name: 'commonName', value: 'partijatek.local' }],
-    {
-      days: 3650,
-      keySize: 2048,
-      algorithm: 'sha256',
-      extensions: [
-        {
-          name: 'subjectAltName',
-          altNames: sans.map((v) => (isIP(v) ? { type: 7, ip: v } : { type: 2, value: v })),
-        },
-      ],
-    }
+
+  let caCertPem = readTextFile(caCertPath);
+  let caKeyPem = readTextFile(caKeyPath);
+  let caCert = caCertPem ? parseCert(caCertPem) : null;
+  const caUsable =
+    meta.caVersion === CA_VERSION &&
+    caCert &&
+    caCert.ca &&
+    caCert.subject.includes('PartiMania Local CA') &&
+    caKeyPem &&
+    new Date(caCert.validTo).getTime() > Date.now() + 60 * 24 * 60 * 60 * 1000;
+  if (!caUsable) {
+    const ca = createCA();
+    caCertPem = ca.certPem;
+    caKeyPem = ca.keyPem;
+    writeCertFile(caCertPath, caCertPem, 0o644);
+    writeCertFile(caCrtPath, caCertPem, 0o644);
+    writeCertFile(caKeyPath, caKeyPem, 0o600);
+    meta = { caVersion: CA_VERSION };
+  } else if (readTextFile(caCrtPath) !== caCertPem) {
+    writeCertFile(caCrtPath, caCertPem, 0o644);
+  }
+
+  const caFingerprint = parseCert(caCertPem).fingerprint256;
+  let certPem = readTextFile(certPath);
+  let keyPem = readTextFile(keyPath);
+  const leafUsable =
+    meta.version === 2 &&
+    meta.caFingerprint === caFingerprint &&
+    JSON.stringify(meta.sans || []) === JSON.stringify(sans) &&
+    certPem &&
+    keyPem &&
+    leafIsUsable(certPem, caCertPem, 14);
+  if (!leafUsable) {
+    const leaf = createLeaf(caCertPem, caKeyPem, sans);
+    certPem = leaf.certPem;
+    keyPem = leaf.keyPem;
+    writeCertFile(certPath, certPem, 0o644);
+    writeCertFile(keyPath, keyPem, 0o600);
+  }
+
+  const leafCert = parseCert(certPem);
+  writeCertFile(
+    metaPath,
+    JSON.stringify(
+      {
+        version: 2,
+        caVersion: CA_VERSION,
+        caFingerprint,
+        sans,
+        leafExpiresAt: leafCert ? new Date(leafCert.validTo).toISOString() : null,
+      },
+      null,
+      2
+    ),
+    0o644
   );
-  fs.writeFileSync(certPath, pems.cert);
-  fs.writeFileSync(keyPath, pems.private);
-  fs.writeFileSync(metaPath, JSON.stringify({ sans }));
-  return { cert: pems.cert, key: pems.private };
+  return { cert: certPem, key: keyPem, caCert: caCertPem, caFingerprint };
+}
+
+function sendCaCert(req, res) {
+  const body = Buffer.from(certBundle.caCert, 'utf8');
+  res.writeHead(200, {
+    'Content-Type': 'application/x-x509-ca-cert',
+    'Content-Disposition': 'attachment; filename="partijatek-ca.crt"',
+    'Content-Length': body.length,
+    'Cache-Control': 'no-store',
+  });
+  if (req.method === 'HEAD') res.end();
+  else res.end(body);
+}
+
+function trustPageHtml(host, caFingerprint) {
+  const safeHost = isIP(host) || /^[a-z0-9.-]+$/i.test(host) ? host : ips[0] || 'localhost';
+  const playUrl = `https://${safeHost}:${PORT}/play`;
+  const escHtml = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return `<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PartiMánia – Tanúsítvány telepítése</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: radial-gradient(ellipse at 50% 0%, #1a2350 0%, #0b1026 55%, #060916 100%); color: #f2f4ff; min-height: 100vh; padding: 24px 16px 40px; }
+  main { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: clamp(26px, 6vw, 40px); margin: 0 0 6px; background: linear-gradient(100deg, #ffcb3d, #ff8a3d 45%, #ff4d8d); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { color: #a8b0d8; margin: 0 0 22px; line-height: 1.5; font-size: 16px; }
+  .card { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); border-radius: 18px; padding: 18px; margin-bottom: 16px; }
+  .btn { display: block; text-align: center; text-decoration: none; font-weight: 800; font-size: 18px; padding: 15px 18px; border-radius: 14px; margin: 10px 0; }
+  .btn-primary { background: linear-gradient(100deg, #ffcb3d, #ff8a3d); color: #241505; box-shadow: 0 8px 22px rgba(255,138,61,.3); }
+  .btn-secondary { background: rgba(53,224,255,.12); border: 1px solid rgba(53,224,255,.45); color: #7fe9ff; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .tab { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.16); color: #dfe4ff; border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .tab.active { background: #ffcb3d; color: #241505; border-color: #ffcb3d; }
+  .steps { display: none; margin: 0; padding-left: 22px; line-height: 1.6; font-size: 15px; }
+  .steps.active { display: block; }
+  .steps li { margin-bottom: 8px; }
+  .steps code, .note code { background: rgba(0,0,0,.35); padding: 1px 5px; border-radius: 5px; font-size: 13px; }
+  .note { color: #9aa3cc; font-size: 13px; line-height: 1.55; word-break: break-all; }
+  .fp { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: #7f89b8; }
+  .links { text-align: center; color: #8e97c2; font-size: 13px; margin-top: 14px; }
+  .links a { color: #7fe9ff; }
+</style>
+</head>
+<body>
+<main>
+  <h1>PartiMánia</h1>
+  <p class="sub">A játék HTTPS-t használ, hogy a telefonok giroszkópja és mozgásérzékelője működjön. Telepítsd egyszer ezt a helyi tanúsítványt az eszközön – utána a játék <b>figyelmeztetés nélkül</b> nyílik meg.</p>
+  <div class="card">
+    <a class="btn btn-primary" href="/ca.crt" download="partijatek-ca.crt">1. Tanúsítvány letöltése</a>
+    <a class="btn btn-secondary" href="${escHtml(playUrl)}">2. Játék megnyitása</a>
+    <div class="links">Játék címe: <a href="${escHtml(playUrl)}">${escHtml(playUrl)}</a></div>
+  </div>
+  <div class="card">
+    <div class="tabs" id="tabs">
+      <button class="tab" data-os="android">Android</button>
+      <button class="tab" data-os="ios">iPhone / iPad</button>
+      <button class="tab" data-os="windows">Windows</button>
+      <button class="tab" data-os="macos">macOS</button>
+      <button class="tab" data-os="linux">Linux / TV</button>
+    </div>
+    <ol class="steps" data-os="android">
+      <li>Nyomd meg az <b>1. Tanúsítvány letöltése</b> gombot – a Chrome letölti a <code>partijatek-ca.crt</code> fájlt.</li>
+      <li>Nyisd meg a Beállításokat: <b>Biztonság → Titkosítás és hitelesítő adatok → Tanúsítvány telepítése → CA-tanúsítvány</b> (gyártónként kicsit más a menü neve, pl. „CA certificate” / „Telepítés a tárolóból”).</li>
+      <li>Válaszd ki a letöltött <code>partijatek-ca.crt</code> fájlt, és erősítsd meg a telepítést.</li>
+      <li>Indítsd újra a Chrome-ot, majd nyomd meg a <b>2. Játék megnyitása</b> gombot.</li>
+    </ol>
+    <ol class="steps" data-os="ios">
+      <li>Safari böngészőben nyomd meg az <b>1. Tanúsítvány letöltése</b> gombot, majd az „Engedélyezés” gombot a profil letöltéséhez.</li>
+      <li>Beállítások → (felül) <b>Letöltött profil</b> → Telepítés → Telepítés (jelszó / Face ID).</li>
+      <li>Beállítások → Általános → Névjegy → <b>Tanúsítványok megbízhatósági beállításai</b> → kapcsold be a teljes megbízhatóságot a „PartiMania Local CA” mellett.</li>
+      <li>Zárd be a Safarit / Chrome-ot, majd nyomd meg a <b>2. Játék megnyitása</b> gombot.</li>
+    </ol>
+    <ol class="steps" data-os="windows">
+      <li>Töltsd le a tanúsítványt, vagy futtasd a csomagban lévő <code>trust-ca.bat</code> fájlt.</li>
+      <li>Dupla klikk a <code>partijatek-ca.crt</code> fájlra → Tanúsítvány telepítése → <b>Helyi gép</b> → „A tanúsítvány tárolási helye” → <b>Megbízható legfelső szintű hitelesítésszolgáltatók</b> → Tovább → Befejezés.</li>
+      <li>Indítsd újra a böngészőt, majd nyomd meg a <b>2. Játék megnyitása</b> gombot.</li>
+    </ol>
+    <ol class="steps" data-os="macos">
+      <li>Töltsd le a tanúsítványt, majd nyisd meg a <code>partijatek-ca.crt</code> fájlt (Kulcsfőzés / hozzáférés).</li>
+      <li>Kulcsfőzés → Rendszer → Tanúsítványok → dupla klikk a „PartiMania Local CA”-ra → <b>Mindig megbízható</b>.</li>
+      <li>Indítsd újra a böngészőt, majd nyomd meg a <b>2. Játék megnyitása</b> gombot. (Parancssorból: <code>./trust-ca.sh</code>.)</li>
+    </ol>
+    <ol class="steps" data-os="linux">
+      <li>Linuxon futtasd a csomagban lévő <code>./trust-ca.sh</code> szkriptet (Chrome-hoz <code>certutil</code> szükséges).</li>
+      <li>Ha a TV / okostévé böngészője nem engedi a tanúsítvány telepítését, a gépeden futtasd a <code>trust-ca.bat</code> / <code>trust-ca.sh</code> fájlt, és onnan nyisd meg a játékot.</li>
+      <li>Indítsd újra a böngészőt, majd nyomd meg a <b>2. Játék megnyitása</b> gombot.</li>
+    </ol>
+  </div>
+  <p class="note">Ez a tanúsítvány csak a helyi hálózatra szól (a szerver IP-címei és a localhost), és a szerver gépén marad a <code>certs/</code> mappában. Csak a saját eszközeiden telepítsd.<br><span class="fp">CA SHA-256: ${escHtml(caFingerprint)}</span></p>
+</main>
+<script>
+(function () {
+  var ua = navigator.userAgent || '';
+  var os = 'linux';
+  if (/android/i.test(ua)) os = 'android';
+  else if (/iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) os = 'ios';
+  else if (/windows/i.test(ua)) os = 'windows';
+  else if (/macintosh|mac os x/i.test(ua)) os = 'macos';
+  function show(name) {
+    document.querySelectorAll('.steps').forEach(function (el) { el.classList.toggle('active', el.dataset.os === name); });
+    document.querySelectorAll('.tab').forEach(function (el) { el.classList.toggle('active', el.dataset.os === name); });
+  }
+  document.querySelectorAll('.tab').forEach(function (el) { el.addEventListener('click', function () { show(el.dataset.os); }); });
+  show(os);
+})();
+</script>
+</body>
+</html>`;
+}
+
+function sendTrustPage(req, res) {
+  const hostHeader = String(req.headers.host || '').replace(/:\d+$/, '');
+  const html = trustPageHtml(hostHeader, certBundle.caFingerprint);
+  const body = Buffer.from(html, 'utf8');
+  res.writeHead(200, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Length': body.length,
+    'Cache-Control': 'no-store',
+  });
+  if (req.method === 'HEAD') res.end();
+  else res.end(body);
+}
+
+function handleTrustRequest(req, res) {
+  try {
+    const url = new URL(req.url, 'http://localhost');
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Nem támogatott metódus.');
+      return;
+    }
+    if (url.pathname === '/ca.crt' || url.pathname === '/ca.pem') {
+      sendCaCert(req, res);
+      return;
+    }
+    if (url.pathname === '/trust' || url.pathname === '/trust/' || url.pathname === '/') {
+      sendTrustPage(req, res);
+      return;
+    }
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Nincs ilyen oldal.');
+  } catch (err) {
+    console.error('Trust request error:', err.message);
+    try {
+      res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Szerverhiba');
+    } catch (_) {
+      // response already sent
+    }
+  }
 }
 
 const PUBLIC_FILES = {
@@ -146,6 +458,14 @@ function handleRequest(req, res) {
       res.end();
       return;
     }
+    if (url.pathname === '/ca.crt' || url.pathname === '/ca.pem') {
+      sendCaCert(req, res);
+      return;
+    }
+    if (url.pathname === '/trust' || url.pathname === '/trust/') {
+      sendTrustPage(req, res);
+      return;
+    }
     const entry = PUBLIC_FILES[url.pathname];
     if (!entry) {
       res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -172,8 +492,10 @@ function handleRequest(req, res) {
 
 const ips = getLocalIPs();
 const playUrl = ips[0] ? `https://${ips[0]}:${PORT}/play` : '';
-const { cert, key } = loadOrCreateCert(ips);
-const server = https.createServer({ cert, key }, handleRequest);
+const trustUrl = ips[0] && TRUST_PORT && TRUST_PORT !== PORT ? `http://${ips[0]}:${TRUST_PORT}/trust` : '';
+certBundle = loadOrCreateCert(ips);
+const server = https.createServer({ cert: certBundle.cert, key: certBundle.key }, handleRequest);
+const trustServer = TRUST_PORT && TRUST_PORT !== PORT ? http.createServer(handleTrustRequest) : null;
 const ioOptions = {
   serveClient: true,
   maxHttpBufferSize: 100000,
@@ -218,7 +540,7 @@ io.on('connection', (socket) => {
     socket.join(room.roomName);
     room.hostSocketId = socket.id;
     room.hostConnected = true;
-    if (typeof ack === 'function') ack({ ok: true, code, hostToken, playUrl });
+    if (typeof ack === 'function') ack({ ok: true, code, hostToken, playUrl, trustUrl });
     room.broadcast();
   });
 
@@ -232,7 +554,7 @@ io.on('connection', (socket) => {
     socket.data.role = 'host';
     socket.data.code = code;
     socket.join(room.roomName);
-    if (typeof ack === 'function') ack({ ok: true, code, playUrl });
+    if (typeof ack === 'function') ack({ ok: true, code, playUrl, trustUrl });
     room.onHostConnect(socket.id);
   });
 
@@ -387,6 +709,12 @@ async function main() {
   const updateState = await runStartupUpdate({ appDir: __dirname, version: pkg.version });
   if (updateState === 'restarting') return;
   server.listen(PORT, '0.0.0.0', () => {
+    if (trustServer) {
+      trustServer.on('error', (err) => {
+        console.error(`  Tanúsítvány-oldal nem indult a ${TRUST_PORT} porton: ${err.message}`);
+      });
+      trustServer.listen(TRUST_PORT, '0.0.0.0');
+    }
     const first = ips[0] || 'localhost';
     console.log('');
     console.log(`  PartiMánia szerver fut! (v${pkg.version})`);
@@ -395,9 +723,12 @@ async function main() {
     ips.forEach((ip) => {
       console.log(`  Telefonok:        https://${ip}:${PORT}/play`);
     });
-    console.log('  -------------------------------');
-    console.log('  A telefonokon egyszer engedélyezd a tanúsítvány figyelmeztetést:');
-    console.log('  Speciális / Haladó → Tovább a(z) oldalra (nem biztonságos)');
+    if (trustUrl) {
+      console.log('  -------------------------------');
+      console.log(`  Tanúsítvány (első alkalom, egyszeri): ${trustUrl}`);
+      console.log('  Nyisd meg ezt az oldalt a telefonon / TV-n, telepítsd a helyi CA-t,');
+      console.log('  utána a játék figyelmeztetés nélkül nyílik meg. A TV-s lobbyban QR-kód is van hozzá.');
+    }
     console.log('');
   });
 }
