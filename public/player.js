@@ -1,8 +1,8 @@
 (() => {
   'use strict';
 
-  const COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#ec4899', '#14b8a6'];
-  const COLOR_NAMES = ['Piros', 'Kék', 'Zöld', 'Sárga', 'Lila', 'Narancs', 'Rózsaszín', 'Türkiz'];
+  const COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#ec4899', '#14b8a6', '#84cc16', '#06b6d4', '#a16207', '#cbd5e1'];
+  const COLOR_NAMES = ['Piros', 'Kék', 'Zöld', 'Sárga', 'Lila', 'Narancs', 'Rózsaszín', 'Türkiz', 'Lime', 'Cián', 'Barna', 'Ezüst'];
   const FLAG_COLORS_PHONE = [
     { id: 'piros', name: 'Piros', hex: '#e53935' },
     { id: 'kek', name: 'Kék', hex: '#1e88e5' },
@@ -20,34 +20,167 @@
   }
 
   const DICE_ANIM_MS = 2400;
-  const DICE_FACES = ['front', 'back', 'right', 'left', 'top', 'bottom'];
-  let phoneDiceSeq = -1;
-  let phoneDiceStartedAt = 0;
-  let phoneDiceDoneSeq = -1;
-  let phoneDiceTick = null;
-  let phoneDiceTimer = null;
+  let turnDice = null;
+  let phoneRollSim = null;
+  let phoneDiceStreamTimer = null;
+  let turnShakeStreamTimer = null;
 
-  function stopPhoneDiceTimers() {
-    if (phoneDiceTick) {
-      clearInterval(phoneDiceTick);
-      phoneDiceTick = null;
-    }
-    if (phoneDiceTimer) {
-      clearTimeout(phoneDiceTimer);
-      phoneDiceTimer = null;
+  function sendDiceState(phase, q, extra) {
+    const qq = [q[0], q[1], q[2], q[3]].map((v) => Math.round(v * 10000) / 10000);
+    socket.emit('player:diceState', Object.assign({ phase, q: qq }, extra || {}));
+  }
+
+  function stopPhoneDiceStream() {
+    if (phoneDiceStreamTimer) {
+      clearInterval(phoneDiceStreamTimer);
+      phoneDiceStreamTimer = null;
     }
   }
 
-  function phoneDiceFaceValues(value) {
-    return DICE_FACES.map((_, i) => ((value - 1 + i) % 10) + 1);
+  function startPhoneRollStream(sim) {
+    stopPhoneDiceStream();
+    sendDiceState('roll', sim.sim.qAt(0));
+    phoneDiceStreamTimer = setInterval(() => {
+      const elapsed = performance.now() - sim.startAt;
+      if (elapsed >= sim.duration) {
+        stopPhoneDiceStream();
+        sim.finished = true;
+        sendDiceState('done', sim.sim.endQ, { value: sim.value });
+      } else {
+        sendDiceState('roll', sim.sim.qAt(elapsed));
+      }
+    }, 50);
   }
 
-  function phoneDiceHtml(value, rolling) {
-    const vals = phoneDiceFaceValues(value);
-    const faces = DICE_FACES.map(
-      (f, i) => `<div class="pdice-face pdice-${f}"><span>${rolling ? '?' : vals[i]}</span></div>`
-    ).join('');
-    return `<div class="pdice-scene"><div class="pdice-cube ${rolling ? 'rolling' : ''}">${faces}</div></div>`;
+  function phoneDiceHtml() {
+    return `<div class="pdice-scene d10-scene"><canvas class="d10-canvas phone-roll-canvas"></canvas></div>`;
+  }
+
+  function stopTurnShakeStream() {
+    if (turnShakeStreamTimer) {
+      clearInterval(turnShakeStreamTimer);
+      turnShakeStreamTimer = null;
+    }
+  }
+
+  function startTurnShakeStream() {
+    if (turnShakeStreamTimer) return;
+    turnShakeStreamTimer = setInterval(() => {
+      if (!turnDice || !turnDice.streaming || turnDice.locked) {
+        stopTurnShakeStream();
+        return;
+      }
+      const t = performance.now();
+      if (!turnDice.dragging && t - turnDice.lastImpulseAt > 450) {
+        turnDice.streaming = false;
+        stopTurnShakeStream();
+        return;
+      }
+      sendDiceState('shake', turnDice.q);
+    }, 50);
+  }
+
+  function impulseTurnDice(dx, dy, dz, now) {
+    if (!turnDice || turnDice.locked) return;
+    const omega = turnDice.omega;
+    omega[0] += (dy || 0) * 0.82;
+    omega[1] += (dx || 0) * 0.82;
+    omega[2] += ((Math.abs(dx || 0) + Math.abs(dy || 0)) * 0.32 + 0.5) * (Math.random() > 0.5 ? 1 : -1);
+    const speed = Math.hypot(omega[0], omega[1], omega[2]);
+    if (speed > 24) {
+      const k = 24 / speed;
+      omega[0] *= k;
+      omega[1] *= k;
+      omega[2] *= k;
+    }
+    turnDice.lastImpulseAt = now || performance.now();
+    turnDice.streaming = true;
+    startTurnShakeStream();
+  }
+
+  function startPhoneRoll(source) {
+    if (!turnDice || shake.locked || !window.D10) return;
+    shake.locked = true;
+    shake.active = false;
+    stopShakeSound();
+    const fromQ = turnDice.q;
+    const value = 1 + Math.floor(Math.random() * 10);
+    const sim = window.D10.makeRoll(fromQ, value, DICE_ANIM_MS);
+    phoneRollSim = {
+      local: true,
+      key: null,
+      value,
+      startAt: performance.now(),
+      duration: DICE_ANIM_MS,
+      sim,
+      finished: false,
+    };
+    turnDice.locked = true;
+    turnDice.streaming = false;
+    stopTurnShakeStream();
+    const label = $('shake-label');
+    if (label) label.textContent = 'Dobás…';
+    const hint = $('swipe-hint');
+    if (hint) hint.classList.add('hidden');
+    if (source === 'shake') {
+      phoneSfx('diceSettle');
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate([28, 24, 46]);
+        } catch (_) {
+          // ignore
+        }
+      }
+    } else {
+      phoneSfx('diceRoll', 1500);
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate(28);
+        } catch (_) {
+          // ignore
+        }
+      }
+    }
+    socket.emit('player:roll', { value });
+    startPhoneRollStream(phoneRollSim);
+  }
+
+  function bindPhoneResultDie(lm) {
+    const canvas = document.querySelector('#game-main .phone-roll-canvas');
+    if (!canvas || !window.D10) return;
+    const renderer = window.D10.create(canvas);
+    const now = performance.now();
+    let sim = null;
+    if (phoneRollSim && phoneRollSim.local && lm.playerId === meId && phoneRollSim.value === lm.dice) {
+      phoneRollSim.key = lm.seq;
+      sim = phoneRollSim;
+    } else if (phoneRollSim && phoneRollSim.key === lm.seq) {
+      sim = phoneRollSim;
+    } else {
+      const fallback = window.D10.makeRoll(window.D10.randomQuat(), lm.dice, DICE_ANIM_MS);
+      sim = {
+        local: false,
+        key: lm.seq,
+        value: lm.dice,
+        startAt: now,
+        duration: DICE_ANIM_MS,
+        sim: fallback,
+        finished: false,
+      };
+      phoneRollSim = sim;
+    }
+    const drawAt = (elapsed) => {
+      if (elapsed >= sim.duration) {
+        sim.finished = true;
+        renderer.draw(sim.sim.endQ, { value: sim.value });
+      } else {
+        renderer.draw(sim.sim.qAt(Math.max(0, elapsed)));
+      }
+    };
+    drawAt(now - sim.startAt);
+    tickFn = () => {
+      drawAt(performance.now() - sim.startAt);
+    };
   }
 
   const socket = io();
@@ -56,6 +189,7 @@
   let joined = false;
   let clockOffset = 0;
   let selectedColor = 0;
+  let takenColors = new Set();
 
   function serverNow() {
     return Date.now() + clockOffset;
@@ -169,6 +303,7 @@
     const dyn = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (dyn > SHAKE_THRESHOLD) {
       shake.lastStrongAt = now;
+      impulseTurnDice(dx, dy, dz, now);
       shake.progress = Math.min(SHAKE_NEED_MS, shake.progress + dt * Math.min(1, 0.45 + dyn / 10));
       if (!shake.soundOn) {
         shake.soundOn = true;
@@ -219,9 +354,9 @@
     fill.style.width = `${Math.round(p * 100)}%`;
     const secs = (shake.progress / 1000).toFixed(1);
     if (typeof window.DeviceMotionEvent === 'undefined') {
-      lbl.textContent = 'A rázás nem támogatott – nyomd meg a DOBJ gombot!';
+      lbl.textContent = 'A rázás nem támogatott – húzd fel a kockát a dobáshoz!';
     } else if (needsPermission && shake.denied) {
-      lbl.textContent = 'Rázás nincs engedélyezve – nyomd meg a DOBJ gombot!';
+      lbl.textContent = 'Rázás nincs engedélyezve – húzd fel a kockát a dobáshoz!';
     } else if (shake.progress > 40) {
       lbl.textContent = shake.progress > 1500 ? `Majdnem kész! ${secs} / 2.0 mp` : `Rázd tovább! ${secs} / 2.0 mp`;
     } else {
@@ -245,16 +380,16 @@
 
   function buildColorPicker() {
     const wrap = $('color-picker');
-    wrap.innerHTML = COLORS.map(
-      (c, i) =>
-        `<button type="button" class="color-swatch-btn ${i === selectedColor ? 'selected' : ''}" data-color="${i}" style="background:${c};color:${c}" aria-label="${COLOR_NAMES[i]}"></button>`
-    ).join('');
+    wrap.innerHTML = COLORS.map((c, i) => {
+      const taken = takenColors.has(i);
+      return `<button type="button" class="color-swatch-btn ${i === selectedColor && !taken ? 'selected' : ''} ${taken ? 'taken' : ''}" data-color="${i}" style="background:${c};color:${c}" aria-label="${COLOR_NAMES[i]}${taken ? ' (foglalt)' : ''}" ${taken ? 'disabled' : ''}></button>`;
+    }).join('');
   }
   buildColorPicker();
 
   $('color-picker').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-color]');
-    if (!btn) return;
+    if (!btn || btn.disabled || takenColors.has(Number(btn.dataset.color))) return;
     selectedColor = Number(btn.dataset.color);
     buildColorPicker();
   });
@@ -289,8 +424,18 @@
       btn.textContent = 'Csatlakozás';
       if (!res || !res.ok) {
         err.textContent = (res && res.error) || 'Nem sikerült csatlakozni.';
+        if (res && Array.isArray(res.takenColors)) {
+          takenColors = new Set(res.takenColors);
+          if (takenColors.has(selectedColor)) {
+            const free = COLORS.findIndex((_, i) => !takenColors.has(i));
+            if (free >= 0) selectedColor = free;
+          }
+          buildColorPicker();
+        }
         return;
       }
+      takenColors = new Set();
+      buildColorPicker();
       joined = true;
       meId = res.playerId;
       selectedColor = res.colorIndex;
@@ -383,7 +528,8 @@
   }
 
   function resetPlayUI() {
-    stopPhoneDiceTimers();
+    stopTurnShakeStream();
+    turnDice = null;
     shake.active = false;
     shake.locked = false;
     shake.progress = 0;
@@ -480,7 +626,7 @@
     const av = $('lob-avatar');
     av.textContent = (me.name[0] || '?').toUpperCase();
     av.style.background = COLORS[me.colorIndex] || '#888';
-    $('lob-rounds').textContent = `${st.roundsTotal} kör · 2–8 játékos`;
+    $('lob-rounds').textContent = `${st.roundsTotal} kör · 2–12 játékos`;
     $('lob-players').innerHTML = st.players
       .map(
         (p) => `<div class="lob-player ${p.id === meId ? 'me' : ''}">
@@ -672,12 +818,15 @@
       mainHtml = `
         <div class="turn-card shake-turn">
           <div class="turn-label">Te jössz!</div>
+          <div class="d10-turn-wrap" id="d10-turn-wrap">
+            <canvas id="d10-turn" class="d10-canvas"></canvas>
+          </div>
           <div class="shake-meter">
             <div class="shake-meter-fill" id="shake-fill"></div>
           </div>
           <div class="shake-label" id="shake-label">Rázd a telefont 2 mp-ig a dobáshoz!</div>
-          <button id="btn-roll" class="dice-btn"><span class="dice-face">?</span><span>DOBJ!</span></button>
-          <div class="turn-hint">${me.bonusSteps ? `Bónusz: +${me.bonusSteps} lépés a dobáshoz! ` : ''}Rázd a telefont 2 mp-ig, vagy nyomd meg a gombot!</div>
+          <div class="swipe-hint" id="swipe-hint"><span class="swipe-arrow">↑</span> Húzd fel a kockát a dobáshoz</div>
+          <div class="turn-hint">${me.bonusSteps ? `Bónusz: +${me.bonusSteps} lépés a dobáshoz! ` : ''}Vagy rázd a telefont 2 mp-ig.</div>
           <button id="shake-enable" class="btn btn-ghost shake-enable hidden" type="button">Rázás engedélyezése</button>
         </div>`;
     } else {
@@ -685,8 +834,7 @@
       let rollHtml = '';
       if (lm) {
         const mover = st.players.find((p) => p.id === lm.playerId);
-        const rolling = lm.seq !== phoneDiceDoneSeq;
-        rollHtml = `<div class="roll-result">${phoneDiceHtml(lm.dice, rolling)}<div>${esc(mover ? mover.name : '')} dobott${lm.bonus ? ` (+${lm.bonus})` : ''}</div></div>`;
+        rollHtml = `<div class="roll-result">${phoneDiceHtml()}<div>${esc(mover ? mover.name : '')} dobott${lm.bonus ? ` (+${lm.bonus})` : ''}</div></div>`;
       }
       mainHtml = `
         <div class="wait-card">
@@ -731,40 +879,21 @@
     const gm = $('game-main');
     gm.innerHTML = `<div class="board-status">${modBanner}${mainHtml}${inventoryHtml}<div class="standings">${standings}</div></div>`;
 
-    stopPhoneDiceTimers();
     const lmNow = st.lastMove;
-    if (lmNow && lmNow.seq !== phoneDiceDoneSeq) {
-      if (phoneDiceSeq !== lmNow.seq) {
-        phoneDiceSeq = lmNow.seq;
-        phoneDiceStartedAt = Date.now();
-      }
-      const remaining = Math.max(0, DICE_ANIM_MS - (Date.now() - phoneDiceStartedAt));
-      const setFaces = (vals) => {
-        document.querySelectorAll('.pdice-cube .pdice-face span').forEach((el, i) => {
-          el.textContent = String(vals[i % vals.length]);
-        });
+    const turnCanvas = $('d10-turn');
+    if (isMyTurn && turnCanvas && window.D10) {
+      const renderer = window.D10.create(turnCanvas);
+      turnDice = {
+        renderer,
+        q: window.D10.randomQuat(),
+        omega: [0.12, 0.4, 0.06],
+        lastT: performance.now(),
+        lastImpulseAt: 0,
+        lastStreamAt: 0,
+        streaming: false,
+        dragging: false,
+        locked: false,
       };
-      const finishDice = () => {
-        stopPhoneDiceTimers();
-        phoneDiceDoneSeq = lmNow.seq;
-        const cube = document.querySelector('.pdice-cube');
-        if (cube) {
-          cube.classList.remove('rolling');
-          setFaces(phoneDiceFaceValues(lmNow.dice));
-        }
-      };
-      if (remaining <= 0) {
-        finishDice();
-      } else {
-        phoneDiceTick = setInterval(() => {
-          setFaces(Array.from({ length: DICE_FACES.length }, () => 1 + Math.floor(Math.random() * 10)));
-        }, 85);
-        phoneDiceTimer = setTimeout(finishDice, remaining);
-      }
-    }
-
-    const rollBtn = $('btn-roll');
-    if (rollBtn) {
       shake.active = true;
       shake.locked = false;
       shake.progress = 0;
@@ -773,33 +902,61 @@
       shake.lastTickAt = 0;
       shake.soundOn = false;
       shake.gravity = null;
-      const submitRoll = (source) => {
-        if (shake.locked || rollBtn.disabled) return;
-        shake.locked = true;
-        shake.active = false;
-        stopShakeSound();
-        rollBtn.disabled = true;
-        if (source === 'shake') {
-          phoneSfx('diceSettle');
-          if (navigator.vibrate) {
-            try {
-              navigator.vibrate([28, 24, 46]);
-            } catch (_) {
-              // ignore
-            }
-          }
-        } else {
-          phoneSfx('diceRoll', 900);
-        }
-        const face = rollBtn.querySelector('.dice-face');
-        const anim = setInterval(() => {
-          if (face) face.textContent = String(1 + Math.floor(Math.random() * 10));
-        }, 60);
-        socket.emit('player:roll');
-        setTimeout(() => clearInterval(anim), 1400);
+      shakeSubmit = () => {
+        if (shake.progress >= SHAKE_NEED_MS) startPhoneRoll('shake');
       };
-      shakeSubmit = () => submitRoll('shake');
-      rollBtn.addEventListener('click', () => submitRoll('tap'));
+      const card = gm.querySelector('.shake-turn');
+      let drag = null;
+      if (card) {
+        card.addEventListener('pointerdown', (e) => {
+          if (shake.locked || turnDice?.locked) return;
+          if (e.target && e.target.closest && e.target.closest('button')) return;
+          drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, t: performance.now() };
+          try {
+            card.setPointerCapture(e.pointerId);
+          } catch (_) {
+            // ignore
+          }
+          if (turnDice) {
+            turnDice.dragging = true;
+            turnDice.lastImpulseAt = performance.now();
+            turnDice.streaming = true;
+            startTurnShakeStream();
+          }
+          e.preventDefault();
+        });
+        card.addEventListener('pointermove', (e) => {
+          if (!drag || e.pointerId !== drag.id || !turnDice || turnDice.locked) return;
+          const dx = e.clientX - drag.lx;
+          const dy = e.clientY - drag.ly;
+          drag.lx = e.clientX;
+          drag.ly = e.clientY;
+          const qx = window.D10.qFromAxisAngle([1, 0, 0], dy * 0.012);
+          const qy = window.D10.qFromAxisAngle([0, 1, 0], dx * 0.012);
+          turnDice.q = window.D10.qNorm(window.D10.qMul(qy, window.D10.qMul(qx, turnDice.q)));
+          turnDice.lastImpulseAt = performance.now();
+          turnDice.streaming = true;
+          startTurnShakeStream();
+          const totalDy = e.clientY - drag.y;
+          const hint = $('swipe-hint');
+          if (hint) hint.classList.toggle('active', totalDy < -28);
+        });
+        const endDrag = (e) => {
+          if (!drag || e.pointerId !== drag.id) return;
+          const totalDy = e.clientY - drag.y;
+          const totalDx = e.clientX - drag.x;
+          const dt = performance.now() - drag.t;
+          drag = null;
+          if (turnDice) turnDice.dragging = false;
+          const hint = $('swipe-hint');
+          if (hint) hint.classList.remove('active');
+          if (e.type === 'pointerup' && totalDy <= -50 && Math.abs(totalDy) > Math.abs(totalDx) * 0.75 && dt < 1000) {
+            startPhoneRoll('swipe');
+          }
+        };
+        card.addEventListener('pointerup', endDrag);
+        card.addEventListener('pointercancel', endDrag);
+      }
       const enableBtn = $('shake-enable');
       if (enableBtn) {
         enableBtn.addEventListener('click', () => {
@@ -809,6 +966,25 @@
       updateShakeMeter();
       tickFn = () => {
         const t = performance.now();
+        if (turnDice && turnDice.renderer) {
+          if (turnDice.locked && phoneRollSim && phoneRollSim.local) {
+            const elapsed = t - phoneRollSim.startAt;
+            turnDice.renderer.draw(elapsed >= phoneRollSim.duration ? phoneRollSim.sim.endQ : phoneRollSim.sim.qAt(elapsed));
+          } else if (!turnDice.locked) {
+            const dt = Math.min(0.05, Math.max(0.004, (t - turnDice.lastT) / 1000));
+            turnDice.lastT = t;
+            if (!turnDice.dragging && t - turnDice.lastImpulseAt > 900) {
+              const blend = Math.min(1, dt * 1.5);
+              turnDice.omega[0] += (0.08 - turnDice.omega[0]) * blend;
+              turnDice.omega[1] += (0.42 - turnDice.omega[1]) * blend;
+              turnDice.omega[2] += (0.05 - turnDice.omega[2]) * blend;
+            }
+            turnDice.q = window.D10.integrate(turnDice.q, turnDice.omega, dt);
+            const damp = Math.exp(-1.15 * dt);
+            turnDice.omega = turnDice.omega.map((v) => v * damp);
+            turnDice.renderer.draw(turnDice.q);
+          }
+        }
         if (shake.active && !shake.locked) {
           const dt = shake.lastTickAt ? Math.max(4, Math.min(60, t - shake.lastTickAt)) : 16;
           shake.lastTickAt = t;
@@ -820,6 +996,8 @@
         updateShakeMeter();
         if (shake.active && shake.progress >= SHAKE_NEED_MS && shakeSubmit) shakeSubmit();
       };
+    } else if (lmNow && !isMyTurn) {
+      bindPhoneResultDie(lmNow);
     }
     const yes = $('btn-star-yes');
     const no = $('btn-star-no');

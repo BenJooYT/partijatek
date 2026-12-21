@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const { MINIGAMES, MINIGAME_START } = require('./minigames');
 
-const MAX_PLAYERS = 8;
+const MAX_PLAYERS = 12;
 const STAR_COST = 20;
 const START_COINS = 10;
 const ITEM_MAX = 3;
@@ -290,6 +290,10 @@ const AWARDS = {
   6: [10, 8, 6, 4, 2, 0],
   7: [10, 9, 7, 5, 3, 1, 0],
   8: [10, 8, 6, 5, 4, 3, 1, 0],
+  9: [10, 8, 6, 5, 4, 3, 2, 1, 0],
+  10: [10, 8, 6, 5, 4, 3, 2, 1, 1, 0],
+  11: [10, 8, 6, 5, 4, 3, 2, 1, 1, 1, 0],
+  12: [10, 8, 6, 5, 4, 3, 2, 1, 1, 1, 1, 0],
 };
 
 function shuffle(arr) {
@@ -454,7 +458,7 @@ class Room {
       return { ok: false, error: 'A játék már elkezdődött, most nem lehet csatlakozni.' };
     }
     if (this.players.length >= MAX_PLAYERS) {
-      return { ok: false, error: 'A szoba megtelt (legfeljebb 8 játékos).' };
+      return { ok: false, error: 'A szoba megtelt (legfeljebb 12 játékos).' };
     }
     const nm = String(name ?? '').trim().slice(0, 14);
     if (nm.length < 1) {
@@ -466,10 +470,18 @@ class Room {
     const usedColors = new Set(this.players.map((p) => p.colorIndex));
     const wants = Number(colorIndex);
     let ci;
-    if (Number.isInteger(wants) && wants >= 0 && wants < 8 && !usedColors.has(wants)) {
+    if (Number.isInteger(wants) && wants >= 0 && wants < MAX_PLAYERS) {
+      if (usedColors.has(wants)) {
+        return {
+          ok: false,
+          error: 'Ez a szín már foglalt – válassz másikat!',
+          code: 'COLOR_TAKEN',
+          takenColors: [...usedColors],
+        };
+      }
       ci = wants;
     } else {
-      ci = [...Array(8).keys()].find((i) => !usedColors.has(i));
+      ci = [...Array(MAX_PLAYERS).keys()].find((i) => !usedColors.has(i));
     }
     const player = {
       id: crypto.randomBytes(5).toString('hex'),
@@ -664,11 +676,12 @@ class Room {
     return { path, junction: null, options: [], remaining: 0 };
   }
 
-  roll(playerId) {
+  roll(playerId, clientValue) {
     if (this.phase !== 'board' || this.step !== 'awaitRoll' || this.currentPlayerId !== playerId) return;
     const p = this.getPlayer(playerId);
     if (!p || !p.connected) return;
-    const dice = 1 + Math.floor(Math.random() * 10);
+    const cv = Number(clientValue);
+    const dice = Number.isInteger(cv) && cv >= 1 && cv <= 10 ? cv : 1 + Math.floor(Math.random() * 10);
     const bonus = p.bonusSteps || 0;
     p.bonusSteps = 0;
     this.lastMove = null;
@@ -1477,6 +1490,29 @@ class Room {
     this.modifier = null;
     this.logs = [];
     this.broadcast();
+  }
+
+  relayDiceState(playerId, data) {
+    if (this.phase !== 'board') return;
+    const p = this.getPlayer(playerId);
+    if (!p || !p.connected) return;
+    const current = this.currentPlayerId || (this.lastMove && this.lastMove.playerId);
+    if (playerId !== current) return;
+    if (this.step !== 'awaitRoll' && this.step !== 'moving') return;
+    const q = Array.isArray(data && data.q) ? data.q.slice(0, 4).map(Number) : null;
+    if (!q || q.length !== 4 || !q.every(Number.isFinite)) return;
+    const now = Date.now();
+    this.diceRelayAt = this.diceRelayAt || {};
+    if (now - (this.diceRelayAt[playerId] || 0) < 22) return;
+    this.diceRelayAt[playerId] = now;
+    const packet = {
+      playerId,
+      phase: String((data && data.phase) || 'shake'),
+      q,
+      serverNow: now,
+    };
+    if (Number.isInteger(data && data.value)) packet.value = data.value;
+    this.emit('dice:state', packet);
   }
 
   handleMgEvent(playerId, kind, payload) {

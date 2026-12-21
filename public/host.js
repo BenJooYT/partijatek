@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#ec4899', '#14b8a6'];
+  const COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#ec4899', '#14b8a6', '#84cc16', '#06b6d4', '#a16207', '#cbd5e1'];
   const ROUND_OPTIONS = [5, 8, 10, 15];
   const BOARD_LEN = 32;
 
@@ -251,69 +251,152 @@
 
   const DICE_ANIM_MS = 2400;
   const MOVE_STEP_MS = 140;
-  const DICE_FACES = ['front', 'back', 'right', 'left', 'top', 'bottom'];
+  const DICE_STREAM_DELAY_MS = 100;
   let diceAnimSeq = -1;
   let diceAnimDone = false;
-  let diceFaceTimer = null;
-  let diceEndTimer = null;
+  let hostDie = null;
+  let hostDieMode = 'none';
+  let hostDiceRoll = null;
+  let hostDiceStatic = null;
+  let diceStream = { playerId: null, snaps: [], lastRecv: 0, phase: '' };
 
-  function stopDiceTimers() {
-    if (diceFaceTimer) {
-      clearInterval(diceFaceTimer);
-      diceFaceTimer = null;
+  function hostMountDie(caption) {
+    const el = $('center-dice');
+    if (!el) return null;
+    let canvas = el.querySelector('canvas.host-d10-canvas');
+    if (!canvas) {
+      el.innerHTML = `<div class="d10-scene host-d10-scene"><canvas class="d10-canvas host-d10-canvas"></canvas></div><span class="dice-caption" id="host-dice-caption"></span>`;
+      el.dataset.html = '';
+      canvas = el.querySelector('canvas.host-d10-canvas');
     }
-    if (diceEndTimer) {
-      clearTimeout(diceEndTimer);
-      diceEndTimer = null;
+    const capEl = el.querySelector('#host-dice-caption');
+    if (!hostDie || hostDie.canvas !== canvas) {
+      hostDie = {
+        canvas,
+        renderer: window.D10 ? window.D10.create(canvas) : null,
+        caption: capEl,
+      };
+    } else {
+      hostDie.caption = capEl;
+    }
+    if (capEl && caption != null) capEl.textContent = caption;
+    return hostDie;
+  }
+
+  function clearHostDie() {
+    hostDie = null;
+    hostDieMode = 'none';
+    hostDiceRoll = null;
+    hostDiceStatic = null;
+    diceStream = { playerId: null, snaps: [], lastRecv: 0, phase: '' };
+    const el = $('center-dice');
+    if (el) {
+      el.innerHTML = '';
+      el.dataset.html = '';
     }
   }
 
-  function diceFaceValues(value) {
-    return DICE_FACES.map((_, i) => ((value - 1 + i) % 10) + 1);
-  }
-
-  function diceCubeHtml(value, rolling) {
-    const vals = diceFaceValues(value);
-    const faces = DICE_FACES.map(
-      (f, i) => `<div class="dice-face dice-${f}"><span>${rolling ? '?' : vals[i]}</span></div>`
-    ).join('');
-    return `<div class="dice-scene"><div class="dice-cube ${rolling ? 'rolling' : ''}">${faces}</div></div>`;
-  }
-
-  function diceResultHtml(value, moverName, bonus) {
-    return `${diceCubeHtml(value, false)}<span class="dice-caption">${esc(moverName)} dobott${bonus ? ` (+${bonus} bónusz)` : ''}</span>`;
+  function resetHostDice() {
+    diceAnimSeq = -1;
+    diceAnimDone = false;
+    clearHostDie();
   }
 
   function startDiceAnimation(lm, moverName) {
-    stopDiceTimers();
     sfx('diceRoll', DICE_ANIM_MS);
     diceAnimSeq = lm.seq;
     diceAnimDone = false;
-    const el = $('center-dice');
-    el.dataset.html = '';
-    el.innerHTML = `${diceCubeHtml(lm.dice, true)}<span class="dice-caption">${esc(moverName)} dob…</span>`;
-    const cube = el.querySelector('.dice-cube');
-    const setFaces = (vals) => {
-      if (!cube) return;
-      cube.querySelectorAll('.dice-face span').forEach((s, i) => {
-        s.textContent = String(vals[i % vals.length]);
-      });
+    const value = Math.max(1, Math.min(10, Number(lm.dice) || 1));
+    const fromQ =
+      hostDie && hostDie.renderer && hostDie.renderer.lastQ
+        ? hostDie.renderer.lastQ
+        : window.D10
+          ? window.D10.randomQuat()
+          : [1, 0, 0, 0];
+    hostDiceRoll = {
+      seq: lm.seq,
+      playerId: lm.playerId,
+      value,
+      moverName: moverName || '',
+      bonus: lm.bonus || 0,
+      startAt: performance.now(),
+      duration: DICE_ANIM_MS,
+      fallback: window.D10 ? window.D10.makeRoll(fromQ, value, DICE_ANIM_MS) : null,
     };
-    diceFaceTimer = setInterval(() => {
-      setFaces(Array.from({ length: DICE_FACES.length }, () => 1 + Math.floor(Math.random() * 10)));
-    }, 85);
-    diceEndTimer = setTimeout(() => {
-      stopDiceTimers();
-      diceAnimDone = true;
-      if (cube && cube.isConnected) {
-        cube.classList.remove('rolling');
-        setFaces(diceFaceValues(lm.dice));
+    hostDieMode = 'roll';
+    hostDiceStatic = null;
+    hostMountDie(`${moverName || ''} dob…`);
+    if (diceStream.playerId !== lm.playerId) {
+      diceStream = { playerId: lm.playerId, snaps: [], lastRecv: 0, phase: '' };
+    }
+  }
+
+  function finishHostDiceRoll() {
+    if (!hostDiceRoll) return;
+    const r = hostDiceRoll;
+    hostDiceRoll = null;
+    diceAnimDone = true;
+    hostDieMode = 'static';
+    hostDiceStatic = {
+      value: r.value,
+      caption: `${r.moverName} dobott${r.bonus ? ` (+${r.bonus} bónusz)` : ''}`,
+    };
+    hostMountDie(hostDiceStatic.caption);
+    if (hostDie && hostDie.renderer && window.D10) {
+      hostDie.renderer.draw(window.D10.targetQuat(r.value), { value: r.value });
+    }
+  }
+
+  function updateHostDice(now) {
+    if (!window.D10) return;
+    if (hostDieMode === 'roll' && hostDiceRoll) {
+      const elapsed = now - hostDiceRoll.startAt;
+      if (elapsed >= hostDiceRoll.duration) {
+        finishHostDiceRoll();
+        return;
       }
-      if (state && state.lastMove && state.lastMove.seq === lm.seq) {
-        const mover = state.players.find((p) => p.id === lm.playerId);
-        setHTML(el, diceResultHtml(lm.dice, mover ? mover.name : '', lm.bonus));
+      if (!hostDie || !hostDie.renderer) hostMountDie();
+      if (!hostDie || !hostDie.renderer) return;
+      let q = null;
+      if (diceStream.playerId === hostDiceRoll.playerId && diceStream.snaps.length && now - diceStream.lastRecv < 700) {
+        q = window.D10.interpolate(diceStream.snaps, now - DICE_STREAM_DELAY_MS);
       }
-    }, DICE_ANIM_MS);
+      if (!q && hostDiceRoll.fallback) q = hostDiceRoll.fallback.qAt(elapsed);
+      if (q) hostDie.renderer.draw(q);
+      return;
+    }
+    if (hostDieMode === 'live') {
+      if (!hostDie || !hostDie.renderer) hostMountDie();
+      if (!hostDie || !hostDie.renderer) return;
+      if (diceStream.snaps.length && now - diceStream.lastRecv < 700) {
+        const q = window.D10.interpolate(diceStream.snaps, now - DICE_STREAM_DELAY_MS);
+        if (q) hostDie.renderer.draw(q);
+      } else {
+        clearHostDie();
+      }
+      return;
+    }
+    if (hostDieMode === 'static' && hostDiceStatic) {
+      if (!hostDie || !hostDie.renderer) hostMountDie(hostDiceStatic.caption);
+      if (hostDie && hostDie.renderer) hostDie.renderer.draw(window.D10.targetQuat(hostDiceStatic.value), { value: hostDiceStatic.value });
+    }
+  }
+
+  function renderHostDiceForState(st, lm, diceRolling) {
+    if (diceRolling) return;
+    if (lm) {
+      const mover = st.players.find((p) => p.id === lm.playerId);
+      const caption = `${mover ? mover.name : ''} dobott${lm.bonus ? ` (+${lm.bonus} bónusz)` : ''}`;
+      hostDieMode = 'static';
+      hostDiceStatic = { value: lm.dice, caption };
+      hostMountDie(caption);
+      if (hostDie && hostDie.renderer && window.D10) {
+        hostDie.renderer.draw(window.D10.targetQuat(lm.dice), { value: lm.dice });
+      }
+      return;
+    }
+    if (hostDieMode === 'live' && diceStream.snaps.length && performance.now() - diceStream.lastRecv < 700) return;
+    if (hostDieMode !== 'none') clearHostDie();
   }
 
   function tileClassFor(type) {
@@ -417,9 +500,7 @@
     boardGen += 1;
     localPos = {};
     lastMoveSeq = -1;
-    stopDiceTimers();
-    diceAnimSeq = -1;
-    diceAnimDone = false;
+    resetHostDice();
     camTile = -1;
     camWalkPid = null;
     lastBoardPromptSig = '';
@@ -854,12 +935,7 @@
 
     const lm = st.lastMove;
     const diceRolling = lm && diceAnimSeq === lm.seq && !diceAnimDone;
-    let diceHtml = '';
-    if (lm) {
-      const mover = st.players.find((p) => p.id === lm.playerId);
-      diceHtml = diceResultHtml(lm.dice, mover ? mover.name : '', lm.bonus);
-    }
-    if (!diceRolling) setHTML($('center-dice'), diceHtml);
+    renderHostDiceForState(st, lm, diceRolling);
 
     const lastLog = st.logs.length ? st.logs[st.logs.length - 1] : null;
     setHTML($('center-log'), lastLog ? `<span>${esc(lastLog.text)}</span>` : '');
@@ -2777,6 +2853,32 @@
     }
   });
 
+  socket.on('dice:state', (d) => {
+    if (!d || !Array.isArray(d.q) || d.q.length !== 4 || !window.D10) return;
+    const q = d.q.map(Number);
+    if (!q.every(Number.isFinite)) return;
+    syncClock(d.serverNow);
+    if (!state || state.phase !== 'board') return;
+    const activeId = state.currentPlayerId || (state.lastMove && state.lastMove.playerId);
+    if (!activeId || d.playerId !== activeId) return;
+    const now = performance.now();
+    if (!diceStream.playerId || diceStream.playerId !== d.playerId) {
+      diceStream = { playerId: d.playerId, snaps: [], lastRecv: 0, phase: '' };
+    }
+    diceStream.snaps.push({ t: now, q: window.D10.qNorm(q) });
+    if (diceStream.snaps.length > 28) diceStream.snaps.shift();
+    while (diceStream.snaps.length > 2 && now - diceStream.snaps[0].t > 520) diceStream.snaps.shift();
+    diceStream.lastRecv = now;
+    diceStream.phase = d.phase || 'shake';
+    if (hostDieMode === 'roll') return;
+    if (d.phase === 'done') return;
+    if (state.step === 'awaitRoll' && d.playerId === state.currentPlayerId) {
+      hostDieMode = 'live';
+      const p = state.players.find((x) => x.id === d.playerId);
+      hostMountDie(`${p ? p.name : ''} ${d.phase === 'roll' ? 'dob…' : 'rázza a kockát…'}`);
+    }
+  });
+
   socket.on('mg:heist', (d) => {
     syncClock(d.serverNow);
     heistData = d;
@@ -2856,6 +2958,7 @@
     requestAnimationFrame(frame);
     if (!state) return;
     if (state.phase === 'board') {
+      updateHostDice(performance.now());
       const bp = $('board-prompt');
       if (bp && !bp.classList.contains('hidden')) {
         const now = serverNow();

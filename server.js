@@ -267,7 +267,12 @@ io.on('connection', (socket) => {
       socketId: socket.id,
     });
     if (!res.ok) {
-      if (typeof ack === 'function') ack({ ok: false, error: res.error });
+      if (typeof ack === 'function') {
+        const payload = { ok: false, error: res.error };
+        if (res.code) payload.code = res.code;
+        if (Array.isArray(res.takenColors)) payload.takenColors = res.takenColors;
+        ack(payload);
+      }
       return;
     }
     socket.data.role = 'player';
@@ -285,9 +290,14 @@ io.on('connection', (socket) => {
     room.broadcast();
   });
 
-  socket.on('player:roll', () => {
+  socket.on('player:roll', (data = {}) => {
     const c = playerContext(socket);
-    if (c) c.room.roll(c.playerId);
+    if (c) c.room.roll(c.playerId, data?.value);
+  });
+
+  socket.on('player:diceState', (data = {}) => {
+    const c = playerContext(socket);
+    if (c) c.room.relayDiceState(c.playerId, data);
   });
 
   socket.on('player:starChoice', (data = {}) => {

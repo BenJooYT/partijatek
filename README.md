@@ -1,6 +1,6 @@
 # PartiMánia
 
-Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a pálya, a telefonok a kontrollerek. 2–8 játékos, teljesen magyar felülettel.
+Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a pálya, a telefonok a kontrollerek. 2–12 játékos, teljesen magyar felülettel.
 
 A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú zöld sziget központi tóval, tündérfényű csillaglámpás fával, vándorló szélmalommal, ősi romokkal, sátras-kempingezős pihenőhellyel, pislákoló mécsesekkel és sűrű, ringó fenyves-erdővel. A három elágazásból három hosszú, kifelé kanyarodó kalandút nyílik (+21–23 extra lépés a rövid úthoz képest), és **mindegyiknek saját témája van**: északnyugaton a **Fagyos csúcs** (hómező, jeges tó, fenyves, csillagvizsgáló, faház kéményfüsttel, hóemberek, hulló hó), északkeleten a **Sivatagi karaván** (homokdűnék, pálmák, kaktuszok, piramis, oázis, bazársátor, teve, szálló por), délen pedig a **Parázs szurdok** (sötét bazaltvidék, vulkáni kráter izzó lávatóval, elszenesedett fák, obszidiánkristályok, repkedő parazsak). Sok díszlet mozog is (ringó fák és pálmák, hulló hó, lebegő por és parázs, forgó szélmalom és távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok).
 
@@ -10,12 +10,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.12.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.12.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.12.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.12.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.12.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.12.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.13.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.13.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.13.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.13.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.13.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.13.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -61,9 +61,9 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
 
 ## Játékmenet
 
-1. A TV létrehoz egy 4 betűs szobakódot. A telefonokon írd be a kódot, válassz nevet és színt.
+1. A TV létrehoz egy 4 betűs szobakódot. A telefonokon írd be a kódot, válassz nevet és színt. Legfeljebb 12 játékos lehet, és mindenki csak szabad színt választhat (a foglalt színek letiltódnak).
 2. A házigazda a TV-n kiválasztja a körök számát (5 / 8 / 10 / 15), majd elindítja a játékot.
-3. Minden körben minden játékos dob egy kockával (1–10), és a pályán lépked. A saját körödben a **DOBJ!** gomb megnyomása mellett a telefon **2 mp-ig tartó rázásával** is dobhatsz: a képernyőn egy csík töltődik, közben a telefon kockarázogató hangot ad, és ha megtelt, a kocka elpattan. Ha az eszköz nem támogatja a mozgásérzékelőt (vagy az engedélyt elutasítottad), a DOBJ! gomb mindig működik – iPhone-on az első koppintáskor a böngésző egyszer engedélyt kér a mozgásérzékeléshez. A 107 mezős pályán három elágazás van; mindegyiknél választhatsz egy rövid belső út és egy sokkal hosszabb, kifelé kanyarodó, saját témájú kalandút között (+21–23 extra lépés). Ha a dobás elágazáshoz ér, a játékos a telefonján választ irányt (9 mp; időtúllépésnél a rövid út érvényesül). A TV kamerája csak az aktuális játékos környékét mutatja, és követi a bábukat lépés közben.
+3. Minden körben minden játékos dob egy **10 oldalú 3D kockával (d10, 1–10)**, és a pályán lépked. A saját körödben a kockát **felfelé húzva (swipe)** vagy a telefont **2 mp-ig rázva** dobhatsz – nincs külön DOBJ gomb. A kocka a telefonon valódi 3D modellként pörög: rázás közben a mozgásérzékelőre reagálva tumblingol, közben a telefon kockarázogató hangot ad, és ha megtelt a csík (vagy elhúztad), elpattan. A dobás a telefonon dől el (kliens-autoritatív): a kocka állapotát a telefon 20 Hz-en streameli a TV-nek, ami interpolálva, 60 fps-ben simán jeleníti meg. Ha az eszköz nem támogatja a mozgásérzékelőt (vagy az engedélyt elutasítottad), a swipe mindig működik – iPhone-on az első koppintáskor a böngésző egyszer engedélyt kér a mozgásérzékeléshez. A 107 mezős pályán három elágazás van; mindegyiknél választhatsz egy rövid belső út és egy sokkal hosszabb, kifelé kanyarodó, saját témájú kalandút között (+21–23 extra lépés). Ha a dobás elágazáshoz ér, a játékos a telefonján választ irányt (9 mp; időtúllépésnél a rövid út érvényesül). A TV kamerája csak az aktuális játékos környékét mutatja, és követi a bábukat lépés közben.
    - **Kék mező:** +3 érme
    - **Piros mező:** −2 érme
    - **? Szerencsekártya:** véletlen hatás (érmék, csillag, csere, adóbeszedés…)
@@ -127,10 +127,10 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 | **Billegő bajnokság** | Döntsd a keretet, görgesd a teknőst, és fedd fel az összes lapot elsőként | virtuális joystick |
 | **Zsákmányfogó** | Vedd célba a többieket, lopj érmét, és rázd le, aki megfogott | joystick + MEGRAGAD / SZABADULJ |
 | **Kötélhúzás** | **Csapat vs csapat:** húzd át a kötelet a saját oldaladra a csapatoddal | érintés (HÚZD! gomb) |
-| **Rakétaroham** | **Csapat vs csapat:** nyomkodd a gombot, és töltsétek fel a csapatotok rakétáját elsőként 100 pontig | érintés (HAJTS! gomb) |
-| **Csapatstaféta** | **Csapat vs csapat:** váltott váltásban csak az aktív futó nyomhat – 24 pontért versenyeztek | érintés (FUTOK! gomb) |
-| **Kísértetjárás** | **1 mindenki ellen:** a Szellem 5 körön át szobát választ, a Szellemvadászok közösen keresik – ki találja el többször? | érintés (szobagombok) |
-| **Bankrabló** | **1 mindenki ellen:** a Tolvaj a zsákmányt, az Őrök a riasztást töltik – ki ér előbb 42 pontig? | érintés (LOPAKODJ! / RIASZTÁS!) |
+| **Rakétaroham** | **Csapat vs csapat:** nyomkodd a gombot, és töltsétek fel a csapatotok rakétáját elsőként 300 pontig (33 mp) | érintés (HAJTS! gomb) |
+| **Csapatstaféta** | **Csapat vs csapat:** váltott váltásban csak az aktív futó nyomhat – 18 nyomásos váltásokkal 72 pontért versenyeztek (42 mp) | érintés (FUTOK! gomb) |
+| **Kísértetjárás** | **1 mindenki ellen:** a Szellem 15 körön át szobát választ (10,5 mp/kör), a Szellemvadászok közösen keresik – ki találja el többször? | érintés (szobagombok) |
+| **Bankrabló** | **1 mindenki ellen:** a Tolvaj a zsákmányt, az Őrök a riasztást töltik – ki ér előbb 126 pontig? (30 mp) | érintés (LOPAKODJ! / RIASZTÁS!) |
 | **Izzófutás** | Fuss az izzóval a szellemek elől a foglalatig – üss, ha Boo támad | érintés (FUTÁS! / ÜTÉS!) |
 
 A csapat- és 1 mindenki elleni játékoknál a TV és a telefon is kiírja a csapatot/szerepet (pl. „Te vagy a Szellem”), és az eredményhirdetés csapatszintű érméket oszt.

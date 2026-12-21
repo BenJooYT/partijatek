@@ -1912,8 +1912,8 @@ function startBulb(room) {
 function startRocket(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 11000;
-  const TARGET = 100;
+  const duration = 33000;
+  const TARGET = 300;
   const players = room.players;
   const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
   const progress = [0, 0];
@@ -2005,9 +2005,9 @@ function startRocket(room) {
 function startRelay(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 14000;
-  const TARGET = 24;
-  const LEG_TAPS = 6;
+  const duration = 42000;
+  const TARGET = 72;
+  const LEG_TAPS = 18;
   const players = room.players;
   const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
   const progress = [0, 0];
@@ -2115,9 +2115,9 @@ function startGhost(room) {
   const players = room.players;
   const { soloId, hunters } = pickSolo(players);
   const roomsCount = Math.max(3, Math.min(8, hunters.length + 2));
-  const totalRounds = 5;
-  const pickMs = 3500;
-  const revealMs = 1900;
+  const totalRounds = 15;
+  const pickMs = 10500;
+  const revealMs = 5700;
   const soloRole = 'Szellem';
   const hunterRole = 'Szellemvadászok';
   const soloColor = '#b07d95';
@@ -2249,8 +2249,8 @@ function startGhost(room) {
 function startHeist(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 10000;
-  const TARGET = 42;
+  const duration = 30000;
+  const TARGET = 126;
   const players = room.players;
   const { soloId, hunters } = pickSolo(players);
   const hunterCount = Math.max(1, hunters.length);
