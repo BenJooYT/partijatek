@@ -2,7 +2,7 @@
 
 Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a pálya, a telefonok a kontrollerek. 2–8 játékos, teljesen magyar felülettel.
 
-A pálya a **Csillagfény-sziget**: nagy, organikus, kanyargós erdei sziget tóval, szélmalommal, romokkal, sátortáborral, hatalmas lámpásfával és gazdag díszletekkel – néhány mozog is (szentjánosbogarak, ringó fák, lebegő lufi és lampionok, forgó szélmalom és csőportálok, úszkáló halak, hullámzó tó, sétáló felhők).
+A pálya a **Fagyos csúcs**: óriási, hópehely formájú téli hegyi világ – jeges tó pingvinekkel, hófödte fenyves, meleg fényű faházak és kéményfüst, csillagvizsgáló, óriás hóember igluval, havas hegycsúcsok, sarki fény, holdsarló és hulló hó. A három elágazásból három hosszú, kifelé kanyarodó hegyi ösvény nyílik (+21–23 extra lépés a rövid úthoz képest). Sok díszlet mozog is (ringó fenyők, hulló hó, úszkáló pingvinek, forgó távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok).
 
 ## Letöltés (házigazda csomag)
 
@@ -10,12 +10,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.8.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.8.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.8.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.8.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.8.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.8.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.9.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.9.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.9.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.9.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.9.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.9.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -63,7 +63,7 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
 
 1. A TV létrehoz egy 4 betűs szobakódot. A telefonokon írd be a kódot, válassz nevet és színt.
 2. A házigazda a TV-n kiválasztja a körök számát (5 / 8 / 10 / 15), majd elindítja a játékot.
-3. Minden körben minden játékos dob egy kockával (1–10), és a pályán lépked. A 49 mezős pályán három elágazás van: ha a dobás elágazáshoz ér, a játékos a telefonján választ irányt (9 mp; időtúllépésnél az egyenes út érvényesül). A TV kamerája csak az aktuális játékos környékét mutatja, és követi a bábukat lépés közben.
+3. Minden körben minden játékos dob egy kockával (1–10), és a pályán lépked. A 107 mezős pályán három elágazás van; mindegyiknél választhatsz egy rövid belső út és egy sokkal hosszabb, kifelé kanyarodó hegyi ösvény között (+21–23 extra lépés). Ha a dobás elágazáshoz ér, a játékos a telefonján választ irányt (9 mp; időtúllépésnél a rövid út érvényesül). A TV kamerája csak az aktuális játékos környékét mutatja, és követi a bábukat lépés közben.
    - **Kék mező:** +3 érme
    - **Piros mező:** −2 érme
    - **? Szerencsekártya:** véletlen hatás (érmék, csillag, csere, adóbeszedés…)
@@ -74,7 +74,7 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
    - **Csillagmező** (arany ragyogás): 20 érméért csillagot vehetsz (csillagkuponnal 10 érme); megvásárlás után a csillag új, szabad kék mezőre költözik
    - **⚠ Csapda:** válassz a telefonon: fizetsz 5 érmét, vagy kimarad a következő dobásod (9 mp; időtúllépésnél fizetsz, ha tudsz, különben kimaradsz)
    - **⇄ Csere:** helyet cserélsz egy véletlen másik játékossal
-   - **CSŐ:** átcsúszol a páros cső másik kijáratára (4 ↔ 18 és 45 ↔ 48)
+   - **CSŐ:** átcsúszol a páros cső másik kijáratára (a főkörön 4 ↔ 18, a két hosszú hegyi úton 72 ↔ 97)
    - **KÁRTYA:** három felforduló eseménykártya közül választasz a telefonon (12 mp) – a kiválasztott módosító az egész társaságra érvényes, amíg egy másik kártyamezőre lépés le nem cseréli
 4. A kör végén mindenki egyszerre játszik egy minijátékot; a helyezés érméket ér (győztes: +10).
 5. A játék végén a legtöbb csillaggal (majd a legtöbb érmével) rendelkező játékos nyer. A TV-n az „Új játék” gombbal a csatlakozott játékosokkal újrakezdhető.
@@ -131,7 +131,8 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 ## Fájlok
 
 - `server.js` – HTTPS szerver, szobák, Socket.IO események
-- `game.js` – szoba-/körlogika, 49 mezős elágazó pálya, mezőgimmickek (csapda, csere, cső, eseménykártyák), szerencsekártyák, tárgyak, bolt, párbaj, pontozás
+- `game.js` – szoba-/körlogika, 107 mezős elágazó pálya (három hosszú, kifelé kanyarodó hegyi ösvénnyel), mezőgimmickek (csapda, csere, cső, eseménykártyák), szerencsekártyák, tárgyak, bolt, párbaj, pontozás
+- `public/board-scene.js`, `board-scene.css` – a „Fagyos csúcs” pályavilág (görbe ösvények, hómezők, tó, épületek, díszletek és animációk) generálása; ugyanezt használja a TV és az előnézeti térkép
 - `minigames.js` – a tizenhét minijáték szerveroldali logikája (a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)
 - `public/host.html`, `host.js`, `host.css` – TV oldal
 - `public/sfx.js` – TV-s hangeffektek (Web Audio szintézis, külső hangfájlok nélkül)

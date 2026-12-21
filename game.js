@@ -17,8 +17,6 @@ const TRAP_COST = 5;
 const TRAP_PROMPT_MS = 9000;
 const MODIFIER_PROMPT_MS = 12000;
 
-const PIPE_PAIRS = { 4: 18, 18: 4, 45: 48, 48: 45 };
-
 const MODIFIER_CARDS = [
   { id: 'gold', name: 'Aranyóra', short: 'Kék mezők +5', desc: 'A kék mezők mostantól +5 érmét adnak.', color: '#d9b26f', icon: '☀' },
   { id: 'market', name: 'Vásári láz', short: 'Bolt −3 érme', desc: 'A boltban minden tárgy 3 érmével olcsóbb (min. 1).', color: '#6b98ad', icon: '⌂' },
@@ -41,73 +39,187 @@ const ITEMS = {
 };
 const ITEM_IDS = Object.keys(ITEMS);
 
-const BOARD_TILES = [
-  { x: 3.2, y: 13.6, type: 'start' },
-  { x: 4.9, y: 14.1, type: 'blue' },
-  { x: 6.7, y: 14.2, type: 'blue' },
-  { x: 8.4, y: 13.8, type: 'red' },
-  { x: 10.0, y: 13.0, type: 'pipe' },
-  { x: 11.6, y: 12.6, type: 'blue' },
-  { x: 13.3, y: 12.9, type: 'shop' },
-  { x: 15.0, y: 13.5, type: 'swap' },
-  { x: 16.8, y: 13.5, type: 'blue' },
-  { x: 18.3, y: 12.8, type: 'red' },
-  { x: 19.8, y: 11.8, type: 'blue' },
-  { x: 21.2, y: 11.0, type: 'blue' },
-  { x: 22.2, y: 9.8, type: 'vs' },
-  { x: 22.8, y: 8.4, type: 'red' },
-  { x: 22.9, y: 6.9, type: 'blue' },
-  { x: 22.4, y: 5.5, type: 'modifier' },
-  { x: 21.5, y: 4.3, type: 'blue' },
-  { x: 20.3, y: 3.3, type: 'lucky' },
-  { x: 18.8, y: 2.8, type: 'pipe' },
-  { x: 17.2, y: 3.0, type: 'swap' },
-  { x: 15.8, y: 2.4, type: 'badluck' },
-  { x: 14.3, y: 2.0, type: 'vs' },
-  { x: 12.8, y: 2.4, type: 'blue' },
-  { x: 11.5, y: 3.2, type: 'red' },
-  { x: 10.4, y: 4.2, type: 'blue' },
-  { x: 9.1, y: 4.8, type: 'chance' },
-  { x: 7.7, y: 4.3, type: 'blue' },
-  { x: 6.3, y: 4.0, type: 'chance' },
-  { x: 4.9, y: 4.5, type: 'trap' },
-  { x: 3.7, y: 5.5, type: 'blue' },
-  { x: 2.8, y: 6.8, type: 'modifier' },
-  { x: 2.9, y: 8.2, type: 'blue' },
-  { x: 2.3, y: 9.6, type: 'blue' },
-  { x: 1.8, y: 11.0, type: 'red' },
-  { x: 2.4, y: 12.0, type: 'blue' },
-  { x: 2.4, y: 12.9, type: 'chance' },
-  { x: 12.6, y: 4.0, type: 'blue' },
-  { x: 11.8, y: 5.4, type: 'chance' },
-  { x: 10.4, y: 6.2, type: 'lucky' },
-  { x: 8.7, y: 6.1, type: 'badluck' },
-  { x: 7.6, y: 5.4, type: 'red' },
-  { x: 3.9, y: 9.8, type: 'trap' },
-  { x: 5.3, y: 10.3, type: 'modifier' },
-  { x: 6.2, y: 11.3, type: 'lucky' },
-  { x: 5.1, y: 12.3, type: 'blue' },
-  { x: 3.8, y: 12.4, type: 'pipe' },
-  { x: 17.6, y: 12.2, type: 'shop' },
-  { x: 18.4, y: 10.9, type: 'vs' },
-  { x: 19.6, y: 10.4, type: 'pipe' },
+/* ---------- Fagyos csúcs board graph ----------
+   36-mezős főkör + három hosszú, kifelé nyúló elágazó hegyi ösvény. */
+
+const DEG = Math.PI / 180;
+const RING_RX = 9.2;
+const RING_RY = 7.2;
+const RING_OFFSET = -20;
+
+const RING_TYPES = [
+  'start', 'blue', 'blue', 'red', 'pipe', 'blue', 'shop', 'swap', 'blue',
+  'red', 'blue',
+  'blue', 'vs', 'red', 'blue', 'modifier', 'blue', 'lucky', 'pipe', 'swap', 'badluck', 'vs', 'blue',
+  'red', 'blue', 'chance', 'blue',
+  'chance', 'trap', 'blue', 'modifier', 'blue', 'blue',
+  'red', 'blue', 'chance',
 ];
 
-const BOARD_LINKS = [
-  [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8],
-  [8, 9], [8, 46], [9, 10], [46, 47], [47, 48], [48, 10],
-  [10, 11], [11, 12], [12, 13], [13, 14], [14, 15], [15, 16], [16, 17], [17, 18],
-  [18, 19], [19, 20], [20, 21], [21, 22],
-  [22, 23], [22, 36], [23, 24], [24, 25], [25, 26], [36, 37], [37, 38], [38, 39], [39, 40], [40, 26],
-  [26, 27], [27, 28], [28, 29], [29, 30], [30, 31], [31, 32],
-  [32, 33], [32, 41], [33, 34], [41, 42], [42, 43], [43, 44], [44, 45], [45, 34],
-  [34, 35], [35, 0],
+const DETOURS = [
+  {
+    key: 'C',
+    junction: 8,
+    rejoin: 10,
+    directFirst: 9,
+    height: 9.0,
+    width: 6.1,
+    types: ['blue', 'chance', 'blue', 'shop', 'red', 'trap', 'blue', 'lucky', 'swap', 'blue', 'modifier', 'badluck', 'blue', 'vs', 'lucky', 'blue', 'red', 'chance', 'trap', 'blue', 'lucky', 'blue'],
+  },
+  {
+    key: 'A',
+    junction: 22,
+    rejoin: 26,
+    directFirst: 23,
+    height: 10.4,
+    width: 6.9,
+    types: ['blue', 'chance', 'blue', 'lucky', 'red', 'trap', 'blue', 'modifier', 'blue', 'badluck', 'vs', 'blue', 'lucky', 'blue', 'pipe', 'blue', 'red', 'chance', 'swap', 'blue', 'lucky', 'trap', 'blue', 'vs', 'blue'],
+  },
+  {
+    key: 'B',
+    junction: 32,
+    rejoin: 34,
+    directFirst: 33,
+    height: 9.9,
+    width: 6.6,
+    types: ['blue', 'chance', 'lucky', 'blue', 'red', 'trap', 'blue', 'vs', 'modifier', 'blue', 'chance', 'lucky', 'blue', 'swap', 'pipe', 'blue', 'badluck', 'blue', 'red', 'trap', 'blue', 'lucky', 'chance', 'blue'],
+  },
 ];
+
+function ringRadius(theta) {
+  const c = Math.cos(theta);
+  const s = Math.sin(theta);
+  const base = 1 / Math.sqrt((c * c) / (RING_RX * RING_RX) + (s * s) / (RING_RY * RING_RY));
+  const wobble = 1 + 0.052 * Math.sin(3 * theta + 0.7) + 0.03 * Math.cos(5 * theta + 2.1);
+  return base * wobble;
+}
+
+function ringAngle(i) {
+  return (RING_OFFSET + i * 10) * DEG;
+}
+
+function polarPoint(theta, radius) {
+  return { x: Number((radius * Math.cos(theta)).toFixed(2)), y: Number((radius * Math.sin(theta)).toFixed(2)) };
+}
+
+function ringPoint(i) {
+  const a = ringAngle(i);
+  return polarPoint(a, ringRadius(a));
+}
+
+function crInterp(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return {
+    x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+    y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
+  };
+}
+
+function resamplePetal(ctrl, segments) {
+  const dense = [];
+  for (let s = 0; s < ctrl.length - 1; s++) {
+    const p0 = ctrl[s - 1] || ctrl[s];
+    const p1 = ctrl[s];
+    const p2 = ctrl[s + 1];
+    const p3 = ctrl[s + 2] || p2;
+    for (let k = 0; k < 40; k++) dense.push(crInterp(p0, p1, p2, p3, k / 40));
+  }
+  dense.push(ctrl[ctrl.length - 1]);
+  const lens = [0];
+  for (let i = 1; i < dense.length; i++) {
+    lens.push(lens[i - 1] + Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y));
+  }
+  const total = lens[lens.length - 1];
+  const out = [];
+  let j = 0;
+  for (let s = 1; s < segments; s++) {
+    const target = (total * s) / segments;
+    while (j < lens.length - 2 && lens[j + 1] < target) j++;
+    const span = lens[j + 1] - lens[j] || 1;
+    const f = (target - lens[j]) / span;
+    out.push({
+      x: Number((dense[j].x + (dense[j + 1].x - dense[j].x) * f).toFixed(2)),
+      y: Number((dense[j].y + (dense[j + 1].y - dense[j].y) * f).toFixed(2)),
+    });
+  }
+  return out;
+}
+
+function buildDetourPoints(detour) {
+  const jP = ringPoint(detour.junction);
+  const rP = ringPoint(detour.rejoin);
+  const mx = (jP.x + rP.x) / 2;
+  const my = (jP.y + rP.y) / 2;
+  const mr = Math.hypot(mx, my) || 1;
+  const ux = mx / mr;
+  const uy = my / mr;
+  let vx = rP.x - jP.x;
+  let vy = rP.y - jP.y;
+  const w = Math.hypot(vx, vy) || 1;
+  vx /= w;
+  vy /= w;
+  if (Math.abs(ux * vx + uy * vy) > 0.5) {
+    vx = -uy;
+    vy = ux;
+    if ((rP.x - jP.x) * vx + (rP.y - jP.y) * vy < 0) {
+      vx = -vx;
+      vy = -vy;
+    }
+  }
+  const h = detour.height;
+  const L = detour.width;
+  const local = [
+    [0, -w / 2],
+    [0.36 * h, -w / 2 - 0.08 * L],
+    [0.72 * h, -0.78 * L],
+    [h, 0],
+    [0.72 * h, 0.78 * L],
+    [0.36 * h, w / 2 + 0.08 * L],
+    [0, w / 2],
+  ];
+  const ctrl = local.map(([lx, ly]) => ({ x: mx + ux * lx + vx * ly, y: my + uy * lx + vy * ly }));
+  ctrl[0] = jP;
+  ctrl[ctrl.length - 1] = rP;
+  return resamplePetal(ctrl, detour.types.length + 1);
+}
+
+function buildBoard() {
+  const tiles = [];
+  const links = [];
+  for (let i = 0; i < RING_TYPES.length; i++) {
+    const p = ringPoint(i);
+    tiles.push({ x: p.x, y: p.y, type: RING_TYPES[i] });
+  }
+  for (let i = 0; i < RING_TYPES.length; i++) links.push([i, (i + 1) % RING_TYPES.length]);
+  const detourInfo = {};
+  for (const detour of DETOURS) {
+    const firstId = tiles.length;
+    const pts = buildDetourPoints(detour);
+    const ids = [];
+    for (let k = 0; k < detour.types.length; k++) {
+      ids.push(tiles.length);
+      tiles.push({ x: pts[k].x, y: pts[k].y, type: detour.types[k] });
+    }
+    links.push([detour.junction, ids[0]]);
+    for (let k = 0; k < ids.length - 1; k++) links.push([ids[k], ids[k + 1]]);
+    links.push([ids[ids.length - 1], detour.rejoin]);
+    detourInfo[detour.key] = ids;
+  }
+  return { tiles, links, detourInfo };
+}
+
+const BOARD_BUILT = buildBoard();
+const BOARD_TILES = BOARD_BUILT.tiles;
+const BOARD_LINKS = BOARD_BUILT.links;
+const DETOUR_IDS = BOARD_BUILT.detourInfo;
+
+const PIPE_PAIRS = { 4: 18, 18: 4, 72: 97, 97: 72 };
 
 const BRANCH_LABELS = {
-  8: { 9: 'Rövid út', 46: 'Hosszabb út' },
-  22: { 23: 'Rövid út', 36: 'Hosszabb út' },
-  32: { 33: 'Rövid út', 41: 'Hosszabb út' },
+  8: { 9: 'Rövid út', [DETOUR_IDS.C[0]]: 'Hosszú hegyi út' },
+  22: { 23: 'Rövid út', [DETOUR_IDS.A[0]]: 'Hosszú hegyi út' },
+  32: { 33: 'Rövid út', [DETOUR_IDS.B[0]]: 'Hosszú hegyi út' },
 };
 
 const BOARD_LEN = BOARD_TILES.length;

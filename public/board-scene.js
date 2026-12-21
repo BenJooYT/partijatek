@@ -4,8 +4,18 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  const DEG = Math.PI / 180;
+
   function f(n) {
     return Math.round(n * 10) / 10;
+  }
+
+  function makeRng(seed) {
+    let s = (seed >>> 0) || 1;
+    return function () {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
   }
 
   function dist(ax, ay, bx, by) {
@@ -13,19 +23,66 @@
   }
 
   function segDist(px, py, ax, ay, bx, by) {
-    const vx = bx - ax;
-    const vy = by - ay;
-    const len2 = vx * vx + vy * vy || 1;
-    let t = ((px - ax) * vx + (py - ay) * vy) / len2;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    if (l2 === 0) return dist(px, py, ax, ay);
+    let t = ((px - ax) * dx + (py - ay) * dy) / l2;
     t = Math.max(0, Math.min(1, t));
-    return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+    return dist(px, py, ax + t * dx, ay + t * dy);
   }
 
-  function makeRng(seed) {
-    let s = (seed >>> 0) || 1;
-    return function () {
-      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-      return s / 4294967296;
+  function buildLayout(board, opts) {
+    opts = opts || {};
+    const spacing = opts.spacing || 128;
+    const pad = opts.pad != null ? opts.pad : Math.round(spacing * 4.0);
+    const tiles = board.tiles;
+    const links = board.links || [];
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const t of tiles) {
+      if (t.x < minX) minX = t.x;
+      if (t.x > maxX) maxX = t.x;
+      if (t.y < minY) minY = t.y;
+      if (t.y > maxY) maxY = t.y;
+    }
+    const width = Math.round((maxX - minX) * spacing + pad * 2);
+    const height = Math.round((maxY - minY) * spacing + pad * 2);
+    const centers = tiles.map((t) => ({
+      x: pad + (t.x - minX) * spacing,
+      y: pad + (t.y - minY) * spacing,
+    }));
+    const out = tiles.map(() => []);
+    const inc = tiles.map(() => []);
+    for (const [a, b] of links) {
+      if (out[a] && out[b] !== undefined) {
+        out[a].push(b);
+        inc[b].push(a);
+      }
+    }
+    const special = tiles.map((_, i) => out[i].length !== 1 || inc[i].length !== 1);
+    const chains = [];
+    for (let s = 0; s < tiles.length; s++) {
+      if (!special[s]) continue;
+      for (const nxt of out[s]) {
+        const nodes = [s, nxt];
+        let cur = nxt;
+        while (!special[cur]) {
+          const nn = out[cur] && out[cur][0];
+          if (nn === undefined) break;
+          nodes.push(nn);
+          cur = nn;
+        }
+        chains.push({ nodes, branch: out[s].length > 1 });
+      }
+    }
+    const junctionIds = [];
+    for (let i = 0; i < tiles.length; i++) if (out[i].length > 1) junctionIds.push(i);
+    const starHome = opts.starHome != null ? opts.starHome : 24;
+    const pipeIds = [];
+    for (let i = 0; i < tiles.length; i++) if (tiles[i].type === 'pipe') pipeIds.push(i);
+    return {
+      spacing, pad, width, height, scale: spacing / 128, minX, maxX, minY, maxY,
+      centers, tiles, links, out, inc, special, chains, junctionIds, starHome, pipeIds,
     };
   }
 
@@ -66,445 +123,356 @@
     return d + ' Z';
   }
 
-  function buildLayout(board, opts) {
-    opts = opts || {};
-    const spacing = opts.spacing || 128;
-    const pad = opts.pad != null ? opts.pad : Math.round(spacing * 3.2);
-    const tiles = board.tiles;
-    const links = board.links;
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-    for (const t of tiles) {
-      if (t.x < minX) minX = t.x;
-      if (t.x > maxX) maxX = t.x;
-      if (t.y < minY) minY = t.y;
-      if (t.y > maxY) maxY = t.y;
+  /* ---------- winter icons (local coordinates, scale 1 = spacing 128) ---------- */
+
+  function iconSnowPine(x, y, sc, delay, dur, animated) {
+    const sw = animated ? ` class="sway" style="animation-delay:${delay}s;animation-duration:${dur}s"` : '';
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="4" rx="32" ry="10" fill="rgba(10,22,38,.32)"/>
+      <rect x="-5" y="-34" width="10" height="36" rx="4" fill="#4a3327"/>
+      <g${sw}>
+        <path d="M0 -114 L27 -72 L14 -72 L36 -36 L16 -36 L43 -6 L-43 -6 L-16 -36 L-36 -36 L-14 -72 L-27 -72 Z" fill="url(#pmPine)"/>
+        <path d="M0 -114 L18 -86 L8 -86 L25 -60 L-25 -60 L-8 -86 L-18 -86 Z" fill="#2c665a"/>
+        <path d="M0 -114 L12 -92 L4 -92 L15 -72 L-15 -72 L-4 -92 L-12 -92 Z" fill="#3e8473" opacity=".8"/>
+        <path d="M0 -114 L17 -88 Q8 -95 -1 -90 Q-9 -85 -17 -88 Z" fill="#e8eff4"/>
+        <path d="M-25 -60 Q-12 -69 0 -64 Q12 -69 25 -60 L21 -53 Q10 -60 0 -57 Q-10 -60 -21 -53 Z" fill="#e2ebf1" opacity=".95"/>
+        <path d="M-36 -30 Q-17 -41 0 -35 Q17 -41 36 -30 L31 -23 Q16 -31 0 -28 Q-16 -31 -31 -23 Z" fill="#dde8ef" opacity=".92"/>
+        <path d="M-41 -8 L41 -8 L35 2 L-35 2 Z" fill="#c7d6df" opacity=".8"/>
+      </g>
+    </g>`;
+  }
+
+  function iconSnowFir(x, y, sc, delay, dur, animated) {
+    const sw = animated ? ` class="sway" style="animation-delay:${delay}s;animation-duration:${dur}s"` : '';
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="4" rx="28" ry="9" fill="rgba(10,22,38,.3)"/>
+      <rect x="-5" y="-38" width="10" height="40" rx="4" fill="#543b2c"/>
+      <g${sw}>
+        <circle cx="-19" cy="-58" r="23" fill="#23554d"/>
+        <circle cx="19" cy="-60" r="24" fill="#1e4b45"/>
+        <circle cx="0" cy="-78" r="27" fill="#2d695d"/>
+        <path d="M-32 -66 Q-18 -82 0 -76 Q18 -84 32 -66 Q18 -66 8 -72 Q-6 -65 -18 -68 Q-26 -64 -32 -66 Z" fill="#e5eef3"/>
+        <path d="M-18 -88 Q-4 -102 12 -92 Q22 -94 27 -84 Q12 -88 4 -82 Q-8 -86 -18 -88 Z" fill="#edf3f7" opacity=".95"/>
+        <circle cx="14" cy="-50" r="4.5" fill="#b06f6f"/>
+        <circle cx="-15" cy="-46" r="4" fill="#c9985a" opacity=".85"/>
+      </g>
+    </g>`;
+  }
+
+  function iconBushSnow(x, y, sc, delay) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="2" rx="26" ry="7" fill="rgba(10,22,38,.25)"/>
+      <g class="sway" style="animation-delay:-${delay}s;animation-duration:5.8s">
+        <circle cx="-15" cy="-8" r="14" fill="#2b6257"/>
+        <circle cx="15" cy="-7" r="13" fill="#24564c"/>
+        <circle cx="0" cy="-15" r="16" fill="#346f61"/>
+        <path d="M-27 -14 Q-19 -28 -5 -25 Q5 -31 16 -25 Q28 -21 28 -12 Q15 -19 3 -15 Q-10 -19 -27 -14 Z" fill="#e7eff4"/>
+        <circle cx="-9" cy="-11" r="2.6" fill="#b06f6f"/>
+        <circle cx="11" cy="-9" r="2.4" fill="#c9985a" opacity=".8"/>
+      </g>
+    </g>`;
+  }
+
+  function iconRockSnow(x, y, sc) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="3" rx="28" ry="8" fill="rgba(10,22,38,.28)"/>
+      <path d="M-27 2 L-21 -22 L-7 -36 L16 -32 L28 -10 L23 3 Z" fill="url(#pmRock)"/>
+      <path d="M-21 -22 L-7 -36 L2 -22 L-12 -8 Z" fill="rgba(255,255,255,.1)"/>
+      <path d="M16 -32 L28 -10 L10 -8 Z" fill="rgba(6,16,28,.2)"/>
+      <path d="M-22 -23 Q-8 -35 8 -33 Q20 -33 27 -18 Q14 -24 2 -22 Q-10 -24 -22 -23 Z" fill="#e8eff4"/>
+      <path d="M-27 -4 L-21 -12 L-10 -10 L-14 2 Z" fill="#bfd0da" opacity=".55"/>
+    </g>`;
+  }
+
+  function iconCrystalIce(x, y, sc, delay) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="-16" rx="32" ry="22" fill="url(#pmGlowCyan)" class="pulse" style="animation-delay:-${delay}s"/>
+      <path d="M0 0 L-11 -44 L-2 -70 L8 -46 Z" fill="url(#pmCrystal)" stroke="#e9f4f9" stroke-width="1.2" opacity=".95"/>
+      <path d="M-10 0 L-22 -28 L-13 -48 L-4 -28 Z" fill="#9cc0d1" opacity=".9"/>
+      <path d="M9 0 L22 -24 L15 -42 L5 -24 Z" fill="#c5deea" opacity=".9"/>
+      <path d="M-2 -68 L1 -40" stroke="rgba(255,255,255,.6)" stroke-width="2" fill="none"/>
+      <ellipse cx="0" cy="2" rx="22" ry="6" fill="rgba(10,22,38,.24)"/>
+    </g>`;
+  }
+
+  function iconSnowman(x, y, sc, scarf) {
+    const scf = scarf || '#a86b64';
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="3" rx="26" ry="7" fill="rgba(10,22,38,.26)"/>
+      <circle cx="0" cy="-16" r="21" fill="url(#pmSnowBall)"/>
+      <circle cx="0" cy="-47" r="15" fill="url(#pmSnowBall)"/>
+      <circle cx="0" cy="-68" r="12" fill="url(#pmSnowBall)"/>
+      <path d="M-14 -54 Q0 -49 14 -54 L15 -46 Q0 -41 -15 -46 Z" fill="${scf}"/>
+      <path d="M9 -49 L23 -44 L12 -41 Z" fill="${scf}"/>
+      <path d="M12 -68 L26 -64 L13 -62 Z" fill="#c08d57"/>
+      <circle cx="-4" cy="-71" r="1.7" fill="#1c2a33"/>
+      <circle cx="4" cy="-71" r="1.7" fill="#1c2a33"/>
+      <circle cx="0" cy="-58" r="1.4" fill="#1c2a33"/>
+      <circle cx="0" cy="-48" r="1.6" fill="#1c2a33"/>
+      <circle cx="0" cy="-38" r="1.6" fill="#1c2a33"/>
+      <path d="M-18 -46 L-31 -54 M-30 -52 L-36 -57 M-30 -52 L-35 -47" stroke="#4a3327" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M18 -46 L31 -54 M30 -52 L36 -57 M30 -52 L35 -47" stroke="#4a3327" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M-10 -78 L-10 -86 L10 -86 L10 -78 Z" fill="#3c4f5c"/>
+      <rect x="-15" y="-80" width="30" height="4" rx="2" fill="#2d3c47"/>
+    </g>`;
+  }
+
+  function iconGiantSnowman(x, y, sc) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="6" rx="62" ry="17" fill="rgba(10,22,38,.28)"/>
+      <circle cx="0" cy="-28" r="46" fill="url(#pmSnowBall)" stroke="rgba(120,148,166,.35)" stroke-width="2"/>
+      <circle cx="0" cy="-92" r="34" fill="url(#pmSnowBall)" stroke="rgba(120,148,166,.35)" stroke-width="2"/>
+      <circle cx="0" cy="-138" r="27" fill="url(#pmSnowBall)" stroke="rgba(120,148,166,.35)" stroke-width="2"/>
+      <path d="M-33 -104 Q0 -94 33 -104 L36 -86 Q0 -75 -36 -86 Z" fill="#a86b64"/>
+      <path d="M20 -94 L48 -82 L25 -77 Z" fill="#a86b64"/>
+      <path d="M9 -147 L32 -140 L10 -136 Z" fill="#c08d57"/>
+      <circle cx="-9" cy="-143" r="3.4" fill="#1b2831"/>
+      <circle cx="9" cy="-143" r="3.4" fill="#1b2831"/>
+      <circle cx="0" cy="-126" r="2.2" fill="#1b2831"/>
+      <circle cx="0" cy="-110" r="2.2" fill="#1b2831"/>
+      <circle cx="0" cy="-94" r="2.2" fill="#1b2831"/>
+      <circle cx="0" cy="-62" r="3" fill="#1b2831"/>
+      <circle cx="0" cy="-40" r="3" fill="#1b2831"/>
+      <path d="M-36 -146 L-43 -150 L-46 -180 L-34 -180 L-31 -150 Z" fill="#33434f"/>
+      <rect x="-47" y="-150" width="30" height="7" rx="3.5" fill="#26343f"/>
+      <path d="M-44 -98 L-78 -116 M-74 -112 L-88 -121 M-76 -111 L-86 -102" stroke="#4a3327" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <path d="M44 -98 L76 -112 M74 -110 L88 -119 M74 -110 L85 -101" stroke="#4a3327" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+      <g transform="translate(84 -108)">
+        <line x1="0" y1="0" x2="0" y2="24" stroke="#4a3327" stroke-width="3"/>
+        <circle cx="0" cy="34" r="10" fill="#d9b26f" class="flicker"/>
+        <circle cx="0" cy="34" r="30" fill="url(#pmGlowGold)" opacity=".42"/>
+      </g>
+    </g>`;
+  }
+
+  function iconIgloo(x, y, sc) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="3" rx="36" ry="10" fill="rgba(10,22,38,.25)"/>
+      <path d="M-32 2 Q-34 -32 0 -36 Q34 -32 32 2 Z" fill="#e7eef3" stroke="#b6c8d4" stroke-width="2"/>
+      <path d="M-23 -12 Q0 -18 23 -12 M-29 -2 Q0 -8 29 -2 M-17 -26 Q0 -30 17 -26 M-14 2 L-14 -14 Q0 -22 14 -14 L14 2 Z" fill="none" stroke="#b1c5d1" stroke-width="2"/>
+      <path d="M-12 2 L-12 -12 Q0 -20 12 -12 L12 2 Z" fill="#22313c"/>
+      <path d="M-34 -30 Q-8 -42 18 -36 Q32 -34 34 -22 Q12 -30 -8 -26 Q-22 -24 -34 -30 Z" fill="#f1f6f9"/>
+    </g>`;
+  }
+
+  function iconSled(x, y, sc) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="2" rx="27" ry="6" fill="rgba(10,22,38,.24)"/>
+      <path d="M-26 -8 Q-30 2 -22 6 L24 6 Q31 5 31 -3" fill="none" stroke="#6b4a33" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-24 -8 L-24 -17 L22 -17 L22 -6 M-12 -17 L-12 -6 M0 -17 L0 -6 M12 -17 L12 -6" fill="none" stroke="#8a664a" stroke-width="4" stroke-linecap="round"/>
+      <path d="M-30 -7 Q-16 -12 -6 -8 Q4 -3 -2 2" fill="none" stroke="#dbe6ec" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>
+    </g>`;
+  }
+
+  function iconLantern(x, y, sc, delay) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="2" rx="14" ry="5" fill="rgba(10,22,38,.24)"/>
+      <rect x="-2.5" y="-58" width="5" height="60" rx="2.5" fill="#4a3327"/>
+      <path d="M0 -56 Q11 -65 18 -55" stroke="#4a3327" stroke-width="4" fill="none" stroke-linecap="round"/>
+      <line x1="18" y1="-55" x2="18" y2="-49" stroke="#4a3327" stroke-width="2"/>
+      <circle cx="18" cy="-36" r="30" fill="url(#pmGlowGold)" class="flicker" style="animation-delay:-${delay}s"/>
+      <path d="M10 -49 L26 -49 L24 -40 L12 -40 Z" fill="#5e4a3a"/>
+      <rect x="11" y="-40" width="14" height="17" rx="4" fill="#d9b26f" stroke="#7c5c37" stroke-width="1.8"/>
+      <path d="M12 -31 L24 -31 M18 -40 L18 -23" stroke="rgba(90,62,35,.55)" stroke-width="1.2"/>
+      <circle cx="18" cy="-31" r="3" fill="#f0e0b5" opacity=".85"/>
+      <path d="M-10 0 Q0 -5 10 0 L7 3 L-7 3 Z" fill="#e8eff4"/>
+    </g>`;
+  }
+
+  function iconCabin(x, y, sc, accent, mirror) {
+    const ac = accent || '#a86b64';
+    const flip = mirror ? ' scale(-1 1)' : '';
+    return `<g transform="translate(${f(x)} ${f(y)})${flip} scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="4" rx="62" ry="15" fill="rgba(10,22,38,.28)"/>
+      <rect x="-46" y="-62" width="92" height="64" rx="6" fill="url(#pmWood)" stroke="#3f2c20" stroke-width="2"/>
+      <path d="M-46 -48 L46 -48 M-46 -34 L46 -34 M-46 -20 L46 -20 M-46 -6 L46 -6" stroke="rgba(58,38,26,.45)" stroke-width="2"/>
+      <rect x="20" y="-74" width="12" height="24" fill="#6d5a4c" stroke="#44362c" stroke-width="2"/>
+      <path d="M16 -74 L36 -74 L36 -79 L16 -79 Z" fill="#e8eff4"/>
+      <path d="M-58 -58 L0 -104 L58 -58 L52 -48 L-52 -48 Z" fill="url(#pmSnowRoof)" stroke="#93acbb" stroke-width="2"/>
+      <path d="M-54 -58 Q-38 -48 -24 -54 Q-8 -60 6 -54 Q22 -47 36 -54 Q46 -58 55 -55 L51 -47 L-51 -47 Z" fill="#f1f6f9"/>
+      <path d="M-52 -48 L-50 -34 M-34 -48 L-33 -37 M-16 -48 L-15 -33 M4 -48 L5 -37 M23 -48 L24 -34 M41 -48 L42 -33" stroke="#e3eef4" stroke-width="3" stroke-linecap="round"/>
+      <rect x="-37" y="-42" width="22" height="42" rx="3" fill="#3a2a20"/>
+      <rect x="-34" y="-38" width="16" height="16" rx="2" fill="#d9b26f" opacity=".35"/>
+      <rect x="16" y="-42" width="22" height="20" rx="3" fill="url(#pmWindow)" stroke="#7c5c37" stroke-width="2" class="flicker" style="animation-delay:-1.2s"/>
+      <path d="M27 -42 L27 -22 M16 -32 L38 -32" stroke="#7c5c37" stroke-width="2"/>
+      <circle cx="27" cy="-41" r="21" fill="url(#pmGlowGold)" opacity=".35"/>
+      <path d="M-56 -16 Q-44 -20 -34 -16 L-34 -4 L-56 -4 Z" fill="#e6eff4" opacity=".9"/>
+      <path d="M0 -22 L0 -22" />
+      <path d="M22 -58 L40 -58 L29 -72 Z" fill="${ac}" opacity=".9"/>
+    </g>`;
+  }
+
+  function iconObservatory(x, y, sc) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="5" rx="66" ry="19" fill="rgba(10,22,38,.28)"/>
+      <path d="M-58 4 Q-52 -18 0 -22 Q52 -18 58 4 Z" fill="#d4e0e8"/>
+      <path d="M-26 0 L-22 -74 L22 -74 L26 0 Z" fill="url(#pmStone)" stroke="#4e6370" stroke-width="2"/>
+      <path d="M-20 -52 L20 -52 M-21 -34 L21 -34 M-23 -16 L23 -16" stroke="rgba(40,58,70,.35)" stroke-width="2"/>
+      <rect x="-10" y="-34" width="20" height="34" rx="3" fill="#273a46"/>
+      <rect x="-8" y="-28" width="16" height="12" rx="2" fill="#d9b26f" opacity=".85" class="flicker"/>
+      <circle cx="0" cy="-28" r="18" fill="url(#pmGlowGold)" opacity=".34"/>
+      <path d="M-40 -70 Q-38 -104 0 -110 Q38 -104 40 -70 Z" fill="url(#pmDome)" stroke="#768d9d" stroke-width="2"/>
+      <path d="M-32 -88 Q0 -104 32 -88 Q16 -92 4 -90 Q-14 -94 -32 -88 Z" fill="#eef4f8"/>
+      <path d="M28 -112 L28 -56" stroke="#5e7585" stroke-width="4"/>
+      <rect x="26" y="-84" width="14" height="34" rx="2" fill="#3d5260"/>
+      <g transform="translate(0 -96)"><g class="spin-slow">
+        <rect x="-4" y="-56" width="8" height="58" rx="3" fill="#9db4c2" stroke="#5a7382" stroke-width="1.5"/>
+        <rect x="-8" y="-66" width="16" height="12" rx="3" fill="#d9b26f" stroke="#7c5c37" stroke-width="1.5"/>
+      </g></g>
+      <path d="M-20 -4 L-20 -96 M-13 -14 L-13 -88" stroke="#5e4a3a" stroke-width="2.2" opacity=".8"/>
+      <path d="M-46 -8 L-38 -8 M-40 -8 L-40 -14 M-32 -7 L-24 -7 M-28 -7 L-28 -13" stroke="#7c5c37" stroke-width="2"/>
+      <path d="M-16 -94 L16 -94 L22 -102 L-10 -102 Z" fill="#eef4f8"/>
+    </g>`;
+  }
+
+  function iconPenguin(x, y, sc, dur, delay) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <g class="slide" style="--dur:${dur}s;--del:-${delay}s">
+        <ellipse cx="0" cy="15" rx="13" ry="4" fill="rgba(10,22,38,.22)"/>
+        <ellipse cx="0" cy="-4" rx="11" ry="15" fill="#22313d"/>
+        <ellipse cx="0" cy="-1" rx="7.5" ry="11" fill="#eef3f6"/>
+        <circle cx="0" cy="-21" r="8.5" fill="#22313d"/>
+        <path d="M-5 -20 Q0 -16 5 -20 Q0 -10 -5 -20 Z" fill="#eef3f6"/>
+        <path d="M-3 -23 L-9 -21 L-3 -19 Z" fill="#c08d57"/>
+        <circle cx="-3" cy="-23" r="1.1" fill="#0d1620"/>
+        <circle cx="3" cy="-23" r="1.1" fill="#0d1620"/>
+        <path d="M-11 -6 L-18 -2 L-11 -1 Z M11 -6 L18 -2 L11 -1 Z" fill="#22313d"/>
+        <path d="M-3 11 L-7 15 L0 15 Z M4 11 L8 15 L1 15 Z" fill="#c08d57"/>
+      </g>
+    </g>`;
+  }
+
+  function iconMountain(x, y, sc, flip) {
+    const fl = flip ? ' scale(-1 1)' : '';
+    return `<g transform="translate(${f(x)} ${f(y)})${fl} scale(${sc.toFixed(3)})">
+      <path d="M-120 0 L-44 -86 L-12 -58 L24 -116 L92 -30 L122 0 Z" fill="url(#pmMountain)"/>
+      <path d="M24 -116 L52 -80 L36 -74 L24 -88 L12 -74 L0 -82 Z" fill="#e6eef3"/>
+      <path d="M-44 -86 L-24 -64 L-34 -60 L-44 -70 L-54 -58 L-64 -64 Z" fill="#dde8ee" opacity=".9"/>
+      <path d="M24 -116 L12 -74 L-6 -52 L-30 -30 L-120 0 L0 0 L10 -44 L28 -62 L52 -80 Z" fill="rgba(10,24,40,.25)"/>
+      <path d="M-90 -22 L-72 -42 L-58 -30 L-70 -14 Z" fill="rgba(230,240,246,.45)"/>
+    </g>`;
+  }
+
+  function iconCloud(x, y, sc, dur, delay) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <g class="cloud-drift" style="animation-duration:${dur}s;animation-delay:-${delay}s">
+        <ellipse cx="-46" cy="6" rx="46" ry="20" fill="#b8c7d6" opacity=".13"/>
+        <ellipse cx="0" cy="-6" rx="58" ry="28" fill="#c5d2de" opacity=".15"/>
+        <ellipse cx="48" cy="8" rx="44" ry="18" fill="#b8c7d6" opacity=".12"/>
+        <ellipse cx="8" cy="14" rx="70" ry="14" fill="#9fb2c5" opacity=".1"/>
+      </g>
+    </g>`;
+  }
+
+  function iconSmoke(x, y, sc, delay, dur) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <circle cx="0" cy="0" r="10" fill="#b8c4cf" class="smoke" style="--dur:${dur}s;--del:-${delay}s"/>
+      <circle cx="5" cy="-16" r="13" fill="#aebbc8" class="smoke" style="--dur:${(dur + 1.3).toFixed(1)}s;--del:-${(delay + 1.1).toFixed(1)}s"/>
+      <circle cx="-4" cy="-34" r="16" fill="#a5b3c1" class="smoke" style="--dur:${(dur + 2.1).toFixed(1)}s;--del:-${(delay + 2.2).toFixed(1)}s"/>
+    </g>`;
+  }
+
+  function iconCampfire(x, y, sc, delay) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <ellipse cx="0" cy="2" rx="28" ry="8" fill="rgba(10,22,38,.26)"/>
+      <ellipse cx="0" cy="-14" rx="38" ry="28" fill="url(#pmGlowGold)" class="pulse" style="animation-delay:-${delay}s"/>
+      <circle cx="-20" cy="2" r="6" fill="#7d8f9c"/><circle cx="19" cy="2" r="6" fill="#6f818f"/><circle cx="-6" cy="6" r="5" fill="#8b9ca8"/><circle cx="9" cy="6" r="5" fill="#778996"/>
+      <path d="M-20 -2 L20 -12 M-18 -12 L20 -2" stroke="#5b3f2c" stroke-width="5" stroke-linecap="round"/>
+      <g class="flicker" style="animation-delay:-${delay}s">
+        <path d="M0 -38 C12 -24 12 -10 0 -2 C-12 -10 -12 -24 0 -38 Z" fill="#c08d57"/>
+        <path d="M0 -28 C6 -18 6 -8 0 -4 C-6 -8 -6 -18 0 -28 Z" fill="#e1c184"/>
+      </g>
+    </g>`;
+  }
+
+  function iconSparkle(x, y, sc, delay) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <circle r="11" fill="url(#pmGlowCyan)" opacity=".45"/>
+      <path d="M0 -8 L2 -2 L8 0 L2 2 L0 8 L-2 2 L-8 0 L-2 -2 Z" fill="#e6f0f5" class="twinkle" style="animation-delay:-${delay}s"/>
+    </g>`;
+  }
+
+  function iconSnowdrift(x, y, sc) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <path d="M-32 2 Q-20 -14 0 -12 Q22 -15 32 2 Z" fill="#e5eef3"/>
+      <path d="M-25 2 Q-12 -8 4 -6 Q18 -8 27 2 Z" fill="#f1f6f9" opacity=".8"/>
+      <path d="M-32 2 Q-8 5 32 2" stroke="#a6bac8" stroke-width="2" fill="none" opacity=".65"/>
+    </g>`;
+  }
+
+  function iconDryGrass(x, y, sc, c) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <path d="M-4 0 L-6 -9 M0 0 L0 -12 M4 0 L6 -9 M1 0 L3 -7" stroke="${c || '#8fa3b0'}" stroke-width="1.8" stroke-linecap="round" fill="none" opacity=".8"/>
+    </g>`;
+  }
+
+  function iconFence(x1, y1, x2, y2, sc) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const n = Math.max(2, Math.round(len / (22 * sc)));
+    const parts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const px = x1 + dx * t;
+      const py = y1 + dy * t;
+      parts.push(`<rect x="${f(px - 3 * sc)}" y="${f(py - 26 * sc)}" width="${f(6 * sc)}" height="${f(28 * sc)}" rx="${f(2 * sc)}" fill="#6d503c"/>`);
+      parts.push(`<path d="M${f(px - 4 * sc)} ${f(py - 26 * sc)} Q${f(px)} ${f(py - 31 * sc)} ${f(px + 4 * sc)} ${f(py - 26 * sc)} Z" fill="#e8eff4"/>`);
     }
-    const width = Math.round((maxX - minX) * spacing + pad * 2);
-    const height = Math.round((maxY - minY) * spacing + pad * 2);
-    const centers = tiles.map((t) => ({
-      x: pad + (t.x - minX) * spacing,
-      y: pad + (t.y - minY) * spacing,
-    }));
-    const out = tiles.map(() => []);
-    const inc = tiles.map(() => []);
-    for (const [a, b] of links) {
-      if (out[a] && out[b]) {
-        out[a].push(b);
-        inc[b].push(a);
-      }
+    parts.push(`<line x1="${f(x1)}" y1="${f(y1 - 18 * sc)}" x2="${f(x2)}" y2="${f(y2 - 18 * sc)}" stroke="#7b5b42" stroke-width="${f(4 * sc)}"/>`);
+    parts.push(`<line x1="${f(x1)}" y1="${f(y1 - 9 * sc)}" x2="${f(x2)}" y2="${f(y2 - 9 * sc)}" stroke="#6d503c" stroke-width="${f(4 * sc)}"/>`);
+    return parts.join('');
+  }
+
+  function iconBunting(x1, y1, x2, y2, sc, sag) {
+    const cols = ['#a86b64', '#c8a55e', '#5c8a95', '#8f86a8', '#d9d2c0'];
+    const parts = [];
+    parts.push(`<line x1="${f(x1)}" y1="${f(y1)}" x2="${f(x2)}" y2="${f(y2)}" stroke="#6d503c" stroke-width="${f(3 * sc)}"/>`);
+    parts.push(`<rect x="${f(x1 - 2.5 * sc)}" y="${f(y1 - 6 * sc)}" width="${f(5 * sc)}" height="${f(70 * sc)}" rx="${f(2 * sc)}" fill="#5e4635"/>`);
+    parts.push(`<rect x="${f(x2 - 2.5 * sc)}" y="${f(y2 - 6 * sc)}" width="${f(5 * sc)}" height="${f(70 * sc)}" rx="${f(2 * sc)}" fill="#5e4635"/>`);
+    const n = Math.max(4, Math.round(Math.abs(x2 - x1) / (20 * sc)));
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      const px = x1 + (x2 - x1) * t;
+      const py = y1 + (y2 - y1) * t + Math.sin(Math.PI * t) * (sag || 22 * sc);
+      const col = cols[i % cols.length];
+      parts.push(`<path d="M${f(px - 6 * sc)} ${f(py)} L${f(px + 6 * sc)} ${f(py)} L${f(px)} ${f(py + 15 * sc)} Z" fill="${col}" class="flag-wave" style="--del:-${(i * 0.23).toFixed(2)}s;transform-origin:50% 0%"/>`);
     }
-    const special = tiles.map((_, i) => out[i].length !== 1 || inc[i].length !== 1);
-    const chains = [];
-    for (let s = 0; s < tiles.length; s++) {
-      if (!special[s]) continue;
-      for (const nxt of out[s]) {
-        const nodes = [s, nxt];
-        let cur = nxt;
-        while (!special[cur]) {
-          const nn = out[cur] && out[cur][0];
-          if (nn === undefined) break;
-          nodes.push(nn);
-          cur = nn;
-        }
-        chains.push({ nodes, branch: out[s].length > 1 });
-      }
-    }
-    const junctionIds = [];
-    for (let i = 0; i < tiles.length; i++) if (out[i].length > 1) junctionIds.push(i);
-    const pipeIds = [];
-    for (let i = 0; i < tiles.length; i++) if (tiles[i].type === 'pipe') pipeIds.push(i);
-    return {
-      spacing,
-      pad,
-      width,
-      height,
-      scale: spacing / 128,
-      minX,
-      maxX,
-      minY,
-      maxY,
-      centers,
-      tiles,
-      links,
-      out,
-      inc,
-      special,
-      chains,
-      junctionIds,
-      pipeIds,
-      starHome: opts.starHome != null ? opts.starHome : 24,
-    };
+    return parts.join('');
   }
 
-  /* ---------- icon builders (base unit: spacing 128 => 1) ---------- */
-
-  function iconPine(px, py, sc, delay, dur) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="4" rx="30" ry="9" fill="rgba(0,0,0,.3)"/>
-      <rect x="-5" y="-36" width="10" height="38" rx="4" fill="#4a3327"/>
-      <g class="sway" style="animation-delay:${delay.toFixed(2)}s;animation-duration:${dur.toFixed(2)}s">
-        <path d="M0 -118 L30 -68 L18 -68 L42 -26 L-42 -26 L-18 -68 L-30 -68 Z" fill="url(#pmTreeA)"/>
-        <path d="M0 -118 L15 -92 L7 -92 L25 -62 L-25 -62 L-7 -92 L-15 -92 Z" fill="rgba(214,232,218,.11)"/>
-        <path d="M-42 -26 L42 -26 L35 -14 L-35 -14 Z" fill="#0f2a22" opacity=".5"/>
-      </g>
+  function iconPortalRing(cx, cy, s, t1, t2) {
+    const c = t1 ? '#a9d2df' : '#b6a9cb';
+    return `<g transform="translate(${f(cx)} ${f(cy)})">
+      <circle r="${f(62 * s)}" fill="url(#pmGlowCyan)" opacity=".22"/>
+      <g class="portal-spin" style="animation-delay:-${t1}s"><circle r="${f(44 * s)}" fill="none" stroke="${c}" stroke-width="${f(4.6 * s)}" stroke-dasharray="${f(11 * s)} ${f(14 * s)}" opacity=".85"/></g>
+      <g class="portal-spin-rev" style="animation-delay:-${t2}s"><circle r="${f(53 * s)}" fill="none" stroke="${c}" stroke-width="${f(2.4 * s)}" stroke-dasharray="${f(4 * s)} ${f(15 * s)}" opacity=".65"/></g>
     </g>`;
   }
 
-  function iconRoundTree(px, py, sc, delay, dur) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="4" rx="30" ry="9" fill="rgba(0,0,0,.28)"/>
-      <path d="M-5 2 C-6 -14 -4 -28 -7 -44 L7 -44 C4 -28 6 -14 5 2 Z" fill="#563a2c"/>
-      <path d="M0 -20 L12 -34" stroke="#4a3327" stroke-width="4" stroke-linecap="round"/>
-      <g class="sway" style="animation-delay:${delay.toFixed(2)}s;animation-duration:${dur.toFixed(2)}s">
-        <circle cx="-22" cy="-58" r="24" fill="#2a624c"/>
-        <circle cx="22" cy="-60" r="25" fill="#245643"/>
-        <circle cx="0" cy="-80" r="29" fill="url(#pmTreeB)"/>
-        <circle cx="-10" cy="-90" r="13" fill="rgba(214,232,218,.1)"/>
-        <circle cx="20" cy="-48" r="4.2" fill="#d3ad6b" opacity=".75"/>
-        <circle cx="-22" cy="-44" r="3.6" fill="#d3ad6b" opacity=".55"/>
-        <circle cx="2" cy="-64" r="3.2" fill="#c998aa" opacity=".7"/>
-      </g>
+  function iconSmokePuff(x, y, sc, delay) {
+    return `<g transform="translate(${f(x)} ${f(y)}) scale(${sc.toFixed(3)})">
+      <circle r="9" fill="#b9c5d0" class="smoke" style="--dur:4.6s;--del:-${delay}s"/>
     </g>`;
   }
 
-  function iconBush(px, py, sc, delay) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="2" rx="27" ry="7" fill="rgba(0,0,0,.25)"/>
-      <g class="sway" style="animation-delay:${delay.toFixed(2)}s;animation-duration:5.6s">
-        <circle cx="-17" cy="-8" r="15" fill="#2c6c52"/>
-        <circle cx="16" cy="-7" r="14" fill="#285f4b"/>
-        <circle cx="0" cy="-17" r="17" fill="#397b5f"/>
-        <circle cx="-4" cy="-21" r="7" fill="rgba(214,232,218,.1)"/>
-        <circle cx="11" cy="-12" r="3" fill="#d3ad6b" opacity=".65"/>
-        <circle cx="-10" cy="-9" r="2.6" fill="#c998aa" opacity=".65"/>
-      </g>
-    </g>`;
+  function iconPortalArc(a, b, bow, s) {
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    let nx = -(b.y - a.y);
+    let ny = b.x - a.x;
+    const nl = Math.hypot(nx, ny) || 1;
+    nx /= nl;
+    ny /= nl;
+    const cx = mx + nx * bow;
+    const cy = my + ny * bow;
+    return `<path class="portal-arc" d="M ${f(a.x)} ${f(a.y)} Q ${f(cx)} ${f(cy)} ${f(b.x)} ${f(b.y)}" stroke-width="${f(3.2 * s)}"/>`;
   }
 
-  function iconRock(px, py, sc) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="4" rx="29" ry="8" fill="rgba(0,0,0,.26)"/>
-      <path d="M-27 3 L-21 -24 L-7 -38 L16 -33 L28 -11 L22 4 Z" fill="url(#pmRock)"/>
-      <path d="M-21 -24 L-7 -38 L2 -21 L-12 -7 Z" fill="rgba(255,255,255,.09)"/>
-      <path d="M16 -33 L28 -11 L10 -9 Z" fill="rgba(0,0,0,.16)"/>
-      <path d="M-4 -8 L8 -14 L13 -2 L0 1 Z" fill="#6f878e" opacity=".5"/>
-    </g>`;
-  }
-
-  function iconMushroom(px, py, sc, cyan) {
-    const g = cyan ? 'url(#pmShroomCyan)' : 'url(#pmShroomPink)';
-    const glow = cyan ? 'pmGlowCyan' : 'pmGlowPink';
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="2" rx="18" ry="5" fill="rgba(0,0,0,.25)"/>
-      <ellipse cx="0" cy="-24" rx="34" ry="25" fill="url(#${glow})" class="pulse" opacity=".4"/>
-      <path d="M-5 2 C-4 -12 -4 -19 0 -23 C4 -19 4 -12 5 2 Z" fill="#d3c8b4"/>
-      <path d="M-21 -21 C-21 -42 21 -42 21 -21 C12 -15 -12 -15 -21 -21 Z" fill="${g}"/>
-      <circle cx="-9" cy="-29" r="3.4" fill="rgba(255,255,255,.55)"/>
-      <circle cx="8" cy="-32" r="4" fill="rgba(255,255,255,.5)"/>
-      <circle cx="14" cy="-24" r="2.4" fill="rgba(255,255,255,.45)"/>
-      <circle cx="-15" cy="-23" r="2.2" fill="rgba(255,255,255,.4)"/>
-    </g>`;
-  }
-
-  function iconCrystal(px, py, sc, cyan) {
-    const g = cyan ? 'url(#pmCrystalCyan)' : 'url(#pmCrystal)';
-    const glow = cyan ? 'pmGlowCyan' : 'pmGlowPink';
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="3" rx="24" ry="7" fill="rgba(0,0,0,.25)"/>
-      <ellipse cx="0" cy="-34" rx="36" ry="32" fill="url(#${glow})" class="pulse" opacity=".34"/>
-      <ellipse cx="0" cy="0" rx="19" ry="5" fill="#221b33" opacity=".55"/>
-      <path d="M0 -8 L-11 -54 L0 -84 L11 -54 Z" fill="${g}"/>
-      <path d="M-12 -6 L-24 -40 L-14 -62 L-6 -38 Z" fill="${g}" opacity=".88"/>
-      <path d="M12 -6 L24 -34 L15 -56 L7 -36 Z" fill="${g}" opacity=".8"/>
-      <path d="M0 -84 L0 -8" stroke="rgba(255,255,255,.25)" stroke-width="1.6"/>
-      <path d="M0 -60 L-7 -48" stroke="rgba(255,255,255,.2)" stroke-width="1.4"/>
-      <path d="M15 -56 L19 -44" stroke="rgba(255,255,255,.16)" stroke-width="1.2"/>
-    </g>`;
-  }
-
-  function iconLantern(px, py, sc, delay) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="3" rx="12" ry="4" fill="rgba(0,0,0,.26)"/>
-      <rect x="-2.6" y="-64" width="5.2" height="66" rx="2.6" fill="#33261f"/>
-      <path d="M0 -61 Q12 -70 18 -58" fill="none" stroke="#33261f" stroke-width="4" stroke-linecap="round"/>
-      <circle cx="18" cy="-48" r="30" fill="url(#pmGlowGold)" opacity=".26"/>
-      <g class="flicker" style="animation-delay:${delay.toFixed(2)}s">
-        <rect x="10" y="-55" width="16" height="18" rx="5" fill="#d3ad6b" stroke="#8a4c1f" stroke-width="2"/>
-        <path d="M9 -55 L18 -62 L27 -55 Z" fill="#6f3b17"/>
-        <path d="M12 -37 L18 -32 L24 -37 Z" fill="#6f3b17"/>
-        <circle cx="18" cy="-46" r="4.2" fill="#e6dab6"/>
-      </g>
-    </g>`;
-  }
-
-  function iconTent(px, py, sc, variant, delay) {
-    const main = variant === 'a' ? '#b0768d' : '#6b98ad';
-    const dark = variant === 'a' ? '#74405a' : '#39586b';
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="4" rx="44" ry="10" fill="rgba(0,0,0,.28)"/>
-      <path d="M-36 2 L0 -70 L36 2 Z" fill="${main}"/>
-      <path d="M-36 2 L0 -70 L-10 2 Z" fill="${dark}" opacity=".58"/>
-      <path d="M0 -70 L0 2" stroke="rgba(255,255,255,.2)" stroke-width="2"/>
-      <path d="M-11 2 L0 -36 L11 2 Z" fill="#17242a"/>
-      <path d="M-24 -20 L24 -20" stroke="rgba(255,255,255,.16)" stroke-width="2"/>
-      <path d="M0 -70 L0 -86" stroke="#4a3327" stroke-width="3" stroke-linecap="round"/>
-      <g class="flag-wave" style="animation-delay:${delay.toFixed(2)}s">
-        <path d="M0 -86 L19 -79 L0 -72 Z" fill="#d3ad6b"/>
-      </g>
-      <circle cx="-13" cy="-30" r="2.2" fill="#d3ad6b"/>
-      <circle cx="13" cy="-30" r="2.2" fill="#d3ad6b"/>
-    </g>`;
-  }
-
-  function iconWindmill(px, py, sc) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="6" rx="58" ry="16" fill="#16362d" opacity=".9"/>
-      <ellipse cx="0" cy="4" rx="52" ry="13" fill="rgba(0,0,0,.28)"/>
-      <path d="M-20 2 L-13 -84 L13 -84 L20 2 Z" fill="#d0c5b0"/>
-      <path d="M-19 -10 L19 -10 M-17 -34 L17 -34 M-15 -58 L15 -58" stroke="#a6906f" stroke-width="3" opacity=".65"/>
-      <path d="M-15 -82 L0 -104 L15 -82 Z" fill="#8a4c1f"/>
-      <rect x="-7" y="-26" width="14" height="28" rx="5" fill="#33261f"/>
-      <rect x="-6" y="-68" width="12" height="14" rx="3" fill="#d3ad6b" opacity=".8"/>
-      <g transform="translate(0 -76)">
-        <g class="spin" style="animation-duration:16s">
-          <path d="M0 -8 L-7 -52 L0 -58 L7 -52 Z" fill="#d8cbb2" stroke="#6b4a30" stroke-width="2"/>
-          <path d="M8 0 L52 -7 L58 0 L52 7 Z" fill="#d8cbb2" stroke="#6b4a30" stroke-width="2"/>
-          <path d="M0 8 L7 52 L0 58 L-7 52 Z" fill="#d8cbb2" stroke="#6b4a30" stroke-width="2"/>
-          <path d="M-8 0 L-52 7 L-58 0 L-52 -7 Z" fill="#d8cbb2" stroke="#6b4a30" stroke-width="2"/>
-        </g>
-        <circle r="7" fill="#4a3327"/>
-        <circle r="2.6" fill="#d3ad6b"/>
-      </g>
-      <ellipse cx="0" cy="-98" rx="42" ry="16" fill="url(#pmGlowGold)" opacity=".1"/>
-    </g>`;
-  }
-
-  function iconRuins(px, py, sc) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="4" rx="48" ry="12" fill="rgba(0,0,0,.26)"/>
-      <path d="M-36 2 L-30 -48 L-15 -48 L-12 2 Z" fill="url(#pmRock)"/>
-      <path d="M36 2 L30 -48 L15 -48 L12 2 Z" fill="url(#pmRock)"/>
-      <path d="M-40 -48 L-30 -68 L30 -68 L40 -48 Z" fill="#71898f"/>
-      <path d="M-40 -48 L40 -48 L36 -56 L-36 -56 Z" fill="rgba(0,0,0,.18)"/>
-      <path d="M-26 -2 L-21 -16 L-12 -12 L-14 -2 Z" fill="#3d725b" opacity=".75"/>
-      <path d="M16 -10 L28 -8 L30 -2 L14 -2 Z" fill="#3d725b" opacity=".65"/>
-      <circle cx="0" cy="-34" r="13" fill="none" stroke="#8fb8b0" stroke-width="2.2" class="pulse"/>
-      <path d="M-4 -38 L4 -38 L0 -30 L4 -28 L-4 -28 L0 -35 Z" fill="#abc6bf" opacity=".65" class="twinkle"/>
-      <circle cx="0" cy="-34" r="24" fill="url(#pmGlowCyan)" opacity=".14"/>
-    </g>`;
-  }
-
-  function iconSignpost(px, py, sc) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="2" rx="15" ry="5" fill="rgba(0,0,0,.26)"/>
-      <rect x="-3" y="-58" width="6" height="60" rx="3" fill="#3f2d21"/>
-      <path d="M-25 -54 L16 -54 L30 -44 L16 -34 L-25 -34 Z" fill="#9c7445" stroke="#5e3f26" stroke-width="2.4"/>
-      <path d="M-14 -44 L4 -44 M-2 -50 L5 -44 L-2 -38" stroke="#33221a" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    </g>`;
-  }
-
-  function iconBunting(p1, p2, s) {
-    const top1 = { x: p1.x, y: p1.y - 78 * s };
-    const top2 = { x: p2.x, y: p2.y - 78 * s };
-    const mx = (top1.x + top2.x) / 2;
-    const my = (top1.y + top2.y) / 2 + 46 * s;
-    const cols = ['#ad747b', '#c8a55e', '#6f9f86', '#8f82a8', '#b0768d', '#6b98ad', '#c8a55e', '#6f9f86', '#ad747b', '#b0768d'];
-    let flags = '';
-    const n = 10;
-    for (let i = 1; i <= n; i++) {
-      const t = i / (n + 1);
-      const x = (1 - t) * (1 - t) * top1.x + 2 * (1 - t) * t * mx + t * t * top2.x;
-      const y = (1 - t) * (1 - t) * top1.y + 2 * (1 - t) * t * my + t * t * top2.y;
-      const ang = (i % 2 ? 1 : -1) * 7;
-      flags += `<g transform="translate(${f(x)} ${f(y)})"><path d="M-6 0 L6 0 L0 16 Z" fill="${cols[i % cols.length]}" class="flag-wave" style="--del:-${(i * 0.23).toFixed(2)}s;transform-origin:50% 0%"/></g>`;
-      void ang;
-    }
-    const poles = `<g transform="translate(${f(p1.x)} ${f(p1.y)}) scale(${s.toFixed(3)})">
-        <ellipse cx="0" cy="2" rx="9" ry="3" fill="rgba(0,0,0,.26)"/>
-        <rect x="-2.6" y="-80" width="5.2" height="82" rx="2.6" fill="#33261f"/>
-        <circle cx="0" cy="-82" r="5" fill="#d3ad6b"/>
-        <circle cx="0" cy="-82" r="16" fill="url(#pmGlowGold)" opacity=".2"/>
-      </g><g transform="translate(${f(p2.x)} ${f(p2.y)}) scale(${s.toFixed(3)})">
-        <ellipse cx="0" cy="2" rx="9" ry="3" fill="rgba(0,0,0,.26)"/>
-        <rect x="-2.6" y="-80" width="5.2" height="82" rx="2.6" fill="#33261f"/>
-        <circle cx="0" cy="-82" r="5" fill="#d3ad6b"/>
-        <circle cx="0" cy="-82" r="16" fill="url(#pmGlowGold)" opacity=".2"/>
-      </g>`;
-    return `<g>${poles}<path d="M ${f(top1.x)} ${f(top1.y)} Q ${f(mx)} ${f(my)} ${f(top2.x)} ${f(top2.y)}" fill="none" stroke="#b3a082" stroke-width="2.4"/>${flags}</g>`;
-  }
-
-  function iconCampfire(px, py, sc) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="5" rx="34" ry="10" fill="rgba(0,0,0,.26)"/>
-      <circle cx="0" cy="-12" r="46" fill="url(#pmGlowGold)" opacity=".2" class="pulse"/>
-      <path d="M-20 2 L20 -8 M-20 -8 L20 2" stroke="#4a3327" stroke-width="6" stroke-linecap="round"/>
-      <g class="flicker">
-        <path d="M0 -46 C14 -32 16 -16 0 -4 C-16 -16 -12 -30 0 -46 Z" fill="#b97f4a"/>
-        <path d="M0 -34 C8 -24 8 -14 0 -8 C-8 -14 -7 -24 0 -34 Z" fill="#e6ce9a"/>
-      </g>
-      <circle cx="-14" cy="-4" r="2.2" fill="#d3ad6b" opacity=".65" class="twinkle"/>
-      <circle cx="16" cy="-6" r="2" fill="#b97f4a" opacity=".65" class="twinkle" style="animation-delay:-1s"/>
-    </g>`;
-  }
-
-  function iconLilyPad(px, py, sc, flower) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <path d="M0 0 A18 10 0 1 1 6 8 L0 0 Z" fill="#3a755d" opacity=".95"/>
-      <path d="M-2 -8 A10 5 0 0 1 6 -4" fill="none" stroke="rgba(214,232,218,.2)" stroke-width="1.6"/>
-      ${
-        flower
-          ? `<g class="sway" style="animation-duration:6s;transform-origin:50% 100%">
-               <ellipse cx="-5" cy="-7" rx="5" ry="7" fill="#cfa3b8" transform="rotate(-24 -5 -7)"/>
-               <ellipse cx="5" cy="-7" rx="5" ry="7" fill="#b0768d" transform="rotate(24 5 -7)"/>
-               <ellipse cx="0" cy="-11" rx="5" ry="8" fill="#dcc4cc"/>
-               <circle cx="0" cy="-7" r="3" fill="#ddcaa0"/>
-             </g>`
-          : ''
-      }
-    </g>`;
-  }
-
-  function iconReeds(px, py, sc, n) {
-    let r = `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">`;
-    for (let i = 0; i < n; i++) {
-      const dx = (i - (n - 1) / 2) * 7;
-      const h = 22 + ((i * 7) % 13);
-      r += `<path d="M${dx} 0 Q ${dx + 3} ${-h / 2} ${dx + 5} ${-h}" fill="none" stroke="#3f7d64" stroke-width="2.4" stroke-linecap="round" class="sway" style="animation-delay:-${(i * 0.4).toFixed(2)}s;transform-origin:50% 100%"/>`;
-      if (i % 2 === 0) r += `<rect x="${dx + 3}" y="${-h - 3}" width="4.6" height="11" rx="2.3" fill="#5e3f26"/>`;
-    }
-    return r + '</g>';
-  }
-
-  function iconFlower(px, py, sc, c1, c2) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <path d="M0 0 L-4 -12 M0 0 L1 -15 M0 0 L6 -10" stroke="#3a7b5f" stroke-width="2" stroke-linecap="round" fill="none"/>
-      <circle cx="-4" cy="-12" r="2.6" fill="${c1}"/>
-      <circle cx="1" cy="-15" r="2.7" fill="${c2}"/>
-      <circle cx="6" cy="-10" r="2.2" fill="${c1}"/>
-    </g>`;
-  }
-
-  function iconCloud(px, py, sc, delay, dur) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <g class="cloud-drift" style="animation-delay:-${delay.toFixed(1)}s;animation-duration:${dur.toFixed(0)}s">
-        <ellipse cx="-34" cy="8" rx="34" ry="15" fill="#b9c6dc" opacity=".09"/>
-        <ellipse cx="10" cy="0" rx="46" ry="20" fill="#b9c6dc" opacity=".11"/>
-        <ellipse cx="48" cy="10" rx="30" ry="13" fill="#b9c6dc" opacity=".08"/>
-        <ellipse cx="4" cy="14" rx="68" ry="13" fill="#b9c6dc" opacity=".06"/>
-      </g>
-    </g>`;
-  }
-
-  function iconSkyLantern(px, py, sc, delay, dur) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <g class="floaty" style="--del:-${delay.toFixed(2)}s;--dur:${dur.toFixed(1)}s">
-        <circle cx="0" cy="-18" r="36" fill="url(#pmGlowGold)" opacity=".18"/>
-        <path d="M-10 -6 C-13 -24 13 -24 10 -6 L7 8 L-7 8 Z" fill="#c08d57" stroke="#8a4c1f" stroke-width="2"/>
-        <path d="M-7 8 L0 16 L7 8" fill="none" stroke="#8a4c1f" stroke-width="2"/>
-        <path d="M-5 -3 C-5 -14 5 -14 5 -3" fill="#e8ddba" opacity=".72" class="flicker"/>
-      </g>
-    </g>`;
-  }
-
-  function iconFirefly(px, py, sc, dur, del) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <g class="firefly" style="--dur:${dur.toFixed(1)}s;--del:-${del.toFixed(1)}s">
-        <circle r="12" fill="url(#pmGlowGold)" opacity=".34"/>
-        <circle r="2.6" fill="#e6dab6"/>
-      </g>
-    </g>`;
-  }
-
-  function iconSparkle(px, py, sc, del) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <g class="twinkle" style="animation-delay:-${del.toFixed(2)}s;animation-duration:2.6s">
-        <path d="M0 -9 L2.3 -2.3 L9 0 L2.3 2.3 L0 9 L-2.3 2.3 L-9 0 L-2.3 -2.3 Z" fill="#e3d8b2"/>
-        <circle r="3" fill="url(#pmGlowGold)" opacity=".32"/>
-      </g>
-    </g>`;
-  }
-
-  function iconFish(px, py, sc, c1, dur, del) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <g class="swim" style="--dur:${dur.toFixed(1)}s;--del:-${del.toFixed(1)}s">
-        <path d="M-13 0 C-8 -7 4 -7 12 0 C4 7 -8 7 -13 0 Z" fill="${c1}"/>
-        <path d="M12 0 L21 -7 L19 0 L21 7 Z" fill="${c1}" opacity=".85"/>
-        <circle cx="-7" cy="-1.4" r="1.5" fill="#0b1026"/>
-        <path d="M-2 -5 C1 -2 1 2 -2 5" stroke="rgba(255,255,255,.35)" stroke-width="2" fill="none"/>
-      </g>
-    </g>`;
-  }
-
-  function iconPortalRing(px, py, s, delay, cyan) {
-    const c = cyan ? '#8fb8b0' : '#b3a0c4';
-    const glow = cyan ? 'pmGlowCyan' : 'pmGlowPink';
-    return `<g transform="translate(${f(px)} ${f(py)})">
-      <circle r="${f(60 * s)}" fill="url(#${glow})" opacity=".14"/>
-      <g class="portal-spin" style="animation-delay:-${delay.toFixed(1)}s">
-        <circle r="${f(44 * s)}" fill="none" stroke="${c}" stroke-width="${f(4.2 * s)}" stroke-dasharray="${f(10 * s)} ${f(15 * s)}" stroke-linecap="round" opacity=".7"/>
-      </g>
-      <g class="portal-spin-rev" style="animation-delay:-${delay.toFixed(1)}s">
-        <circle r="${f(53 * s)}" fill="none" stroke="${c}" stroke-width="${f(2.4 * s)}" stroke-dasharray="${f(4 * s)} ${f(16 * s)}" stroke-linecap="round" opacity=".5"/>
-      </g>
-    </g>`;
-  }
-
-  function iconSmoke(px, py, sc, del, dur) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <g class="smoke" style="--del:-${del.toFixed(2)}s;--dur:${dur.toFixed(1)}s">
-        <circle cx="0" cy="0" r="7" fill="#aeb7c4" opacity=".35"/>
-      </g>
-    </g>`;
-  }
-
-  function iconGreatTree(px, py, sc) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <ellipse cx="0" cy="8" rx="78" ry="21" fill="rgba(0,0,0,.32)"/>
-      <ellipse cx="0" cy="-58" rx="126" ry="92" fill="url(#pmGlowCyan)" opacity=".08"/>
-      <path d="M-15 6 C-12 -30 -16 -58 -9 -84 L11 -84 C16 -58 12 -30 16 6 Z" fill="#4a3327"/>
-      <path d="M-8 -40 C-28 -48 -36 -62 -42 -76 M4 -46 C22 -50 34 -62 42 -78" stroke="#4a3327" stroke-width="7" fill="none" stroke-linecap="round"/>
-      <g class="sway" style="animation-duration:6.5s">
-        <circle cx="-58" cy="-94" r="42" fill="#245643"/>
-        <circle cx="60" cy="-100" r="44" fill="#21513f"/>
-        <circle cx="-12" cy="-122" r="50" fill="#2a624c"/>
-        <circle cx="32" cy="-136" r="42" fill="#3c7c62"/>
-        <circle cx="-38" cy="-136" r="36" fill="#36735a"/>
-        <circle cx="-8" cy="-158" r="34" fill="url(#pmTreeB)"/>
-        <circle cx="-32" cy="-124" r="15" fill="rgba(214,232,218,.1)"/>
-        <circle cx="40" cy="-116" r="5" fill="#d3ad6b"/>
-        <circle cx="-54" cy="-86" r="4.6" fill="#d3ad6b"/>
-        <circle cx="18" cy="-92" r="4.2" fill="#c998aa"/>
-        <circle cx="-18" cy="-104" r="4.4" fill="#e6dab6" class="twinkle"/>
-      </g>
-      <g transform="translate(-42 -74)"><line x1="0" y1="0" x2="0" y2="14" stroke="#33261f" stroke-width="2.4"/><circle cx="0" cy="18" r="7" fill="#d3ad6b" class="flicker"/><circle cx="0" cy="18" r="20" fill="url(#pmGlowGold)" opacity=".22"/></g>
-      <g transform="translate(44 -82)"><line x1="0" y1="0" x2="0" y2="16" stroke="#33261f" stroke-width="2.4"/><circle cx="0" cy="20" r="7" fill="#d3ad6b" class="flicker" style="animation-delay:-.9s"/><circle cx="0" cy="20" r="20" fill="url(#pmGlowGold)" opacity=".22"/></g>
-      <path d="M0 2 Q -46 16 -66 44" fill="none" stroke="#775b3c" stroke-width="3.2"/>
-      <rect x="-76" y="42" width="24" height="5.5" rx="2.7" fill="#9c7445" transform="rotate(10 -64 44)"/>
-      <g transform="translate(60 2)"><path d="M-14 0 L14 0 L9 18 L-9 18 Z" fill="#9c7445" stroke="#5e3f26" stroke-width="2"/><circle cx="0" cy="-6" r="5.2" fill="#cfae6c"/><circle cx="0" cy="-13" r="3" fill="#c78f97"/></g>
-    </g>`;
-  }
-
-  function iconBalloon(px, py, sc, delay, dur) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <g class="floaty" style="--del:-${delay.toFixed(1)}s;--dur:${dur.toFixed(1)}s">
-        <circle cx="0" cy="-48" r="58" fill="url(#pmGlowGold)" opacity=".08"/>
-        <path d="M-32 -20 C-46 -64 -22 -96 0 -96 C22 -96 46 -64 32 -20 L0 -5 Z" fill="#ad747b" stroke="#6b3320" stroke-width="2.6"/>
-        <path d="M-17 -20 C-25 -58 -10 -94 0 -96 C10 -94 25 -58 17 -20 L0 -5 Z" fill="#ddcaa0" opacity=".9"/>
-        <path d="M-32 -20 C-20 -13 20 -13 32 -20" fill="none" stroke="#6b3320" stroke-width="2.2"/>
-        <path d="M-19 -13 L-13 16 M19 -13 L13 16" stroke="#5e3f26" stroke-width="2"/>
-        <rect x="-14" y="14" width="28" height="19" rx="4" fill="#9c7445" stroke="#5e3f26" stroke-width="2"/>
-        <g class="flicker"><path d="M0 -2 C6 4 6 10 0 14 C-6 10 -6 4 0 -2 Z" fill="#c08d57"/></g>
-      </g>
-    </g>`;
-  }
-
-  function iconGrass(px, py, sc, col) {
-    return `<g transform="translate(${f(px)} ${f(py)}) scale(${sc.toFixed(3)})">
-      <path d="M-5 0 L-7 -8 M0 0 L0 -11 M5 0 L7 -9" stroke="${col}" stroke-width="2" stroke-linecap="round" fill="none" opacity=".55"/>
-    </g>`;
+  function iconSnowFlake(x, y, sc, dur, delay, op) {
+    return `<g transform="translate(${f(x)} ${f(y)})"><g class="snow-fall" style="--dur:${dur}s;--del:-${delay}s;--op:${op}">
+      <circle r="${f(sc)}" fill="#f0f6fa"/>
+    </g></g>`;
   }
 
   /* ---------- scene assembly ---------- */
@@ -512,188 +480,15 @@
   function scene(L, opts) {
     opts = opts || {};
     const s = L.scale;
-    const rnd = makeRng(opts.seed || 7741);
+    const rnd = makeRng(opts.seed || 20261222);
     const P = (tx, ty) => ({
       x: L.pad + (tx - L.minX) * L.spacing,
       y: L.pad + (ty - L.minY) * L.spacing,
     });
-    const cx = L.pad + ((L.maxX - L.minX) * L.spacing) / 2;
-    const cy = L.pad + ((L.maxY - L.minY) * L.spacing) / 2;
     const starHome = opts.starHome != null ? opts.starHome : L.starHome;
-
-    const defs = `<defs>
-      <radialGradient id="pmGlowGold" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#e6ce9a" stop-opacity=".52"/><stop offset="55%" stop-color="#c99a58" stop-opacity=".2"/><stop offset="100%" stop-color="#c99a58" stop-opacity="0"/></radialGradient>
-      <radialGradient id="pmGlowCyan" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#9dc9bf" stop-opacity=".46"/><stop offset="55%" stop-color="#6f9f96" stop-opacity=".18"/><stop offset="100%" stop-color="#6f9f96" stop-opacity="0"/></radialGradient>
-      <radialGradient id="pmGlowPink" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#cfa3b8" stop-opacity=".42"/><stop offset="55%" stop-color="#a68cbd" stop-opacity=".17"/><stop offset="100%" stop-color="#a68cbd" stop-opacity="0"/></radialGradient>
-      <radialGradient id="pmAuroraA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#3a5f9e" stop-opacity=".1"/><stop offset="100%" stop-color="#3a5f9e" stop-opacity="0"/></radialGradient>
-      <radialGradient id="pmAuroraB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#7e5f9c" stop-opacity=".08"/><stop offset="100%" stop-color="#7e5f9c" stop-opacity="0"/></radialGradient>
-      <radialGradient id="pmAuroraC" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#4f8f86" stop-opacity=".07"/><stop offset="100%" stop-color="#4f8f86" stop-opacity="0"/></radialGradient>
-      <radialGradient id="pmMoon" cx="42%" cy="38%" r="65%"><stop offset="0%" stop-color="#f4ecd8"/><stop offset="55%" stop-color="#e8d3a3"/><stop offset="100%" stop-color="#c6aa77"/></radialGradient>
-      <linearGradient id="pmIsland" x1="0" y1="0" x2="0.2" y2="1"><stop offset="0%" stop-color="#1d4038"/><stop offset="55%" stop-color="#173630"/><stop offset="100%" stop-color="#112a2b"/></linearGradient>
-      <radialGradient id="pmClearing" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#3c7261" stop-opacity=".26"/><stop offset="100%" stop-color="#35675a" stop-opacity="0"/></radialGradient>
-      <linearGradient id="pmWater" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2f6a77"/><stop offset="55%" stop-color="#28586a"/><stop offset="100%" stop-color="#264659"/></linearGradient>
-      <linearGradient id="pmTreeA" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#4d9a77"/><stop offset="100%" stop-color="#2a604a"/></linearGradient>
-      <linearGradient id="pmTreeB" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0%" stop-color="#438b6b"/><stop offset="100%" stop-color="#1f5640"/></linearGradient>
-      <linearGradient id="pmRock" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#7d8f96"/><stop offset="100%" stop-color="#465b64"/></linearGradient>
-      <linearGradient id="pmCrystal" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0%" stop-color="#d9c7e2"/><stop offset="45%" stop-color="#a68cbd"/><stop offset="100%" stop-color="#5d477a"/></linearGradient>
-      <linearGradient id="pmCrystalCyan" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0%" stop-color="#c0d4cd"/><stop offset="45%" stop-color="#7fa9a1"/><stop offset="100%" stop-color="#395f5b"/></linearGradient>
-      <linearGradient id="pmShroomPink" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#cfa3b8"/><stop offset="100%" stop-color="#88455e"/></linearGradient>
-      <linearGradient id="pmShroomCyan" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#abc6bf"/><stop offset="100%" stop-color="#395f5b"/></linearGradient>
-    </defs>`;
-
-    /* ---------- SKY ---------- */
-    let sky = `<rect x="0" y="0" width="${L.width}" height="${L.height}" fill="#080c1b"/>`;
-    sky += `<circle cx="${f(cx * 0.28)}" cy="${f(cy * 0.35)}" r="${f(L.width * 0.34)}" fill="url(#pmAuroraA)"/>`;
-    sky += `<circle cx="${f(L.width * 0.85)}" cy="${f(L.height * 0.22)}" r="${f(L.width * 0.28)}" fill="url(#pmAuroraB)"/>`;
-    sky += `<circle cx="${f(L.width * 0.72)}" cy="${f(L.height * 0.86)}" r="${f(L.width * 0.3)}" fill="url(#pmAuroraC)"/>`;
-    sky += `<circle cx="${f(L.width * 0.16)}" cy="${f(L.height * 0.78)}" r="${f(L.width * 0.24)}" fill="url(#pmAuroraB)" opacity=".6"/>`;
-    let stars = '';
-    for (let i = 0; i < 85; i++) {
-      const x = rnd() * L.width;
-      const y = rnd() * L.height;
-      const r = (0.7 + rnd() * 1.5) * s;
-      const col = rnd() < 0.18 ? '#d8c79c' : rnd() < 0.35 ? '#9fb0c2' : '#cfd2d6';
-      const op = (0.25 + rnd() * 0.55).toFixed(2);
-      if (i < 46) {
-        stars += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${col}" opacity="${op}" class="twinkle" style="animation-delay:-${(rnd() * 4).toFixed(2)}s;animation-duration:${(2.4 + rnd() * 3).toFixed(1)}s"/>`;
-      } else {
-        stars += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${col}" opacity="${op}"/>`;
-      }
-    }
-    sky += stars;
-
-    // moon
-    const moonP = P(4.0, 0.1);
-    const moonR = 40 * s;
-    sky += `<g transform="translate(${f(moonP.x)} ${f(moonP.y)})">
-      <circle r="${f(moonR * 2.5)}" fill="url(#pmGlowGold)" opacity=".32"/>
-      <circle r="${f(moonR)}" fill="url(#pmMoon)"/>
-      <circle cx="${f(-moonR * 0.3)}" cy="${f(-moonR * 0.15)}" r="${f(moonR * 0.2)}" fill="#e6c274" opacity=".5"/>
-      <circle cx="${f(moonR * 0.25)}" cy="${f(moonR * 0.3)}" r="${f(moonR * 0.14)}" fill="#e6c274" opacity=".45"/>
-      <circle cx="${f(moonR * 0.2)}" cy="${f(-moonR * 0.35)}" r="${f(moonR * 0.1)}" fill="#e6c274" opacity=".4"/>
-    </g>`;
-
-    // clouds (sky corners)
-    const cloudDefs = [
-      [0.3, 1.7, 1.1, -2, 34],
-      [24.7, 1.6, 1.0, -7, 42],
-      [24.4, 12.6, 0.95, -3, 38],
-      [0.2, 10.6, 0.9, -5, 46],
-      [12.0, 16.7, 0.85, -4, 40],
-      [24.0, 15.1, 0.75, -9, 36],
-    ];
-    let clouds = '';
-    for (const [tx, ty, sc, del, dur] of cloudDefs) {
-      const p = P(tx, ty);
-      clouds += iconCloud(p.x, p.y, sc * s, del, dur);
-    }
-
-    /* ---------- ISLAND ---------- */
-    const islRx = 13.65 * L.spacing;
-    const islRy = 8.85 * L.spacing;
-    const islPts = [];
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2;
-      const wob = 1 + 0.045 * Math.sin(a * 3 + 0.7) + 0.028 * Math.cos(a * 5 + 2.1);
-      islPts.push({ x: cx + Math.cos(a) * islRx * wob, y: cy + Math.sin(a) * islRy * wob });
-    }
-    const islandD = closedCurveD(islPts);
-    let island = `<path d="${islandD}" fill="none" stroke="#060a16" stroke-width="${f(36 * s)}" opacity=".6"/>`;
-    island += `<path d="${islandD}" fill="url(#pmIsland)" stroke="#2f6559" stroke-width="${f(4.5 * s)}" opacity=".9"/>`;
-    // soft clearings / texture
-    const clearingSpots = [
-      [15.0, 8.7, 3.3, 2.3],
-      [18.2, 5.6, 2.2, 1.6],
-      [7.4, 8.3, 2.3, 1.7],
-      [10.8, 10.8, 2.3, 1.6],
-      [10.6, 15.35, 2.9, 1.5],
-      [12.0, 4.6, 2.1, 1.4],
-      [9.0, 12.0, 2.0, 1.4],
-      [5.3, 2.8, 2.5, 1.7],
-      [16.2, 6.6, 1.7, 1.2],
-      [7.2, 11.2, 1.6, 1.1],
-      [19.8, 8.8, 1.7, 1.2],
-      [4.0, 7.0, 1.6, 1.1],
-    ];
-    for (const [tx, ty, rx, ry] of clearingSpots) {
-      const p = P(tx, ty);
-      island += `<ellipse cx="${f(p.x)}" cy="${f(p.y)}" rx="${f(rx * L.spacing)}" ry="${f(ry * L.spacing)}" fill="url(#pmClearing)"/>`;
-    }
-    // darker forest shadows
-    for (let i = 0; i < 12; i++) {
-      const a = rnd() * Math.PI * 2;
-      const rr = Math.sqrt(rnd());
-      const x = cx + Math.cos(a) * islRx * 0.72 * rr;
-      const y = cy + Math.sin(a) * islRy * 0.72 * rr;
-      island += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f((0.9 + rnd() * 1.3) * L.spacing)}" ry="${f((0.5 + rnd() * 0.7) * L.spacing)}" fill="#082229" opacity="${(0.12 + rnd() * 0.12).toFixed(2)}"/>`;
-    }
-
-    /* ---------- LAGOON ---------- */
-    const lagP = P(15.0, 8.7);
-    const lagRx = 2.25 * L.spacing;
-    const lagRy = 1.4 * L.spacing;
-    const lagPts = [];
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      const wob = 1 + 0.07 * Math.sin(a * 3 + 1.2) + 0.04 * Math.cos(a * 5 + 0.4);
-      lagPts.push({ x: lagP.x + Math.cos(a) * lagRx * wob, y: lagP.y + Math.sin(a) * lagRy * wob });
-    }
-    const lagD = closedCurveD(lagPts);
-    let lagoon = `<path d="${lagD}" fill="none" stroke="#0f2424" stroke-width="${f(22 * s)}" opacity=".65"/>`;
-    lagoon += `<path d="${lagD}" fill="none" stroke="#3a7465" stroke-width="${f(10 * s)}" opacity=".7"/>`;
-    lagoon += `<path d="${lagD}" fill="url(#pmWater)" stroke="#7f9fa5" stroke-width="${f(3.5 * s)}" stroke-opacity=".45"/>`;
-    lagoon += `<ellipse cx="${f(lagP.x - lagRx * 0.22)}" cy="${f(lagP.y - lagRy * 0.25)}" rx="${f(lagRx * 0.55)}" ry="${f(lagRy * 0.42)}" fill="#8aa9b3" opacity=".09"/>`;
-    const rippleOffsets = [
-      [-0.45, -0.18, 0.5],
-      [0.2, 0.22, 0.42],
-      [-0.05, -0.42, 0.34],
-      [0.55, -0.12, 0.3],
-      [-0.62, 0.26, 0.28],
-    ];
-    for (let i = 0; i < rippleOffsets.length; i++) {
-      const [ox, oy, w] = rippleOffsets[i];
-      const rx0 = lagP.x + ox * lagRx;
-      const ry0 = lagP.y + oy * lagRy;
-      lagoon += `<path d="M ${f(rx0 - w * L.spacing)} ${f(ry0)} Q ${f(rx0)} ${f(ry0 - 7 * s)} ${f(rx0 + w * L.spacing)} ${f(ry0)}" fill="none" stroke="#a3bcc0" stroke-width="${f(2.4 * s)}" stroke-linecap="round" opacity=".3" class="shimmer" style="--del:-${(i * 0.8).toFixed(2)}s"/>`;
-    }
-    // lily pads
-    const padOffsets = [
-      [-0.62, -0.32, 0.9, true],
-      [0.18, 0.3, 0.78, false],
-      [0.68, -0.28, 0.82, true],
-      [-0.18, 0.42, 0.7, false],
-      [0.3, -0.44, 0.72, false],
-      [-0.55, 0.18, 0.68, false],
-      [0.02, -0.02, 0.6, false],
-    ];
-    for (const [ox, oy, sc, fl] of padOffsets) {
-      lagoon += iconLilyPad(lagP.x + ox * lagRx, lagP.y + oy * lagRy, sc * s, fl);
-    }
-    // reeds around shore
-    const reedAngles = [2.4, 3.3, 3.9, 5.2, 5.9, 0.6, 1.15];
-    for (let i = 0; i < reedAngles.length; i++) {
-      const a = reedAngles[i];
-      const x = lagP.x + Math.cos(a) * lagRx * 1.04;
-      const y = lagP.y + Math.sin(a) * lagRy * 1.04;
-      lagoon += iconReeds(x, y, (0.78 + (i % 3) * 0.08) * s, 3 + (i % 2));
-    }
-
-    /* ---------- TERRAIN RIBBONS + PATHS ---------- */
+    const ringC = P(0, 0);
+    const sp = L.spacing;
     const chainDs = L.chains.map((ch) => curveD(ch.nodes.map((id) => L.centers[id])));
-    const landEdge = chainDs.map((d) => `<path class="pm-land-edge" stroke-width="${f(112 * s)}" d="${d}"/>`).join('');
-    const landMid = chainDs.map((d) => `<path class="pm-land-mid" stroke-width="${f(94 * s)}" d="${d}"/>`).join('');
-    const landInner = chainDs.map((d) => `<path class="pm-land-inner" stroke-width="${f(72 * s)}" d="${d}"/>`).join('');
-    const chainPaths = chainDs
-      .map(
-        (d, i) =>
-          `<path class="pm-chain ${L.chains[i].branch ? 'pm-branch' : ''}" data-chain="${i}" stroke-width="${f(
-            (L.chains[i].branch ? 7.5 : 9.5) * s
-          )}" d="${d}"/>`
-      )
-      .join('');
-
-    /* ---------- DECOR PLACEMENT HELPERS ---------- */
-    const placed = [];
     const segs = [];
     for (const ch of L.chains) {
       for (let i = 0; i < ch.nodes.length - 1; i++) {
@@ -702,240 +497,404 @@
         segs.push([A.x, A.y, B.x, B.y]);
       }
     }
-    const exclusions = [
-      [P(18.2, 5.6), 1.65 * L.spacing],
-      [P(10.55, 15.4), 2.95 * L.spacing],
-      [P(7.4, 8.3), 1.65 * L.spacing],
-      [P(5.3, 2.75), 1.85 * L.spacing],
-    ];
-    function inIsland(x, y, mul) {
-      const m = mul == null ? 0.96 : mul;
-      const dx = (x - cx) / (islRx * m);
-      const dy = (y - cy) / (islRy * m);
-      return dx * dx + dy * dy < 1;
-    }
-    function canPlace(x, y, rad, tileMin, segMin, allowLag) {
-      if (x < 40 * s || y < 40 * s || x > L.width - 40 * s || y > L.height - 40 * s) return false;
-      if (!inIsland(x, y, 0.95)) return false;
-      for (const c of L.centers) {
-        if (dist(x, y, c.x, c.y) < tileMin * L.spacing) return false;
+
+    function insideSnow(x, y, marginPx) {
+      const m = marginPx || 0;
+      const em = 128 * 0; // placeholder
+      const ecx = (x - ringC.x) / (8.2 * sp - m);
+      const ecy = (y - ringC.y) / (6.8 * sp - m);
+      if (ecx * ecx + ecy * ecy < 1) return true;
+      for (const pad of pads) {
+        const r = pad.r - m;
+        if (r > 0 && dist(x, y, pad.x, pad.y) < r) return true;
       }
       for (const sg of segs) {
-        if (segDist(x, y, sg[0], sg[1], sg[2], sg[3]) < segMin * L.spacing) return false;
+        if (segDist(x, y, sg[0], sg[1], sg[2], sg[3]) < snowHalf - m) return true;
       }
-      if (!allowLag) {
-        const dx = (x - lagP.x) / (lagRx * 1.06);
-        const dy = (y - lagP.y) / (lagRy * 1.06);
-        if (dx * dx + dy * dy < 1) return false;
+      return false;
+    }
+
+    function findSpot(midDeg, spanDeg, rMinU, rMaxU, clearanceU) {
+      let best = null;
+      for (let deg = midDeg - spanDeg; deg <= midDeg + spanDeg; deg += 3) {
+        for (let r = rMinU; r <= rMaxU; r += 0.25) {
+          const a = deg * DEG;
+          const x = ringC.x + Math.cos(a) * r * sp;
+          const y = ringC.y + Math.sin(a) * r * sp;
+          if (x < L.pad * 0.5 || y < L.pad * 0.5 || x > L.width - L.pad * 0.5 || y > L.height - L.pad * 0.5) continue;
+          let md = Infinity;
+          for (const c of L.centers) {
+            const d = dist(x, y, c.x, c.y);
+            if (d < md) md = d;
+          }
+          if (md >= clearanceU * sp) {
+            const score = md - Math.abs(r - (rMinU + rMaxU) / 2) * 0.04 * sp;
+            if (!best || score > best.score) best = { x, y, score };
+          }
+        }
       }
-      for (const ex of exclusions) {
-        if (dist(x, y, ex[0].x, ex[0].y) < ex[1]) return false;
-      }
-      for (const p of placed) {
-        if (dist(x, y, p.x, p.y) < (p.rad + rad) * L.spacing * 0.86) return false;
-      }
+      return best;
+    }
+
+    const snowHalf = 1.72 * sp;
+    const lake = { x: ringC.x, y: ringC.y, rx: 3.05 * sp, ry: 2.3 * sp };
+    const village = findSpot(150, 18, 10.4, 13.8, 3.65) || { x: ringC.x - 10.8 * sp, y: ringC.y + 6.2 * sp };
+    const obs = findSpot(270, 14, 10.4, 13.8, 3.65) || { x: ringC.x, y: ringC.y - 11.8 * sp };
+    const giant = findSpot(5, 16, 4.5, 5.8, 1.95) || { x: ringC.x + 5.2 * sp, y: ringC.y + 0.4 * sp };
+    const pads = [
+      { x: village.x, y: village.y, r: 3.4 * sp },
+      { x: obs.x, y: obs.y, r: 3.4 * sp },
+    ];
+    const exclusions = [
+      { x: village.x, y: village.y, r: 2.62 * sp },
+      { x: obs.x, y: obs.y, r: 2.38 * sp },
+      { x: giant.x, y: giant.y, r: 1.66 * sp },
+    ];
+    const placed = [];
+
+    function clearFor(x, y, rad, tileMul, segMul) {
+      if (x < 36 * s || y < 36 * s || x > L.width - 36 * s || y > L.height - 36 * s) return false;
+      if (!insideSnow(x, y, (rad + 0.16) * sp)) return false;
+      const tMin = (tileMul == null ? 0.58 : tileMul) * sp + rad * sp;
+      for (const c of L.centers) if (dist(x, y, c.x, c.y) < tMin) return false;
+      const sMin = (segMul == null ? 0.3 : segMul) * sp + rad * sp * 0.55;
+      for (const sg of segs) if (segDist(x, y, sg[0], sg[1], sg[2], sg[3]) < sMin) return false;
+      for (const e of exclusions) if (dist(x, y, e.x, e.y) < e.r) return false;
+      const lx = (x - lake.x) / (lake.rx + (0.32 + rad) * sp);
+      const ly = (y - lake.y) / (lake.ry + (0.32 + rad) * sp);
+      if (lx * lx + ly * ly < 1) return false;
+      for (const o of placed) if (dist(x, y, o.x, o.y) < (o.rad + rad) * 0.82 * sp) return false;
       return true;
     }
-    function scatter(count, rad, tileMin, segMin, allowLag, fn) {
-      let done = 0;
-      let tries = 0;
-      while (done < count && tries < count * 140) {
-        tries++;
-        const x = 60 * s + rnd() * (L.width - 120 * s);
-        const y = 60 * s + rnd() * (L.height - 120 * s);
-        if (!canPlace(x, y, rad, tileMin, segMin, allowLag)) continue;
-        placed.push({ x, y, rad });
-        bgDecor.push(fn(x, y));
-        done++;
-      }
+
+    function reserve(x, y, rad) {
+      placed.push({ x, y, rad });
     }
 
     const bgDecor = [];
     const fxDecor = [];
 
-    // Landmarks
-    const greatP = P(5.3, 2.75);
-    bgDecor.push(iconGreatTree(greatP.x, greatP.y, 1.22 * s));
-    const windP = P(18.2, 5.6);
-    bgDecor.push(iconWindmill(windP.x, windP.y, 1.14 * s));
-    const ruinP = P(7.4, 8.3);
-    bgDecor.push(iconRuins(ruinP.x, ruinP.y, 1.08 * s));
-    const tent1 = P(9.05, 15.55);
-    const tent2 = P(12.1, 15.62);
-    bgDecor.push(iconTent(tent1.x, tent1.y, 1.04 * s, 'a', -0.6));
-    bgDecor.push(iconTent(tent2.x, tent2.y, 1.07 * s, 'b', -1.4));
-    const fireP = P(10.55, 15.3);
-    bgDecor.push(iconCampfire(fireP.x, fireP.y, 1.04 * s));
-    bgDecor.push(iconBunting(P(8.1, 15.5), P(13.15, 15.62), s));
-    // signs near junctions
-    const signs = [P(12.4, 0.95), P(18.0, 14.95), P(0.95, 9.35)];
-    for (const sp of signs) bgDecor.push(iconSignpost(sp.x, sp.y, 0.84 * s));
-    // crystal cluster
-    const cP = P(13.9, 11.15);
-    bgDecor.push(iconCrystal(cP.x - 18 * s, cP.y + 8 * s, 0.86 * s, false));
-    bgDecor.push(iconCrystal(cP.x + 24 * s, cP.y + 12 * s, 0.76 * s, true));
-    bgDecor.push(iconCrystal(cP.x + 2 * s, cP.y - 6 * s, 1.14 * s, false));
-    bgDecor.push(iconCrystal(cP.x - 32 * s, cP.y + 14 * s, 0.62 * s, true));
-    // grass texture
-    scatter(90, 0.012, 0.38, 0.07, false, (x, y) =>
-      iconGrass(x, y, (0.7 + rnd() * 0.5) * s, rnd() < 0.5 ? '#3a7b63' : '#4a8a71')
-    );
-    // scatter trees & flora
-    scatter(17, 0.3, 0.76, 0.46, false, (x, y) =>
-      iconPine(x, y, (0.78 + rnd() * 0.45) * s, -rnd() * 4, 4.6 + rnd() * 1.6)
-    );
-    scatter(16, 0.28, 0.74, 0.44, false, (x, y) =>
-      iconRoundTree(x, y, (0.76 + rnd() * 0.42) * s, -rnd() * 4, 4.4 + rnd() * 1.8)
-    );
-    scatter(32, 0.17, 0.56, 0.3, false, (x, y) => iconBush(x, y, (0.82 + rnd() * 0.5) * s, -rnd() * 4));
-    scatter(20, 0.2, 0.62, 0.34, false, (x, y) => iconRock(x, y, (0.72 + rnd() * 0.65) * s));
-    scatter(24, 0.14, 0.52, 0.27, false, (x, y) => iconMushroom(x, y, (0.78 + rnd() * 0.5) * s, rnd() < 0.42));
-    scatter(11, 0.17, 0.58, 0.32, false, (x, y) => iconCrystal(x, y, (0.66 + rnd() * 0.42) * s, rnd() < 0.45));
-    scatter(55, 0.05, 0.42, 0.14, false, (x, y) =>
-      iconFlower(x, y, (0.75 + rnd() * 0.5) * s, rnd() < 0.5 ? '#c78f97' : '#cfae6c', rnd() < 0.5 ? '#aaa1c4' : '#8aa9b3')
-    );
-    // lanterns along lanes
-    let lanternCount = 0;
-    let lanternTries = 0;
-    while (lanternCount < 16 && lanternTries < 900) {
-      lanternTries++;
-      const ch = L.chains[Math.floor(rnd() * L.chains.length)];
-      const ei = Math.floor(rnd() * (ch.nodes.length - 1));
-      const A = L.centers[ch.nodes[ei]];
-      const B = L.centers[ch.nodes[ei + 1]];
-      if (dist(A.x, A.y, B.x, B.y) < 12) continue;
-      const t = 0.25 + rnd() * 0.5;
-      const x0 = A.x + (B.x - A.x) * t;
-      const y0 = A.y + (B.y - A.y) * t;
-      const dx = B.x - A.x;
-      const dy = B.y - A.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const side = rnd() < 0.5 ? 1 : -1;
-      const off = (0.5 + rnd() * 0.14) * L.spacing * side;
-      const x = x0 + (-dy / len) * off;
-      const y = y0 + (dx / len) * off;
-      if (!canPlace(x, y, 0.11, 0.56, 0.3, false)) continue;
-      placed.push({ x, y, rad: 0.11 });
-      bgDecor.push(iconLantern(x, y, 0.98 * s, -rnd() * 3));
-      lanternCount++;
+    /* ----- landmark clearances registered first ----- */
+    reserve(village.x, village.y, 2.55);
+    reserve(obs.x, obs.y, 2.25);
+    reserve(giant.x, giant.y, 1.65);
+
+    /* ----- sky ----- */
+    let sky = `<rect x="0" y="0" width="${L.width}" height="${L.height}" fill="#0a1124"/>`;
+    const glowSpots = [
+      [L.width * 0.16, L.height * 0.2, 0.36, 'pmAuroraA'],
+      [L.width * 0.84, L.height * 0.16, 0.3, 'pmAuroraB'],
+      [L.width * 0.12, L.height * 0.82, 0.28, 'pmAuroraA'],
+      [L.width * 0.86, L.height * 0.84, 0.3, 'pmAuroraB'],
+      [L.width * 0.5, L.height * 0.06, 0.22, 'pmAuroraC'],
+      [L.width * 0.5, L.height * 0.95, 0.24, 'pmAuroraC'],
+    ];
+    for (const [gx, gy, gr, grad] of glowSpots) {
+      sky += `<circle cx="${f(gx)}" cy="${f(gy)}" r="${f(gr * Math.min(L.width, L.height))}" fill="url(#${grad})"/>`;
+    }
+    // aurora ribbons in the sky corners/edges
+    const auroraPaths = [
+      `M ${f(L.width * 0.02)} ${f(L.height * 0.14)} Q ${f(L.width * 0.16)} ${f(L.height * 0.05)} ${f(L.width * 0.3)} ${f(L.height * 0.13)} T ${f(L.width * 0.42)} ${f(L.height * 0.07)}`,
+      `M ${f(L.width * 0.58)} ${f(L.height * 0.93)} Q ${f(L.width * 0.72)} ${f(L.height * 0.86)} ${f(L.width * 0.86)} ${f(L.height * 0.94)} T ${f(L.width * 0.99)} ${f(L.height * 0.88)}`,
+      `M ${f(L.width * 0.02)} ${f(L.height * 0.78)} Q ${f(L.width * 0.1)} ${f(L.height * 0.72)} ${f(L.width * 0.19)} ${f(L.height * 0.8)}`,
+      `M ${f(L.width * 0.82)} ${f(L.height * 0.06)} Q ${f(L.width * 0.9)} ${f(L.height * 0.02)} ${f(L.width * 0.98)} ${f(L.height * 0.08)}`,
+    ];
+    auroraPaths.forEach((d, i) => {
+      sky += `<path class="aurora" d="${d}" fill="none" stroke="url(#pmAuroraBand${(i % 3) + 1})" stroke-width="${f((i < 2 ? 54 : 34) * s)}" stroke-linecap="round" opacity="${i < 2 ? 0.34 : 0.24}" style="animation-delay:-${(i * 1.7).toFixed(1)}s"/>`;
+    });
+    // stars
+    const starColors = ['#e8e2cf', '#c8d4e2', '#f0ead8'];
+    for (let i = 0; i < 95; i++) {
+      const x = rnd() * L.width;
+      const y = rnd() * L.height;
+      const r = (0.7 + rnd() * 1.5) * s;
+      const col = starColors[i % starColors.length];
+      const op = (0.18 + rnd() * 0.4).toFixed(2);
+      const tw = i < 34 ? ` class="twinkle" style="animation-delay:-${(rnd() * 4).toFixed(1)}s;animation-duration:${(2.4 + rnd() * 3).toFixed(1)}s"` : '';
+      sky += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${col}" opacity="${op}"${tw}/>`;
+    }
+    // moon
+    const moon = P(-18.2, -14.6);
+    sky += `<g transform="translate(${f(moon.x)} ${f(moon.y)})">
+      <circle r="${f(130 * s)}" fill="url(#pmGlowMoon)" opacity=".55"/>
+      <circle r="${f(56 * s)}" fill="url(#pmMoon)" stroke="rgba(240,232,210,.35)" stroke-width="${f(2 * s)}"/>
+      <circle cx="${f(-18 * s)}" cy="${f(-14 * s)}" r="${f(10 * s)}" fill="#cbb98f" opacity=".45"/>
+      <circle cx="${f(16 * s)}" cy="${f(10 * s)}" r="${f(14 * s)}" fill="#c2ae82" opacity=".38"/>
+      <circle cx="${f(-8 * s)}" cy="${f(24 * s)}" r="${f(7 * s)}" fill="#c2ae82" opacity=".35"/>
+    </g>`;
+    // clouds
+    const cloudSpots = [
+      [0.03, 0.22, 1.15, 36, 2], [0.78, 0.05, 1.05, 42, 5], [0.9, 0.44, 0.9, 38, 1],
+      [0.12, 0.74, 1.0, 44, 3], [0.62, 0.97, 0.95, 40, 4], [0.36, 0.04, 0.8, 34, 6],
+    ];
+    for (const [fx, fy, sc, dur, del] of cloudSpots) {
+      sky += iconCloud(fx * L.width, fy * L.height, sc * s * 1.35, dur, del);
+    }
+    // distant mountain silhouettes in outer sky
+    const mtnSpots = [
+      [0.09, 0.52, 1.25, false], [0.2, 0.86, 1.05, true], [0.9, 0.56, 1.3, true],
+      [0.74, 0.94, 1.1, false], [0.46, 0.035, 1.0, true], [0.05, 0.4, 0.9, false],
+    ];
+    for (const [fx, fy, sc, fl] of mtnSpots) {
+      sky += iconMountain(fx * L.width, fy * L.height, sc * s * 1.45, fl);
     }
 
-    // fx: smoke, fish, fireflies, sparkles, sky lanterns, portals
-    for (let i = 0; i < 5; i++) {
-      fxDecor.push(iconSmoke(fireP.x + (i - 2) * 3 * s, fireP.y - 44 * s, s, i * 0.8, 4.6));
+    /* ----- snow terrain silhouette ----- */
+    const edgeGrad = '#6f8b9c';
+    const snowGrad = '#d3dfe7';
+    let snowEdge = '';
+    let snowFill = '';
+    let snowLight = '';
+    for (const d of chainDs) {
+      snowEdge += `<path d="${d}" class="pm-snow-edge" stroke-width="${f((snowHalf + 0.34 * sp) * 2)}"/>`;
+      snowFill += `<path d="${d}" class="pm-snow-base" stroke-width="${f(snowHalf * 2)}"/>`;
+      snowLight += `<path d="${d}" class="pm-snow-light" stroke-width="${f(snowHalf * 1.15)}"/>`;
     }
-    const fishCols = ['#b57f55', '#a77171', '#c8a55e', '#d8ccb2'];
-    const fishPos = [
-      [-0.35, -0.1],
-      [0.25, 0.2],
-      [0.45, -0.32],
-      [-0.1, 0.32],
-    ];
-    for (let i = 0; i < fishPos.length; i++) {
-      const [ox, oy] = fishPos[i];
-      fxDecor.push(
-        iconFish(
-          lagP.x + ox * lagRx,
-          lagP.y + oy * lagRy,
-          (0.95 + (i % 2) * 0.22) * s,
-          fishCols[i],
-          5.5 + i * 1.1,
-          i * 1.4
-        )
-      );
+    snowEdge += `<ellipse cx="${f(ringC.x)}" cy="${f(ringC.y)}" rx="${f(8.52 * sp)}" ry="${f(7.12 * sp)}" fill="${edgeGrad}"/>`;
+    snowFill += `<ellipse cx="${f(ringC.x)}" cy="${f(ringC.y)}" rx="${f(8.2 * sp)}" ry="${f(6.8 * sp)}" fill="${snowGrad}"/>`;
+    snowLight += `<ellipse cx="${f(ringC.x)}" cy="${f(ringC.y)}" rx="${f(6.4 * sp)}" ry="${f(5.1 * sp)}" fill="#e3edf3" opacity=".45"/>`;
+    for (const pad of pads) {
+      snowEdge += `<circle cx="${f(pad.x)}" cy="${f(pad.y)}" r="${f(pad.r + 0.34 * sp)}" fill="${edgeGrad}"/>`;
+      snowFill += `<circle cx="${f(pad.x)}" cy="${f(pad.y)}" r="${f(pad.r)}" fill="${snowGrad}"/>`;
+      snowLight += `<circle cx="${f(pad.x)}" cy="${f(pad.y)}" r="${f(pad.r * 0.72)}" fill="#e6eff4" opacity=".4"/>`;
     }
-    // fireflies
-    let ffCount = 0;
-    let ffTries = 0;
-    while (ffCount < 44 && ffTries < 900) {
-      ffTries++;
-      const x = 80 * s + rnd() * (L.width - 160 * s);
-      const y = 80 * s + rnd() * (L.height - 160 * s);
-      if (!inIsland(x, y, 0.94)) continue;
-      let nearTile = false;
-      for (const c of L.centers) {
-        if (dist(x, y, c.x, c.y) < 0.45 * L.spacing) {
-          nearTile = true;
-          break;
-        }
+    // snowfield texture blobs
+    let snowTexture = '';
+    for (let i = 0; i < 26; i++) {
+      let x = 0, y = 0, ok = false;
+      for (let t = 0; t < 30; t++) {
+        x = L.width * (0.04 + rnd() * 0.92);
+        y = L.height * (0.04 + rnd() * 0.92);
+        if (insideSnow(x, y, 0)) { ok = true; break; }
       }
-      if (nearTile) continue;
-      fxDecor.push(iconFirefly(x, y, (0.9 + rnd() * 0.8) * s, 3.6 + rnd() * 3.6, rnd() * 6));
-      ffCount++;
+      if (!ok) continue;
+      const rx = (0.35 + rnd() * 0.85) * sp;
+      const ry = rx * (0.35 + rnd() * 0.3);
+      const light = rnd() > 0.45;
+      snowTexture += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="${light ? '#eef4f8' : '#b9ccd8'}" opacity="${light ? 0.28 : 0.22}" transform="rotate(${Math.round(rnd() * 40 - 20)} ${f(x)} ${f(y)})"/>`;
     }
-    // star sparkles (movable group so live game can follow the star tile)
+
+    /* ----- frozen lake ----- */
+    let lakeSvg = '';
+    const lakePts = [];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const wob = 1 + 0.06 * Math.sin(a * 3 + 0.5) + 0.04 * Math.cos(a * 5 + 1.2);
+      lakePts.push({ x: lake.x + Math.cos(a) * lake.rx * wob, y: lake.y + Math.sin(a) * lake.ry * wob });
+    }
+    const lakeD = closedCurveD(lakePts);
+    lakeSvg += `<path d="${lakeD}" fill="none" stroke="#8ba6b7" stroke-width="${f(0.34 * sp)}" opacity=".75"/>`;
+    lakeSvg += `<path d="${lakeD}" fill="url(#pmIce)" stroke="#d7e7ef" stroke-width="${f(0.12 * sp)}" opacity=".98"/>`;
+    lakeSvg += `<path d="${lakeD}" fill="none" stroke="rgba(238,247,251,.45)" stroke-width="${f(0.22 * sp)}" opacity=".5" transform="translate(0 ${f(-0.12 * sp)})" style="display:none"/>`;
+    // inner sheen + cracks
+    lakeSvg += `<ellipse cx="${f(lake.x - 0.5 * sp)}" cy="${f(lake.y - 0.35 * sp)}" rx="${f(lake.rx * 0.55)}" ry="${f(lake.ry * 0.45)}" fill="#d6eaf2" opacity=".2" class="shimmer"/>`;
+    const cracks = [
+      [[-2.1, 0.35], [-1.2, 0.05], [-0.4, 0.5], [0.3, 0.15], [1.2, 0.55], [2.0, 0.4]],
+      [[-1.3, -0.9], [-0.6, -0.35], [-0.2, 0.1], [0.2, -0.7], [0.9, -1.0]],
+      [[0.3, 0.15], [0.9, 1.0], [1.6, 1.25]],
+    ];
+    for (const path of cracks) {
+      const pts = path.map(([ux, uy]) => `${f(lake.x + ux * sp)},${f(lake.y + uy * sp)}`).join(' L ');
+      lakeSvg += `<path d="M ${pts}" fill="none" stroke="#e3f1f6" stroke-width="${f(1.5 * s)}" opacity=".5" stroke-linecap="round"/>`;
+    }
+    // snowbank on lake edge
+    lakeSvg += `<path d="M ${f(lake.x - lake.rx * 0.9)} ${f(lake.y - lake.ry * 0.72)} Q ${f(lake.x - lake.rx * 0.3)} ${f(lake.y - lake.ry * 1.12)} ${f(lake.x + lake.rx * 0.45)} ${f(lake.y - lake.ry * 0.95)}" fill="none" stroke="#edf4f8" stroke-width="${f(0.22 * sp)}" stroke-linecap="round" opacity=".65"/>`;
+    // penguins
+    lakeSvg += iconPenguin(lake.x - 1.25 * sp, lake.y + 0.25 * sp, 1.22 * s, 6.8, 1.4);
+    lakeSvg += iconPenguin(lake.x + 0.8 * sp, lake.y - 0.6 * sp, 1.02 * s, 7.8, 3.2);
+    lakeSvg += iconPenguin(lake.x + 1.6 * sp, lake.y + 0.55 * sp, 0.9 * s, 8.6, 0.6);
+
+    /* ----- landmarks ----- */
+    const smokeAnchors = [];
+    // village
+    const vc1x = village.x - 1.5 * sp, vc1y = village.y - 0.45 * sp, vc1s = 1.05 * s;
+    const vc2x = village.x + 1.45 * sp, vc2y = village.y - 0.72 * sp, vc2s = 0.95 * s;
+    bgDecor.push(iconCabin(vc1x, vc1y, vc1s, '#a86b64', false));
+    bgDecor.push(iconCabin(vc2x, vc2y, vc2s, '#5c8a95', true));
+    smokeAnchors.push({ x: vc1x + 26 * vc1s, y: vc1y - 102 * vc1s, sc: 1.15 * s });
+    smokeAnchors.push({ x: vc2x - 26 * vc2s, y: vc2y - 102 * vc2s, sc: 1.0 * s });
+    const fireX = village.x - 0.1 * sp;
+    const fireY = village.y + 0.95 * sp;
+    bgDecor.push(iconCampfire(fireX, fireY, 1.05 * s, 1.1));
+    fxDecor.push(iconSmoke(fireX + 4 * s, fireY - 46 * s, 0.82 * s, 1.2, 4.2));
+    bgDecor.push(iconSnowman(village.x + 2.25 * sp, village.y + 0.72 * sp, 0.92 * s, '#5c8a95'));
+    bgDecor.push(iconSled(village.x - 2.25 * sp, village.y + 0.95 * sp, 0.82 * s));
+    bgDecor.push(iconBunting(village.x - 2.45 * sp, village.y - 1.38 * sp, village.x + 2.35 * sp, village.y - 1.52 * sp, 1.08 * s, 0.22 * sp));
+    bgDecor.push(iconFence(village.x - 2.8 * sp, village.y + 1.72 * sp, village.x - 0.5 * sp, village.y + 1.88 * sp, 1.05 * s));
+    bgDecor.push(iconFence(village.x + 0.6 * sp, village.y + 1.88 * sp, village.x + 2.8 * sp, village.y + 1.72 * sp, 1.05 * s));
+    bgDecor.push(iconLantern(village.x - 2.65 * sp, village.y + 0.1 * sp, 1.02 * s, 0.7));
+    bgDecor.push(iconLantern(village.x + 2.75 * sp, village.y - 0.05 * sp, 1.02 * s, 1.8));
+    // observatory
+    bgDecor.push(iconObservatory(obs.x, obs.y, 1.08 * s));
+    bgDecor.push(iconSnowPine(obs.x - 2.15 * sp, obs.y + 0.3 * sp, 0.95 * s, 0.8, 5.2, true));
+    bgDecor.push(iconSnowFir(obs.x + 2.05 * sp, obs.y + 0.6 * sp, 0.85 * s, 1.4, 5.8, true));
+    bgDecor.push(iconLantern(obs.x + 1.65 * sp, obs.y - 0.65 * sp, 0.95 * s, 2.4));
+    // giant snowman + igloo
+    const dirx = (giant.x - ringC.x) / (Math.hypot(giant.x - ringC.x, giant.y - ringC.y) || 1);
+    const diry = (giant.y - ringC.y) / (Math.hypot(giant.x - ringC.x, giant.y - ringC.y) || 1);
+    bgDecor.push(iconGiantSnowman(giant.x, giant.y, 1.12 * s));
+    bgDecor.push(iconIgloo(giant.x + dirx * 1.5 * sp - diry * 0.22 * sp, giant.y + diry * 1.5 * sp + dirx * 0.22 * sp, 0.72 * s));
+    bgDecor.push(iconSnowman(giant.x - diry * 1.28 * sp, giant.y + dirx * 1.28 * sp + 0.22 * sp, 0.78 * s, '#c8a55e'));
+    bgDecor.push(iconCrystalIce(giant.x - dirx * 1.4 * sp, giant.y - diry * 1.4 * sp + 0.22 * sp, 0.72 * s, 1.3));
+
+    /* ----- scatter ----- */
+    function scatter(count, rad, tileMul, segMul, triesMul, fn) {
+      let made = 0;
+      let tries = 0;
+      const maxTries = count * (triesMul || 90);
+      while (made < count && tries < maxTries) {
+        tries++;
+        const x = 30 * s + rnd() * (L.width - 60 * s);
+        const y = 30 * s + rnd() * (L.height - 60 * s);
+        if (!clearFor(x, y, rad, tileMul, segMul)) continue;
+        placed.push({ x, y, rad });
+        bgDecor.push(fn(x, y, rnd));
+        made++;
+      }
+    }
+
+    scatter(46, 0.27, 0.68, 0.34, 140, (x, y, r) => {
+      const sc = (0.8 + r() * 0.46) * s;
+      return iconSnowPine(x, y, sc, (r() * 4).toFixed(1), (4.6 + r() * 2).toFixed(1), r() > 0.4);
+    });
+    scatter(16, 0.25, 0.66, 0.34, 140, (x, y, r) => {
+      const sc = (0.74 + r() * 0.4) * s;
+      return iconSnowFir(x, y, sc, (r() * 4).toFixed(1), (4.8 + r() * 2).toFixed(1), r() > 0.45);
+    });
+    scatter(30, 0.16, 0.56, 0.3, 120, (x, y, r) => iconBushSnow(x, y, (0.78 + r() * 0.46) * s, (r() * 5).toFixed(1)));
+    scatter(26, 0.2, 0.62, 0.34, 120, (x, y, r) => iconRockSnow(x, y, (0.72 + r() * 0.62) * s));
+    scatter(16, 0.16, 0.58, 0.32, 120, (x, y, r) => iconCrystalIce(x, y, (0.64 + r() * 0.42) * s, (r() * 3).toFixed(1)));
+    scatter(10, 0.15, 0.56, 0.3, 120, (x, y, r) => {
+      const scarves = ['#a86b64', '#5c8a95', '#c8a55e', '#7f7696'];
+      return iconSnowman(x, y, (0.6 + r() * 0.32) * s, scarves[Math.floor(r() * scarves.length)]);
+    });
+    scatter(4, 0.15, 0.58, 0.3, 120, (x, y, r) => iconSled(x, y, (0.6 + r() * 0.24) * s));
+    scatter(30, 0.12, 0.54, 0.25, 100, (x, y, r) => iconSnowdrift(x, y, (0.78 + r() * 0.55) * s));
+    scatter(52, 0.04, 0.46, 0.08, 70, (x, y, r) => {
+      const cols = ['#8fa3b0', '#7f94a3', '#9aacb6'];
+      return iconDryGrass(x, y, (0.72 + r() * 0.5) * s, cols[Math.floor(r() * cols.length)]);
+    });
+    // lane lanterns
+    let lanterns = 0;
+    for (let tries = 0; tries < 600 && lanterns < 20; tries++) {
+      const ch = L.chains[Math.floor(rnd() * L.chains.length)];
+      if (!ch || ch.nodes.length < 2) continue;
+      const k = Math.floor(rnd() * (ch.nodes.length - 1));
+      const A = L.centers[ch.nodes[k]];
+      const B = L.centers[ch.nodes[k + 1]];
+      const t = 0.25 + rnd() * 0.5;
+      const mx = A.x + (B.x - A.x) * t;
+      const my = A.y + (B.y - A.y) * t;
+      const dx = B.x - A.x;
+      const dy = B.y - A.y;
+      const L2 = Math.hypot(dx, dy) || 1;
+      const side = rnd() > 0.5 ? 1 : -1;
+      const off = (0.55 + rnd() * 0.16) * sp;
+      const x = mx - (dy / L2) * off * side;
+      const y = my + (dx / L2) * off * side;
+      if (!clearFor(x, y, 0.13, 0.52, 0.26)) continue;
+      placed.push({ x, y, rad: 0.13 });
+      bgDecor.push(iconLantern(x, y, 0.82 * s, (rnd() * 2.5).toFixed(1)));
+      lanterns++;
+    }
+
+    /* ----- smoke anchors ----- */
+    smokeAnchors.forEach((a, i) => {
+      fxDecor.push(iconSmoke(a.x, a.y - 14 * s, a.sc, 0.6 + i * 1.3, 4.4 + i * 0.6));
+    });
+
+    /* ----- snow glints ----- */
+    let glints = 0;
+    for (let tries = 0; tries < 600 && glints < 30; tries++) {
+      const x = 30 * s + rnd() * (L.width - 60 * s);
+      const y = 30 * s + rnd() * (L.height - 60 * s);
+      if (!insideSnow(x, y, 0.4 * sp)) continue;
+      const lx = (x - lake.x) / lake.rx;
+      const ly = (y - lake.y) / lake.ry;
+      if (lx * lx + ly * ly < 1.1) continue;
+      let tooNear = false;
+      for (const c of L.centers) if (dist(x, y, c.x, c.y) < 0.42 * sp) { tooNear = true; break; }
+      if (tooNear) continue;
+      fxDecor.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f((1.1 + rnd() * 1.1) * s)}" fill="#f2f8fb" opacity=".65" class="twinkle" style="animation-delay:-${(rnd() * 3).toFixed(1)}s;animation-duration:${(2.6 + rnd() * 2.5).toFixed(1)}s"/>`);
+      glints++;
+    }
+
+    /* ----- star-tile sparkle group (moved by host renderStar) ----- */
     const starC = L.centers[starHome];
     if (starC) {
-      const sp = [
-        [-52, -44, 0.8, 0],
-        [54, -38, 0.7, 0.8],
-        [-44, 50, 0.62, 1.5],
-        [58, 44, 0.72, 2.1],
-        [0, -66, 0.58, 1.1],
-      ];
-      let starFx = `<g class="pm-star-fx" data-star-fx transform="translate(${f(starC.x)} ${f(starC.y)})">`;
-      starFx += `<circle r="${f(58 * s)}" fill="url(#pmGlowGold)" opacity=".22" class="pulse"/>`;
-      for (const [dx, dy, sc, dl] of sp) {
-        starFx += iconSparkle(dx * s, dy * s, sc * s, dl);
-      }
-      starFx += '</g>';
-      fxDecor.push(starFx);
-    }
-    // ruin sparkles
-    for (const [dx, dy, dl] of [
-      [-34, -42, 0.4],
-      [30, -30, 1.3],
-      [6, -70, 2],
-    ]) {
-      fxDecor.push(iconSparkle(ruinP.x + dx * s, ruinP.y + dy * s, 0.55 * s, dl));
-    }
-    // sky lanterns + hot air balloon
-    const skyLanterns = [
-      [5.2, 0.3, 0.85, 0.4, 6.2],
-      [-0.2, 4.5, 0.8, 1.8, 7.1],
-      [24.7, 2.9, 0.9, 0.9, 6.7],
-      [25.0, 13.1, 0.8, 2.4, 7.4],
-      [10.6, 16.6, 0.78, 1.2, 6.5],
-      [19.0, 16.3, 0.82, 2.9, 7.0],
-    ];
-    for (const [tx, ty, sc, del, dur] of skyLanterns) {
-      const p = P(tx, ty);
-      fxDecor.push(iconSkyLantern(p.x, p.y, sc * s, del, dur));
-    }
-    const ballP = P(23.7, 1.35);
-    fxDecor.push(iconBalloon(ballP.x, ballP.y, 1.12 * s, 0.6, 7.2));
-    // pipes portals + arcs
-    const pipeCenters = L.pipeIds.map((id) => L.centers[id]);
-    for (let i = 0; i < pipeCenters.length; i++) {
-      const pc = pipeCenters[i];
-      fxDecor.push(iconPortalRing(pc.x, pc.y, s, i * 1.7, i % 2 === 0));
-    }
-    for (let i = 0; i + 1 < pipeCenters.length; i += 2) {
-      const A = pipeCenters[i];
-      const B = pipeCenters[i + 1];
-      const mx = (A.x + B.x) / 2;
-      const my = (A.y + B.y) / 2;
-      const dx = B.x - A.x;
-      const dy = B.y - A.y;
-      const len = Math.hypot(dx, dy) || 1;
-      let px = -dy / len;
-      let py = dx / len;
-      if (py < 0) {
-        px = -px;
-        py = -py;
-      }
-      const off = 150 * s;
-      const d = `M ${f(A.x)} ${f(A.y)} Q ${f(mx + px * off)} ${f(my + py * off)} ${f(B.x)} ${f(B.y)}`;
-      fxDecor.push(
-        `<path class="portal-arc" stroke-width="${f(3.4 * s)}" d="${d}" style="animation-delay:-${i * 1.3}s"/>`
-      );
+      let sfx = `<g data-star-fx transform="translate(${f(starC.x)} ${f(starC.y)})">`;
+      sfx += `<circle r="${f(48 * s)}" fill="url(#pmGlowGold)" opacity=".24"/>`;
+      const spOffsets = [[-42, -32, 0.9, 0.2], [38, -38, 0.75, 1.1], [44, 30, 0.85, 2.0], [-38, 34, 0.7, 0.6], [2, -52, 0.65, 1.6]];
+      for (const [dx, dy, sc, dl] of spOffsets) sfx += iconSparkle(starC.x + dx * s, starC.y + dy * s, sc * s, dl);
+      sfx += '</g>';
+      fxDecor.push(sfx);
     }
 
-    const ribbons = `${landEdge}${landMid}${landInner}`;
-    const bg = [defs, sky, clouds, island, lagoon, ribbons, ...bgDecor, chainPaths].join('\n');
-    const fx = fxDecor.join('\n');
+    /* ----- pipe portals ----- */
+    const pipes = L.pipeIds || [];
+    pipes.forEach((id, i) => {
+      const c = L.centers[id];
+      fxDecor.push(iconPortalRing(c.x, c.y, s, (i * 1.7).toFixed(1), (i * 2.1).toFixed(1)));
+    });
+    for (let i = 0; i + 1 < pipes.length; i += 2) {
+      const A = L.centers[pipes[i]];
+      const B = L.centers[pipes[i + 1]];
+      const bow = (i === 0 ? 0.55 : -0.5) * dist(A.x, A.y, B.x, B.y) * 0.22;
+      fxDecor.push(iconPortalArc(A, B, bow, s));
+    }
+
+    /* ----- snowfall ----- */
+    for (let i = 0; i < 78; i++) {
+      const x = rnd() * L.width;
+      const y = rnd() * L.height;
+      const r = (1.0 + rnd() * 2.0) * s;
+      const dur = (7 + rnd() * 9).toFixed(1);
+      const del = (rnd() * 16).toFixed(1);
+      const op = (0.32 + rnd() * 0.42).toFixed(2);
+      fxDecor.push(iconSnowFlake(x, y, r, dur, del, op));
+    }
+
+    /* ----- defs ----- */
+    const defs = `<defs>
+      <radialGradient id="pmAuroraA" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#3f7a78" stop-opacity=".26"/><stop offset="100%" stop-color="#3f7a78" stop-opacity="0"/></radialGradient>
+      <radialGradient id="pmAuroraB" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#576f9e" stop-opacity=".22"/><stop offset="100%" stop-color="#576f9e" stop-opacity="0"/></radialGradient>
+      <radialGradient id="pmAuroraC" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#7d6f9d" stop-opacity=".2"/><stop offset="100%" stop-color="#7d6f9d" stop-opacity="0"/></radialGradient>
+      <linearGradient id="pmAuroraBand1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5f9a94" stop-opacity="0"/><stop offset=".45" stop-color="#7fb3a7" stop-opacity=".55"/><stop offset="1" stop-color="#6d86b1" stop-opacity="0"/></linearGradient>
+      <linearGradient id="pmAuroraBand2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6d86b1" stop-opacity="0"/><stop offset=".5" stop-color="#8a9bc4" stop-opacity=".5"/><stop offset="1" stop-color="#9a88b6" stop-opacity="0"/></linearGradient>
+      <linearGradient id="pmAuroraBand3" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9a88b6" stop-opacity="0"/><stop offset=".5" stop-color="#8ea6b8" stop-opacity=".45"/><stop offset="1" stop-color="#6d86b1" stop-opacity="0"/></linearGradient>
+      <radialGradient id="pmGlowMoon" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#e8dfc6" stop-opacity=".35"/><stop offset="100%" stop-color="#e8dfc6" stop-opacity="0"/></radialGradient>
+      <radialGradient id="pmMoon" cx="42%" cy="38%" r="65%"><stop offset="0%" stop-color="#f3ecd9"/><stop offset=".7" stop-color="#e2d5b4"/><stop offset="1" stop-color="#c8b68d"/></radialGradient>
+      <radialGradient id="pmGlowGold" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#e8ce93" stop-opacity=".55"/><stop offset=".55" stop-color="#c9974f" stop-opacity=".22"/><stop offset="100%" stop-color="#c9974f" stop-opacity="0"/></radialGradient>
+      <radialGradient id="pmGlowCyan" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#c2e0e8" stop-opacity=".5"/><stop offset=".55" stop-color="#7da7b7" stop-opacity=".2"/><stop offset="100%" stop-color="#7da7b7" stop-opacity="0"/></radialGradient>
+      <linearGradient id="pmSnow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6eef3"/><stop offset=".55" stop-color="#d2dfe7"/><stop offset="1" stop-color="#b8cbd7"/></linearGradient>
+      <linearGradient id="pmSnowBall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f6f9"/><stop offset=".65" stop-color="#dbe6ec"/><stop offset="1" stop-color="#bdced9"/></linearGradient>
+      <linearGradient id="pmSnowRoof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0f5f8"/><stop offset="1" stop-color="#cddbe4"/></linearGradient>
+      <linearGradient id="pmPine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8170"/><stop offset=".6" stop-color="#2a6658"/><stop offset="1" stop-color="#1a4a42"/></linearGradient>
+      <linearGradient id="pmIce" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b4d3df"/><stop offset=".5" stop-color="#86acbe"/><stop offset="1" stop-color="#5f8599"/></linearGradient>
+      <linearGradient id="pmWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#856146"/><stop offset="1" stop-color="#5a3f2e"/></linearGradient>
+      <linearGradient id="pmStone" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fafb9"/><stop offset="1" stop-color="#667987"/></linearGradient>
+      <linearGradient id="pmDome" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dbe6ed"/><stop offset="1" stop-color="#8fa4b4"/></linearGradient>
+      <linearGradient id="pmMountain" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#667a8d"/><stop offset="1" stop-color="#3a4b60"/></linearGradient>
+      <linearGradient id="pmRock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8c9ca6"/><stop offset="1" stop-color="#586b78"/></linearGradient>
+      <linearGradient id="pmCrystal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ecf5f9"/><stop offset=".6" stop-color="#abcddb"/><stop offset="1" stop-color="#6f98ac"/></linearGradient>
+      <linearGradient id="pmWindow" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ecd29a"/><stop offset="1" stop-color="#c79658"/></linearGradient>
+    </defs>`;
+
+    const pathEls = chainDs
+      .map((d, i) => `<path class="pm-chain ${L.chains[i].branch ? 'pm-branch' : ''}" data-chain="${i}" stroke-width="${f((L.chains[i].branch ? 7.4 : 9.2) * s)}" d="${d}"/>`)
+      .join('');
+
+    const bg = [
+      defs,
+      sky,
+      `<g>${snowEdge}${snowFill}${snowLight}${snowTexture}</g>`,
+      lakeSvg,
+      `<g>${bgDecor.join('')}</g>`,
+      `<g>${pathEls}</g>`,
+    ].join('\n');
+    const fx = `<g>${fxDecor.join('')}</g>`;
     return { width: L.width, height: L.height, bg, fx, chains: L.chains };
   }
 
-  return { buildLayout, scene, curveD };
+  return { buildLayout, scene };
 });

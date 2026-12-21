@@ -367,7 +367,7 @@
     if (!window.PMScene) return;
     const layout = window.PMScene.buildLayout(board, {
       spacing: SPACING,
-      pad: Math.round(SPACING * 3.2),
+      pad: Math.round(SPACING * 4.0),
       starHome: starIndex,
     });
     const scene = window.PMScene.scene(layout, { starHome: starIndex });
