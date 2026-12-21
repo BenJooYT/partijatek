@@ -8,12 +8,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.5.0-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.5.0-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.5.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.5.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.5.0-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.5.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.6.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.6.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.6.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.6.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.6.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.6.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -61,13 +61,27 @@ A tanúsítvány a `certs/` mappában jön létre, és a helyi IP-cím változá
 
 1. A TV létrehoz egy 4 betűs szobakódot. A telefonokon írd be a kódot, válassz nevet és színt.
 2. A házigazda a TV-n kiválasztja a körök számát (5 / 8 / 10 / 15), majd elindítja a játékot.
-3. Minden körben minden játékos dob egy kockával (1–10), és a pályán lépked:
+3. Minden körben minden játékos dob egy kockával (1–10), és a pályán lépked. A 49 mezős pályán három elágazás van: ha a dobás elágazáshoz ér, a játékos a telefonján választ irányt (9 mp; időtúllépésnél az egyenes út érvényesül). A TV kamerája csak az aktuális játékos környékét mutatja, és követi a bábukat lépés közben.
    - **Kék mező:** +3 érme
    - **Piros mező:** −2 érme
-   - **Szerencsekártya:** véletlen hatás (érmék, csillag, csere, adóbeszedés…)
-   - **Csillagmező** (arany ragyogás): 20 érméért csillagot vehetsz; megvásárlás után a csillag új kék mezőre költözik
+   - **? Szerencsekártya:** véletlen hatás (érmék, csillag, csere, adóbeszedés…)
+   - **☘ Szerencsés mező:** +4 érme és egy véletlen tárgy (ha van hely a tarsolyban; különben csak az érmék)
+   - **☠ Balszerencse:** −4 érme
+   - **BOLT:** a telefonon egy tárgyat vásárolhatsz (15 mp)
+   - **VS:** Kő-Papír-Olló párbaj egy véletlen ellenféllel – 5 érme a tét, első a 2 győzelemig (max. 5 kör; 6 mp választás és 2,4 mp felfedés körönként, döntetlen esetén nincs éremcsere)
+   - **Csillagmező** (arany ragyogás): 20 érméért csillagot vehetsz (csillagkuponnal 10 érme); megvásárlás után a csillag új, szabad kék mezőre költözik
 4. A kör végén mindenki egyszerre játszik egy minijátékot; a helyezés érméket ér (győztes: +10).
 5. A játék végén a legtöbb csillaggal (majd a legtöbb érmével) rendelkező játékos nyer. A TV-n az „Új játék” gombbal a csatlakozott játékosokkal újrakezdhető.
+
+### Tárgyak (tarsoly, legfeljebb 3)
+
+| Tárgy | Ár | Hatás |
+| --- | --- | --- |
+| **Szélfúvó** | 5 érme | A következő dobásnál +2 lépés (a saját köröd elején, dobás előtt használható) |
+| **Tolvajkesztyű** | 7 érme | Ellopsz 3 érmét a leggazdagabb ellenféltől (a saját köröd elején használható) |
+| **Csillagkupon** | 10 érme | Passzív: a következő csillagvásárlás csak 10 érmébe kerül, a kupon felhasználódik |
+
+A tárgyakat a **BOLT** mezőn lehet megvenni, a szerencsés mezők pedig véletlen tárgyat adnak. A telefon pályaképernyőjén a „Tárgyaid” panel mutatja őket, és a saját körödben a használható tárgyak mellett **Használ** gomb jelenik meg.
 
 ## Minijátékok
 
@@ -96,7 +110,7 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 ## Fájlok
 
 - `server.js` – HTTPS szerver, szobák, Socket.IO események
-- `game.js` – szoba-/körlogika, pálya, szerencsekártyák, pontozás
+- `game.js` – szoba-/körlogika, 49 mezős elágazó pálya, szerencsekártyák, tárgyak, bolt, párbaj, pontozás
 - `minigames.js` – a tizenhét minijáték szerveroldali logikája (a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)
 - `public/host.html`, `host.js`, `host.css` – TV oldal
 - `public/sfx.js` – TV-s hangeffektek (Web Audio szintézis, külső hangfájlok nélkül)

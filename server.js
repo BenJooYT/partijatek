@@ -293,6 +293,31 @@ io.on('connection', (socket) => {
     if (c) c.room.handleStarChoice(c.playerId, !!data?.buy);
   });
 
+  socket.on('player:branch', (data = {}) => {
+    const c = playerContext(socket);
+    if (c) c.room.handleBranchChoice(c.playerId, data?.tile);
+  });
+
+  socket.on('player:shopBuy', (data = {}) => {
+    const c = playerContext(socket);
+    if (c) c.room.handleShopBuy(c.playerId, String(data?.itemId || ''));
+  });
+
+  socket.on('player:shopSkip', () => {
+    const c = playerContext(socket);
+    if (c) c.room.handleShopSkip(c.playerId);
+  });
+
+  socket.on('player:duelChoice', (data = {}) => {
+    const c = playerContext(socket);
+    if (c) c.room.handleDuelChoice(c.playerId, String(data?.choice || ''));
+  });
+
+  socket.on('player:useItem', (data = {}) => {
+    const c = playerContext(socket);
+    if (c) c.room.handleUseItem(c.playerId, String(data?.itemId || ''));
+  });
+
   socket.on('mg:tap', () => {
     const c = playerContext(socket);
     if (c) c.room.handleMgEvent(c.playerId, 'tap');

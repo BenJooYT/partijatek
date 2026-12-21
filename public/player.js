@@ -206,6 +206,8 @@
   let lastPotato = null;
   let lastTug = null;
   let bulbUi = null;
+  let duelLocalPick = null;
+  const DUEL_LABELS = { rock: 'Kő', paper: 'Papír', scissors: 'Olló' };
 
   function addCleanup(fn) {
     cleanupFns.push(fn);
@@ -310,34 +312,143 @@
     const cur = st.players.find((p) => p.id === st.currentPlayerId);
     const logs = st.logs || [];
     const lastLog = logs.length ? logs[logs.length - 1].text : '';
+    const pr = st.prompt || null;
+    const itemDefs = st.itemDefs || {};
     const isMyTurn = st.step === 'awaitRoll' && st.currentPlayerId === me.id;
-    const myPrompt = st.prompt && st.prompt.type === 'star' && st.prompt.playerId === me.id;
-    const anyPrompt = st.prompt && st.prompt.type === 'star';
+    const promptMine = (type) => !!(pr && pr.type === type && pr.playerId === me.id);
+    const duelMe = !!(pr && pr.type === 'duel' && (pr.playerId === me.id || pr.opponentId === me.id));
+    if (!pr || pr.type !== 'duel') duelLocalPick = null;
+    else if (duelLocalPick && duelLocalPick.round !== pr.round) duelLocalPick = null;
+    const duelOpp = duelMe ? st.players.find((p) => p.id === (pr.playerId === me.id ? pr.opponentId : pr.playerId)) : null;
+    const waitPrompt = (text, extra) => `
+        <div class="wait-card">
+          <div class="wait-who">${text}</div>
+          ${extra || ''}
+          <div class="wait-log">${esc(lastLog)}</div>
+        </div>`;
 
     let mainHtml = '';
-    if (myPrompt) {
+    if (promptMine('star')) {
       mainHtml = `
         <div class="prompt-card">
           <div class="prompt-star">★</div>
           <h2>Csillag érkezett!</h2>
-          <p>Megveszed <b>${st.prompt.cost} érméért</b>?</p>
+          ${pr.discount ? `<p>Csillagkuponnal csak <b>${pr.cost} érméért</b>!</p>` : `<p>Megveszed <b>${pr.cost} érméért</b>?</p>`}
           <div class="prompt-coins">Neked ${me.coins} érméd van</div>
           <button id="btn-star-yes" class="btn btn-gold btn-big">Megveszem!</button>
           <button id="btn-star-no" class="btn btn-ghost btn-big">Nem kérem</button>
         </div>`;
-    } else if (anyPrompt) {
-      const who = st.players.find((p) => p.id === st.prompt.playerId);
+    } else if (promptMine('branch')) {
       mainHtml = `
-        <div class="wait-card">
-          <div class="wait-who"><span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} a csillagon gondolkodik…</div>
-          <div class="wait-log">${esc(lastLog)}</div>
+        <div class="prompt-card branch-card">
+          <div class="prompt-dice">Dobtál: <b>${pr.dice}</b>${pr.bonus ? ` <span>(+${pr.bonus} bónusz)</span>` : ''}</div>
+          <h2>Merre tovább?</h2>
+          <p>Válassz irányt a tévén látott útvonalak közül!</p>
+          <div class="branch-opts">
+            ${(pr.options || [])
+              .map(
+                (o) =>
+                  `<button class="btn btn-primary branch-btn" data-tile="${o.tile}"><span class="branch-arrow">${o.arrow}</span><span>${esc(o.label)}</span></button>`
+              )
+              .join('')}
+          </div>
+          <div class="prompt-count">Választás: <b data-until="${pr.endsAt}">9</b> mp</div>
         </div>`;
+    } else if (promptMine('shop')) {
+      const full = (me.items || []).length >= 3;
+      mainHtml = `
+        <div class="prompt-card shop-card">
+          <h2>Bolt</h2>
+          <p>Egy tárgyat vehetsz ebben a körben.</p>
+          <div class="prompt-coins">Neked ${me.coins} érméd van${full ? ' · tarsoly tele' : ''}</div>
+          <div class="shop-list">
+            ${(pr.offers || [])
+              .map(
+                (o) => `<button class="shop-item" data-item="${o.id}" ${full || me.coins < o.price ? 'disabled' : ''}>
+                  <span class="shop-item-name">${esc(o.name)} <b>${o.price} érme</b></span>
+                  <span class="shop-item-desc">${esc(o.desc)}</span>
+                </button>`
+              )
+              .join('')}
+          </div>
+          <div class="prompt-count">Bolt zár: <b data-until="${pr.endsAt}">15</b> mp</div>
+          <button id="btn-shop-skip" class="btn btn-ghost btn-big">Tovább</button>
+        </div>`;
+    } else if (duelMe) {
+      const myWins = pr.wins[me.id] || 0;
+      const oppWins = duelOpp ? pr.wins[duelOpp.id] || 0 : 0;
+      const reveal = pr.phase === 'reveal' ? pr.reveal : null;
+      if (reveal) {
+        const myChoice = reveal.choices[me.id];
+        const oppChoice = duelOpp ? reveal.choices[duelOpp.id] : null;
+        let res = 'Döntetlen!';
+        if (reveal.winner === 'player') res = pr.playerId === me.id ? 'Megnyerted a kört!' : 'Ellenfeled nyerte a kört!';
+        else if (reveal.winner === 'opponent') res = pr.playerId === me.id ? 'Ellenfeled nyerte a kört!' : 'Megnyerted a kört!';
+        mainHtml = `
+          <div class="prompt-card duel-card">
+            <div class="duel-round">Párbaj · ${pr.round} / ${pr.maxRounds}. kör</div>
+            <h2>${esc(duelOpp ? duelOpp.name : 'Ellenfél')}</h2>
+            <div class="duel-score">${myWins} : ${oppWins}</div>
+            <div class="duel-reveal-row"><span>Te: <b>${DUEL_LABELS[myChoice] || '–'}</b></span><span>Ellenfél: <b>${DUEL_LABELS[oppChoice] || '–'}</b></span></div>
+            <div class="duel-result">${res}</div>
+          </div>`;
+      } else {
+        const picked = pr.hasPicked && pr.hasPicked[me.id];
+        const localLabel = picked && duelLocalPick && duelLocalPick.round === pr.round ? DUEL_LABELS[duelLocalPick.choice] : null;
+        mainHtml = `
+          <div class="prompt-card duel-card">
+            <div class="duel-round">Párbaj · Kő-Papír-Olló · ${pr.round} / ${pr.maxRounds}. kör</div>
+            <h2>${esc(duelOpp ? duelOpp.name : 'Ellenfél')} ellen</h2>
+            <div class="duel-score">${myWins} : ${oppWins}</div>
+            <p class="duel-stake">Tét: ${pr.stake} érme</p>
+            ${
+              picked
+                ? `<div class="duel-wait">Választottál${localLabel ? `: <b>${localLabel}</b>` : ''} – várj az ellenfélre…</div>`
+                : `<div class="duel-choices">
+                    <button class="btn btn-primary duel-btn" data-choice="rock">KŐ</button>
+                    <button class="btn btn-primary duel-btn" data-choice="paper">PAPÍR</button>
+                    <button class="btn btn-primary duel-btn" data-choice="scissors">OLLÓ</button>
+                  </div>`
+            }
+            <div class="prompt-count">Választás: <b data-until="${pr.deadline}">6</b> mp</div>
+          </div>`;
+      }
+    } else if (pr && pr.type === 'duel') {
+      const p1 = st.players.find((x) => x.id === pr.playerId);
+      const p2 = st.players.find((x) => x.id === pr.opponentId);
+      const reveal = pr.phase === 'reveal' ? pr.reveal : null;
+      let info = 'Választanak a telefonjaikon…';
+      if (reveal) {
+        const w = reveal.winner === 'player' ? (p1 ? p1.name : '?') : reveal.winner === 'opponent' ? (p2 ? p2.name : '?') : null;
+        info = `${DUEL_LABELS[reveal.choices[pr.playerId]] || '–'} vs ${DUEL_LABELS[reveal.choices[pr.opponentId]] || '–'} · ${w ? `${w} nyerte a kört` : 'Döntetlen'}`;
+      }
+      mainHtml = waitPrompt(
+        `Párbaj: ${esc(p1 ? p1.name : '?')} vs ${esc(p2 ? p2.name : '?')}`,
+        `<div class="duel-score">${pr.wins[pr.playerId] || 0} : ${pr.wins[pr.opponentId] || 0}</div><div class="wait-log">${esc(info)}</div>${reveal ? '' : `<div class="prompt-count">Kör ${pr.round} / ${pr.maxRounds} · <b data-until="${pr.deadline}">6</b> mp</div>`}`
+      );
+    } else if (pr && pr.type === 'star') {
+      const who = st.players.find((p) => p.id === pr.playerId);
+      mainHtml = waitPrompt(
+        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} a csillagon gondolkodik…`
+      );
+    } else if (pr && pr.type === 'branch') {
+      const who = st.players.find((p) => p.id === pr.playerId);
+      mainHtml = waitPrompt(
+        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} irányt választ a telefonján…`,
+        `<div class="prompt-count">Dobott: <b>${pr.dice}</b>${pr.bonus ? ` (+${pr.bonus})` : ''} · <b data-until="${pr.endsAt}">9</b> mp</div>`
+      );
+    } else if (pr && pr.type === 'shop') {
+      const who = st.players.find((p) => p.id === pr.playerId);
+      mainHtml = waitPrompt(
+        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} a boltban vásárol…`,
+        `<div class="prompt-count">Bolt zár: <b data-until="${pr.endsAt}">15</b> mp</div>`
+      );
     } else if (isMyTurn) {
       mainHtml = `
         <div class="turn-card">
           <div class="turn-label">Te jössz!</div>
           <button id="btn-roll" class="dice-btn"><span class="dice-face">?</span><span>DOBJ!</span></button>
-          <div class="turn-hint">Nyomd meg, és dobj a kockával!</div>
+          <div class="turn-hint">${me.bonusSteps ? `Bónusz: +${me.bonusSteps} lépés a dobáshoz!` : 'Nyomd meg, és dobj a kockával!'}</div>
         </div>`;
     } else {
       const lm = st.lastMove;
@@ -345,7 +456,7 @@
       if (lm) {
         const mover = st.players.find((p) => p.id === lm.playerId);
         const rolling = lm.seq !== phoneDiceDoneSeq;
-        rollHtml = `<div class="roll-result">${phoneDiceHtml(lm.dice, rolling)}<div>${esc(mover ? mover.name : '')} dobott</div></div>`;
+        rollHtml = `<div class="roll-result">${phoneDiceHtml(lm.dice, rolling)}<div>${esc(mover ? mover.name : '')} dobott${lm.bonus ? ` (+${lm.bonus})` : ''}</div></div>`;
       }
       mainHtml = `
         <div class="wait-card">
@@ -354,6 +465,25 @@
           <div class="wait-log">${esc(lastLog)}</div>
         </div>`;
     }
+
+    const myItems = me.items || [];
+    const inventoryHtml = myItems.length
+      ? `<div class="my-items">
+          <div class="my-items-title">Tárgyaid</div>
+          <div class="my-item-list">
+            ${myItems
+              .map((id) => {
+                const def = itemDefs[id] || { name: id, desc: '', usable: false };
+                const usable = isMyTurn && def.usable;
+                return `<div class="my-item">
+                  <div class="my-item-info"><b>${esc(def.name)}</b><small>${esc(def.desc || '')}</small></div>
+                  ${usable ? `<button class="btn btn-ghost my-item-use" data-item="${id}">Használ</button>` : def.usable ? '' : `<span class="my-item-passive">passzív</span>`}
+                </div>`;
+              })
+              .join('')}
+          </div>
+        </div>`
+      : '';
 
     const standings = st.players
       .map(
@@ -366,7 +496,7 @@
       .join('');
 
     const gm = $('game-main');
-    gm.innerHTML = `<div class="board-status">${mainHtml}<div class="standings">${standings}</div></div>`;
+    gm.innerHTML = `<div class="board-status">${mainHtml}${inventoryHtml}<div class="standings">${standings}</div></div>`;
 
     stopPhoneDiceTimers();
     const lmNow = st.lastMove;
@@ -427,6 +557,61 @@
         socket.emit('player:starChoice', { buy: false });
       });
     }
+    const branchBtns = gm.querySelectorAll('.branch-btn');
+    branchBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        branchBtns.forEach((b) => {
+          b.disabled = true;
+        });
+        socket.emit('player:branch', { tile: Number(btn.dataset.tile) });
+      });
+    });
+    const shopItems = gm.querySelectorAll('.shop-item');
+    shopItems.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        shopItems.forEach((b) => {
+          b.disabled = true;
+        });
+        const skipBtn = $('btn-shop-skip');
+        if (skipBtn) skipBtn.disabled = true;
+        socket.emit('player:shopBuy', { itemId: btn.dataset.item });
+      });
+    });
+    const skipBtn = $('btn-shop-skip');
+    if (skipBtn) {
+      skipBtn.addEventListener('click', () => {
+        if (skipBtn.disabled) return;
+        shopItems.forEach((b) => {
+          b.disabled = true;
+        });
+        skipBtn.disabled = true;
+        socket.emit('player:shopSkip');
+      });
+    }
+    const duelBtns = gm.querySelectorAll('.duel-btn');
+    duelBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        duelBtns.forEach((b) => {
+          b.disabled = true;
+        });
+        const choice = btn.dataset.choice;
+        if (pr && pr.type === 'duel') duelLocalPick = { round: pr.round, choice };
+        socket.emit('player:duelChoice', { choice });
+      });
+    });
+    const itemBtns = gm.querySelectorAll('.my-item-use');
+    itemBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        itemBtns.forEach((b) => {
+          b.disabled = true;
+        });
+        socket.emit('player:useItem', { itemId: btn.dataset.item });
+      });
+    });
   }
 
   /* ---------- minigames ---------- */
@@ -1932,7 +2117,8 @@
     document.querySelectorAll('[data-until]').forEach((el) => {
       const until = Number(el.dataset.until);
       if (!Number.isFinite(until)) return;
-      const left = Math.min(6, Math.max(1, Math.ceil((until - now) / 1000)));
+      const cap = el.classList.contains('mg-big-count') ? 6 : 999;
+      const left = Math.min(cap, Math.max(1, Math.ceil((until - now) / 1000)));
       const txt = String(left);
       if (el.textContent !== txt) el.textContent = txt;
     });

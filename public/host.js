@@ -45,6 +45,30 @@
       sfx('chance');
       return;
     }
+    if (/szerencsés mező/.test(s)) {
+      sfx('chance');
+      return;
+    }
+    if (/balszerencse/.test(s)) {
+      sfx('coinLoss');
+      return;
+    }
+    if (/vásárolt a boltban/.test(s)) {
+      sfx('coin');
+      return;
+    }
+    if (/továbbállt a boltból/.test(s)) {
+      sfx('click');
+      return;
+    }
+    if (/Párbaj:/.test(s)) {
+      sfx('click');
+      return;
+    }
+    if (/használta:/.test(s)) {
+      sfx(/(lopott|Tolvajkesztyű)/.test(s) ? 'coinLoss' : 'click');
+      return;
+    }
     if (/\+\d+ érmét kapott/.test(s)) {
       sfx('coin');
       return;
@@ -194,6 +218,15 @@
   let boardGen = 0;
   let tileEls = new Map();
   const tokenEls = new Map();
+  let boardBuilt = false;
+  let tileCenters = [];
+  let worldW = 0;
+  let worldH = 0;
+  let pathLines = [];
+  let camTile = -1;
+  let camWalkPid = null;
+  let lastBoardPromptSig = '';
+  const SPACING = 128;
 
   const DICE_ANIM_MS = 2400;
   const MOVE_STEP_MS = 140;
@@ -226,8 +259,8 @@
     return `<div class="dice-scene"><div class="dice-cube ${rolling ? 'rolling' : ''}">${faces}</div></div>`;
   }
 
-  function diceResultHtml(value, moverName) {
-    return `${diceCubeHtml(value, false)}<span class="dice-caption">${esc(moverName)} dobott</span>`;
+  function diceResultHtml(value, moverName, bonus) {
+    return `${diceCubeHtml(value, false)}<span class="dice-caption">${esc(moverName)} dobott${bonus ? ` (+${bonus} bónusz)` : ''}</span>`;
   }
 
   function startDiceAnimation(lm, moverName) {
@@ -257,28 +290,102 @@
       }
       if (state && state.lastMove && state.lastMove.seq === lm.seq) {
         const mover = state.players.find((p) => p.id === lm.playerId);
-        setHTML(el, diceResultHtml(lm.dice, mover ? mover.name : ''));
+        setHTML(el, diceResultHtml(lm.dice, mover ? mover.name : '', lm.bonus));
       }
     }, DICE_ANIM_MS);
   }
 
-  function pctForIndex(i) {
-    let col;
-    let row;
-    if (i <= 10) {
-      col = i;
-      row = 0;
-    } else if (i <= 16) {
-      col = 10;
-      row = i - 10;
-    } else if (i <= 26) {
-      col = 10 - (i - 16);
-      row = 6;
-    } else {
-      col = 0;
-      row = 6 - (i - 26);
+  function tileClassFor(type) {
+    if (['blue', 'red', 'chance', 'start', 'lucky', 'badluck', 'shop', 'vs'].includes(type)) return `tile-${type}`;
+    return 'tile-blue';
+  }
+
+  function tileLabelFor(type) {
+    if (type === 'blue') return '+3';
+    if (type === 'red') return '−2';
+    if (type === 'chance') return '?';
+    if (type === 'start') return 'RAJT';
+    if (type === 'lucky') return '☘';
+    if (type === 'badluck') return '☠';
+    if (type === 'shop') return 'BOLT';
+    if (type === 'vs') return 'VS';
+    return '?';
+  }
+
+  function buildLegend() {
+    const el = $('board-legend');
+    if (!el || el.childElementCount) return;
+    const items = [
+      ['#3b82f6', 'Kék +3'],
+      ['#ef4444', 'Piros −2'],
+      ['#eab308', '? Kártya'],
+      ['#16a34a', '☘ Szerencse'],
+      ['#7c3aed', '☠ Balszerencse'],
+      ['#0369a1', 'BOLT'],
+      ['#9f1239', 'VS Párbaj'],
+    ];
+    el.innerHTML = items
+      .map(([c, t]) => `<span class="legend-chip"><span class="legend-dot" style="background:${c}"></span>${t}</span>`)
+      .join('');
+  }
+
+  function buildBoard(board) {
+    if (!board || !Array.isArray(board.tiles) || !board.tiles.length) return;
+    const tiles = board.tiles;
+    const links = board.links || [];
+    const xs = tiles.map((t) => t.x);
+    const ys = tiles.map((t) => t.y);
+    const minX = Math.min(...xs);
+    const maxX = Math.max(...xs);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const pad = 96;
+    worldW = (maxX - minX) * SPACING + pad * 2;
+    worldH = (maxY - minY) * SPACING + pad * 2;
+    tileCenters = tiles.map((t) => ({
+      x: pad + (t.x - minX) * SPACING,
+      y: pad + (t.y - minY) * SPACING,
+      type: t.type,
+    }));
+    const world = $('board-world');
+    world.style.width = `${worldW}px`;
+    world.style.height = `${worldH}px`;
+    const svg = $('board-paths');
+    svg.setAttribute('width', String(worldW));
+    svg.setAttribute('height', String(worldH));
+    svg.setAttribute('viewBox', `0 0 ${worldW} ${worldH}`);
+    const outCount = new Map();
+    for (const [a] of links) outCount.set(a, (outCount.get(a) || 0) + 1);
+    svg.innerHTML = '';
+    pathLines = [];
+    for (const [a, b] of links) {
+      const A = tileCenters[a];
+      const B = tileCenters[b];
+      if (!A || !B) continue;
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', A.x);
+      line.setAttribute('y1', A.y);
+      line.setAttribute('x2', B.x);
+      line.setAttribute('y2', B.y);
+      if ((outCount.get(a) || 0) > 1) line.classList.add('branch');
+      svg.appendChild(line);
+      pathLines.push({ a, b, el: line });
     }
-    return { left: 6 + col * 8.8, top: 11 + row * 13 };
+    const wrap = $('board-tiles');
+    wrap.innerHTML = '';
+    tileEls.clear();
+    tiles.forEach((t, i) => {
+      const c = tileCenters[i];
+      const el = document.createElement('div');
+      el.className = `tile ${tileClassFor(t.type)}`;
+      el.textContent = tileLabelFor(t.type);
+      el.style.left = `${c.x}px`;
+      el.style.top = `${c.y}px`;
+      wrap.appendChild(el);
+      tileEls.set(i, el);
+    });
+    boardBuilt = true;
+    buildLegend();
   }
 
   function resetBoardLocal() {
@@ -288,45 +395,28 @@
     stopDiceTimers();
     diceAnimSeq = -1;
     diceAnimDone = false;
+    camTile = -1;
+    camWalkPid = null;
+    lastBoardPromptSig = '';
     tokenEls.forEach((el) => el.remove());
     tokenEls.clear();
     tileEls.clear();
+    pathLines = [];
+    boardBuilt = false;
+    tileCenters = [];
     $('board-tiles').innerHTML = '';
     $('board-tokens').innerHTML = '';
+    $('board-paths').innerHTML = '';
+    const pr = $('board-prompt');
+    if (pr) {
+      pr.classList.add('hidden');
+      pr.innerHTML = '';
+    }
+    const world = $('board-world');
+    if (world) world.style.transform = '';
   }
 
-  function buildTiles(spaces) {
-    const wrap = $('board-tiles');
-    wrap.innerHTML = '';
-    tileEls.clear();
-    spaces.forEach((type, i) => {
-      const el = document.createElement('div');
-      let cls = 'tile';
-      let label = '';
-      if (type === 'blue') {
-        cls += ' tile-blue';
-        label = '+3';
-      } else if (type === 'red') {
-        cls += ' tile-red';
-        label = '−2';
-      } else if (type === 'chance') {
-        cls += ' tile-chance';
-        label = '?';
-      } else {
-        cls += ' tile-start';
-        label = 'RAJT';
-      }
-      el.className = cls;
-      el.textContent = label;
-      const pct = pctForIndex(i);
-      el.style.left = pct.left + '%';
-      el.style.top = pct.top + '%';
-      wrap.appendChild(el);
-      tileEls.set(i, el);
-    });
-  }
-
-  function renderStar(starIndex) {
+  function renderStar(starIndex, starCost) {
     for (const [i, el] of tileEls) {
       const isStar = i === starIndex;
       el.classList.toggle('has-star', isStar);
@@ -340,7 +430,8 @@
         existing.remove();
       }
     }
-    $('star-hint').textContent = `${starIndex + 1}. mező`;
+    const hint = $('star-hint');
+    if (hint) hint.textContent = `${starCost || 20} érme · kövesd a ★ jelzést`;
   }
 
   function renderTokens() {
@@ -360,9 +451,10 @@
       groups.get(pos).push(p);
     }
     for (const [pos, list] of groups) {
-      const pct = pctForIndex(pos);
+      const c = tileCenters[pos];
+      if (!c) continue;
       const n = list.length;
-      const radius = n <= 1 ? 0 : n <= 4 ? 23 : n <= 6 ? 29 : 34;
+      const radius = n <= 1 ? 0 : n <= 4 ? 22 : n <= 6 ? 27 : 32;
       list.forEach((p, k) => {
         let el = tokenEls.get(p.id);
         const initial = (p.name[0] || '?').toUpperCase();
@@ -378,8 +470,8 @@
         const ang = -Math.PI / 2 + (2 * Math.PI * k) / Math.max(1, n);
         const dx = Math.cos(ang) * radius;
         const dy = Math.sin(ang) * radius;
-        el.style.left = pct.left + '%';
-        el.style.top = pct.top + '%';
+        el.style.left = `${c.x}px`;
+        el.style.top = `${c.y}px`;
         el.style.transform = offsetTransform(dx, dy);
         el.classList.toggle('active', state.phase === 'board' && state.currentPlayerId === p.id);
         el.classList.toggle('offline', !p.connected);
@@ -387,28 +479,195 @@
     }
   }
 
+  function computeZoom() {
+    const vp = $('board-viewport');
+    if (!vp) return 0.85;
+    const vw = vp.clientWidth;
+    const vh = vp.clientHeight;
+    if (!vw || !vh) return 0.85;
+    const z = Math.min(vw / (SPACING * 7.6), vh / (SPACING * 5.2));
+    return Math.max(0.5, Math.min(1.5, z));
+  }
+
+  function applyCamera(wx, wy, mode) {
+    const vp = $('board-viewport');
+    const world = $('board-world');
+    if (!vp || !world) return;
+    const vw = vp.clientWidth;
+    const vh = vp.clientHeight;
+    if (!vw || !vh) return;
+    const zoom = computeZoom();
+    const tx = vw / 2 - wx * zoom;
+    const ty = vh * 0.58 - wy * zoom;
+    world.classList.toggle('walking', mode === 'walk');
+    world.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${zoom.toFixed(4)})`;
+  }
+
+  function focusTile(tileId, mode) {
+    const c = tileCenters[tileId];
+    if (!c) return;
+    if (mode !== 'walk' && camTile === tileId) return;
+    const vp = $('board-viewport');
+    if (!vp || !vp.clientWidth || !vp.clientHeight) return;
+    camTile = tileId;
+    applyCamera(c.x, c.y, mode);
+  }
+
+  function refreshCamera() {
+    if (!state || state.phase !== 'board' || camTile < 0) return;
+    const c = tileCenters[camTile];
+    if (c) applyCamera(c.x, c.y, camWalkPid ? 'walk' : 'settle');
+  }
+
   function animateMove(lm) {
     const gen = boardGen;
     const pid = lm.playerId;
+    const path = Array.isArray(lm.path) && lm.path.length ? lm.path : [lm.from, lm.to];
     if (localPos[pid] === undefined) localPos[pid] = lm.from;
-    let cur = localPos[pid];
-    if (cur === lm.to) return;
+    let idx = path.indexOf(localPos[pid]);
+    if (idx < 0) idx = 0;
+    if (idx >= path.length - 1) {
+      localPos[pid] = path[path.length - 1];
+      renderTokens();
+      return;
+    }
+    camWalkPid = pid;
+    focusTile(localPos[pid], 'settle');
     let guard = 0;
     const step = () => {
-      if (gen !== boardGen) return;
-      if (cur === lm.to || guard++ > 40) {
-        localPos[pid] = lm.to;
-        renderTokens();
+      if (gen !== boardGen) {
+        camWalkPid = null;
         return;
       }
-      cur = (cur + 1) % BOARD_LEN;
-      localPos[pid] = cur;
+      if (idx >= path.length - 1 || guard++ > 40) {
+        localPos[pid] = path[path.length - 1];
+        renderTokens();
+        camWalkPid = null;
+        focusTile(path[path.length - 1], 'settle');
+        return;
+      }
+      idx += 1;
+      localPos[pid] = path[idx];
       renderTokens();
+      focusTile(path[idx], 'walk');
       sfx('step');
       setTimeout(step, MOVE_STEP_MS);
     };
     setTimeout(step, DICE_ANIM_MS + 150);
   }
+
+  function clearBoardPrompt() {
+    const el = $('board-prompt');
+    if (el) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+    }
+    for (const [, tile] of tileEls) tile.classList.remove('branch-junction', 'branch-option');
+    for (const l of pathLines) l.el.classList.remove('hot');
+    lastBoardPromptSig = '';
+  }
+
+  function duelChoiceLabel(c) {
+    if (c === 'rock') return 'Kő';
+    if (c === 'paper') return 'Papír';
+    if (c === 'scissors') return 'Olló';
+    return '–';
+  }
+
+  function renderBoardPrompt(st) {
+    const el = $('board-prompt');
+    if (!el) return;
+    const pr = st.prompt;
+    if (!pr) {
+      if (!el.classList.contains('hidden') || lastBoardPromptSig) clearBoardPrompt();
+      return;
+    }
+    const sig = `${pr.type}:${pr.token || ''}:${pr.round || ''}:${pr.phase || ''}:${pr.playerId || ''}:${pr.opponentId || ''}`;
+    const changed = sig !== lastBoardPromptSig;
+    lastBoardPromptSig = sig;
+    for (const [, tile] of tileEls) tile.classList.remove('branch-junction', 'branch-option');
+    for (const l of pathLines) l.el.classList.remove('hot');
+    let html = '';
+    if (pr.type === 'branch') {
+      const who = st.players.find((p) => p.id === pr.playerId);
+      const opts = pr.options || [];
+      const optSet = new Set(opts.map((o) => o.tile));
+      for (const [i, tile] of tileEls) {
+        if (i === pr.tile) tile.classList.add('branch-junction');
+        else if (optSet.has(i)) tile.classList.add('branch-option');
+      }
+      for (const l of pathLines) {
+        if (l.a === pr.tile && optSet.has(l.b)) l.el.classList.add('hot');
+      }
+      if (changed) sfx('beep');
+      html = `
+        <div class="bp-title">${esc(who ? who.name : '?')}: merre tovább?<span class="bp-dice">dobott: ${pr.dice}${pr.bonus ? ` (+${pr.bonus})` : ''}</span></div>
+        <div class="bp-options">${opts
+          .map((o) => `<div class="bp-opt"><span class="arrow">${o.arrow}</span><b>${esc(o.label)}</b></div>`)
+          .join('')}</div>
+        <div class="bp-timer">Választás a telefonon: <b data-until="${pr.endsAt}">9</b> mp</div>`;
+    } else if (pr.type === 'shop') {
+      const who = st.players.find((p) => p.id === pr.playerId);
+      if (changed) sfx('beep');
+      html = `
+        <div class="bp-title">Bolt – ${esc(who ? who.name : '?')} vásárol</div>
+        <div class="bp-shop-list">${(pr.offers || [])
+          .map((o) => `<div class="bp-shop-chip">${esc(o.name)}<span>${o.price} érme</span></div>`)
+          .join('')}</div>
+        <div class="bp-timer">${pr.full ? 'A tarsoly tele van! ' : ''}Bolt zár: <b data-until="${pr.endsAt}">15</b> mp</div>`;
+    } else if (pr.type === 'duel') {
+      const p = st.players.find((x) => x.id === pr.playerId);
+      const o = st.players.find((x) => x.id === pr.opponentId);
+      const reveal = pr.phase === 'reveal' ? pr.reveal : null;
+      const choices = reveal ? reveal.choices : {};
+      const pWin = reveal && reveal.winner === 'player';
+      const oWin = reveal && reveal.winner === 'opponent';
+      if (changed) sfx(pr.phase === 'reveal' ? 'click' : 'beep');
+      const statusFor = (pid) => {
+        if (reveal) return '';
+        return pr.hasPicked && pr.hasPicked[pid] ? 'Választott' : 'Gondolkodik…';
+      };
+      const choiceHtml = (pid) =>
+        reveal
+          ? `<div class="bp-duel-choice">${duelChoiceLabel(choices[pid])}</div>`
+          : `<div class="bp-duel-status">${statusFor(pid)}</div>`;
+      let resultHtml = '';
+      if (reveal) {
+        if (reveal.winner === 'player') resultHtml = `${esc(p ? p.name : '?')} nyerte a kört!`;
+        else if (reveal.winner === 'opponent') resultHtml = `${esc(o ? o.name : '?')} nyerte a kört!`;
+        else resultHtml = 'Döntetlen kör!';
+      }
+      html = `
+        <div class="bp-duel-round">Párbaj · Kő-Papír-Olló · ${pr.round} / ${pr.maxRounds}. kör · tét: ${pr.stake} érme</div>
+        <div class="bp-duel-players">
+          <div class="bp-duel-side ${pWin ? 'win' : ''}">
+            <div class="bp-duel-name"><span class="dot" style="background:${COLORS[p?.colorIndex] || '#888'}"></span>${esc(p ? p.name : '?')}</div>
+            ${choiceHtml(pr.playerId)}
+          </div>
+          <div class="bp-duel-vs">VS</div>
+          <div class="bp-duel-side ${oWin ? 'win' : ''}">
+            <div class="bp-duel-name"><span class="dot" style="background:${COLORS[o?.colorIndex] || '#888'}"></span>${esc(o ? o.name : '?')}</div>
+            ${choiceHtml(pr.opponentId)}
+          </div>
+        </div>
+        <div class="bp-duel-score">${pr.wins[pr.playerId] || 0} : ${pr.wins[pr.opponentId] || 0}</div>
+        ${reveal ? `<div class="bp-result">${resultHtml}</div>` : `<div class="bp-timer">Válasszatok a telefonotokon: <b data-until="${pr.deadline}">6</b> mp</div>`}`;
+    } else if (pr.type === 'star') {
+      const who = st.players.find((p) => p.id === pr.playerId);
+      html = `<div class="bp-title">★ ${esc(who ? who.name : '?')} a csillagmezőn – ${pr.cost} érme${pr.discount ? ' (csillagkuponnal)' : ''}</div><div class="bp-timer">Választás a telefonon…</div>`;
+    }
+    if (!html) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+      return;
+    }
+    const wasHidden = el.classList.contains('hidden');
+    el.innerHTML = html;
+    el.classList.remove('hidden');
+    if (wasHidden && pr.type === 'star') sfx('beep');
+  }
+
+  window.addEventListener('resize', refreshCamera);
 
   /* ---------- phase renderers ---------- */
 
@@ -457,19 +716,31 @@
     showScreen('board');
     $('board-round').textContent = `${st.round} / ${st.roundsTotal}. kör`;
     $('board-code').textContent = st.code;
-    if (tileEls.size !== st.spaces.length) buildTiles(st.spaces);
-    renderStar(st.starIndex);
+    if (!boardBuilt || !st.board || tileEls.size !== st.board.tiles.length) {
+      buildBoard(st.board);
+    }
+    renderStar(st.starIndex, st.starCost);
     for (const p of st.players) {
       if (localPos[p.id] === undefined) localPos[p.id] = p.pos;
     }
     renderTokens();
 
+    const itemDefs = st.itemDefs || {};
     const cards = st.players
       .map((p) => {
         const active = st.currentPlayerId === p.id;
+        const itemsHtml = (p.items || [])
+          .map((id) => {
+            const def = itemDefs[id];
+            return `<span class="pitem-chip" title="${esc(def ? def.desc : '')}">${esc(def ? def.short || def.name : id)}</span>`;
+          })
+          .join('');
         return `<div class="pcard ${active ? 'active' : ''} ${p.connected ? '' : 'offline'}">
           <div class="pavatar" style="background:${COLORS[p.colorIndex] || '#888'}">${esc((p.name[0] || '?').toUpperCase())}</div>
-          <div class="pname">${esc(p.name)}</div>
+          <div class="pinfo">
+            <div class="pname">${esc(p.name)}</div>
+            ${itemsHtml ? `<div class="pitems">${itemsHtml}</div>` : ''}
+          </div>
           <div class="pstats">
             <span class="pstat-coins"><span class="coin-ico">É</span>${p.coins}</span>
             <span class="pstat-stars"><span class="star-ico">★</span>${p.stars}</span>
@@ -481,10 +752,19 @@
 
     const cur = st.players.find((p) => p.id === st.currentPlayerId);
     let turnHtml = '';
-    if (cur) {
+    if (st.step === 'duel' && st.prompt && st.prompt.type === 'duel') {
+      const p1 = st.players.find((x) => x.id === st.prompt.playerId);
+      const p2 = st.players.find((x) => x.id === st.prompt.opponentId);
+      turnHtml = `<span class="dot" style="background:#fb7185;width:18px;height:18px"></span> Párbaj: ${esc(p1 ? p1.name : '?')} vs ${esc(p2 ? p2.name : '?')}`;
+    } else if (cur) {
       const dot = `<span class="dot" style="background:${COLORS[cur.colorIndex] || '#888'};width:18px;height:18px"></span>`;
-      if (st.step === 'starPrompt') turnHtml = `${dot} ${esc(cur.name)} a csillagon gondolkodik…`;
-      else turnHtml = `${dot} ${esc(cur.name)} következik`;
+      let txt = 'következik';
+      if (st.step === 'branch') txt = 'irányt választ…';
+      else if (st.step === 'starPrompt') txt = 'a csillagon gondolkodik…';
+      else if (st.step === 'shopPrompt') txt = 'a boltban vásárol…';
+      else if (st.step === 'moving') txt = 'lép…';
+      else if (st.step === 'resolve') txt = 'köre…';
+      turnHtml = `${dot} ${esc(cur.name)} ${txt}`;
     }
     setHTML($('center-turn'), turnHtml);
 
@@ -493,12 +773,26 @@
     let diceHtml = '';
     if (lm) {
       const mover = st.players.find((p) => p.id === lm.playerId);
-      diceHtml = diceResultHtml(lm.dice, mover ? mover.name : '');
+      diceHtml = diceResultHtml(lm.dice, mover ? mover.name : '', lm.bonus);
     }
     if (!diceRolling) setHTML($('center-dice'), diceHtml);
 
     const lastLog = st.logs.length ? st.logs[st.logs.length - 1] : null;
     setHTML($('center-log'), lastLog ? `<span>${esc(lastLog.text)}</span>` : '');
+
+    let focusId = null;
+    if (st.prompt) {
+      if (st.prompt.type === 'branch') focusId = st.prompt.tile;
+      else if (st.prompt.playerId) {
+        const pp = st.players.find((x) => x.id === st.prompt.playerId);
+        focusId = pp ? (localPos[pp.id] ?? pp.pos) : null;
+      }
+    } else if (st.currentPlayerId) {
+      const cp = st.players.find((x) => x.id === st.currentPlayerId);
+      focusId = cp ? (localPos[cp.id] ?? cp.pos) : null;
+    }
+    if (focusId !== null && !camWalkPid) focusTile(focusId, 'settle');
+    renderBoardPrompt(st);
   }
 
   function renderResults(st) {
@@ -2145,6 +2439,20 @@
   function frame() {
     requestAnimationFrame(frame);
     if (!state) return;
+    if (state.phase === 'board') {
+      const bp = $('board-prompt');
+      if (bp && !bp.classList.contains('hidden')) {
+        const now = serverNow();
+        bp.querySelectorAll('[data-until]').forEach((el) => {
+          const until = Number(el.dataset.until);
+          if (!Number.isFinite(until)) return;
+          const left = Math.max(1, Math.ceil((until - now) / 1000));
+          const txt = String(left);
+          if (el.textContent !== txt) el.textContent = txt;
+        });
+      }
+      return;
+    }
     if (state.phase === 'minigame' && state.minigame) {
       const mg = state.minigame;
       const now = serverNow();

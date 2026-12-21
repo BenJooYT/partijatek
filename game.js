@@ -4,10 +4,15 @@ const crypto = require('crypto');
 const { MINIGAMES, MINIGAME_START } = require('./minigames');
 
 const MAX_PLAYERS = 8;
-const BOARD_LEN = 32;
 const STAR_COST = 20;
 const START_COINS = 10;
-const STAR_HOME = 12;
+const ITEM_MAX = 3;
+const DUEL_STAKE = 5;
+const DUEL_PICK_MS = 6000;
+const DUEL_REVEAL_MS = 2400;
+const DUEL_MAX_ROUNDS = 5;
+const BRANCH_PROMPT_MS = 9000;
+const SHOP_PROMPT_MS = 15000;
 const ROUND_OPTIONS = [5, 8, 10, 15];
 const INTRO_MS = 6400;
 const RESULTS_MS = 14000;
@@ -15,12 +20,102 @@ const STAR_PROMPT_MS = 12000;
 const DICE_ANIM_MS = 2400;
 const MOVE_STEP_MS = 140;
 
-const BOARD_SPACES = [
-  'start', 'blue', 'blue', 'red', 'chance', 'blue', 'blue', 'red',
-  'blue', 'chance', 'blue', 'red', 'blue', 'blue', 'red', 'chance',
-  'blue', 'blue', 'red', 'blue', 'chance', 'blue', 'red', 'blue',
-  'blue', 'chance', 'red', 'blue', 'blue', 'red', 'chance', 'blue',
+const ITEMS = {
+  boost: { id: 'boost', name: 'Szélfúvó', short: 'Szél', desc: '+2 lépés a következő dobásnál', price: 5, usable: true },
+  glove: { id: 'glove', name: 'Tolvajkesztyű', short: 'Kesztyű', desc: 'Ellopsz 3 érmét a leggazdagabb ellenféltől', price: 7, usable: true },
+  discount: { id: 'discount', name: 'Csillagkupon', short: 'Kupon', desc: 'A következő csillag csak 10 érme', price: 10, usable: false },
+};
+const ITEM_IDS = Object.keys(ITEMS);
+
+const BOARD_TILES = [
+  { x: 1, y: 7, type: 'start' },
+  { x: 2, y: 7, type: 'blue' },
+  { x: 3, y: 7, type: 'blue' },
+  { x: 4, y: 7, type: 'red' },
+  { x: 5, y: 7, type: 'chance' },
+  { x: 6, y: 7, type: 'blue' },
+  { x: 7, y: 7, type: 'shop' },
+  { x: 8, y: 7, type: 'blue' },
+  { x: 9, y: 7, type: 'blue' },
+  { x: 10, y: 7, type: 'red' },
+  { x: 11, y: 7, type: 'blue' },
+  { x: 12, y: 7, type: 'blue' },
+  { x: 13, y: 7, type: 'vs' },
+  { x: 13, y: 6, type: 'red' },
+  { x: 13, y: 5, type: 'blue' },
+  { x: 13, y: 4, type: 'chance' },
+  { x: 13, y: 3, type: 'blue' },
+  { x: 13, y: 2, type: 'lucky' },
+  { x: 13, y: 1, type: 'blue' },
+  { x: 12, y: 1, type: 'red' },
+  { x: 11, y: 1, type: 'badluck' },
+  { x: 10, y: 1, type: 'vs' },
+  { x: 9, y: 1, type: 'blue' },
+  { x: 8, y: 1, type: 'red' },
+  { x: 7, y: 1, type: 'blue' },
+  { x: 6, y: 1, type: 'chance' },
+  { x: 5, y: 1, type: 'blue' },
+  { x: 4, y: 1, type: 'blue' },
+  { x: 3, y: 1, type: 'lucky' },
+  { x: 2, y: 1, type: 'blue' },
+  { x: 1, y: 1, type: 'red' },
+  { x: 1, y: 2, type: 'blue' },
+  { x: 1, y: 3, type: 'blue' },
+  { x: 1, y: 4, type: 'red' },
+  { x: 1, y: 5, type: 'blue' },
+  { x: 1, y: 6, type: 'chance' },
+  { x: 9, y: 2, type: 'blue' },
+  { x: 8, y: 2, type: 'chance' },
+  { x: 7, y: 2, type: 'lucky' },
+  { x: 6, y: 2, type: 'badluck' },
+  { x: 5, y: 2, type: 'red' },
+  { x: 2, y: 3, type: 'blue' },
+  { x: 3, y: 3, type: 'chance' },
+  { x: 3, y: 4, type: 'lucky' },
+  { x: 3, y: 5, type: 'blue' },
+  { x: 2, y: 5, type: 'blue' },
+  { x: 9, y: 6, type: 'shop' },
+  { x: 10, y: 6, type: 'vs' },
+  { x: 11, y: 6, type: 'badluck' },
 ];
+
+const BOARD_LINKS = [
+  [0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8],
+  [8, 9], [8, 46], [9, 10], [46, 47], [47, 48], [48, 10],
+  [10, 11], [11, 12], [12, 13], [13, 14], [14, 15], [15, 16], [16, 17], [17, 18],
+  [18, 19], [19, 20], [20, 21], [21, 22],
+  [22, 23], [22, 36], [23, 24], [24, 25], [25, 26], [36, 37], [37, 38], [38, 39], [39, 40], [40, 26],
+  [26, 27], [27, 28], [28, 29], [29, 30], [30, 31], [31, 32],
+  [32, 33], [32, 41], [33, 34], [41, 42], [42, 43], [43, 44], [44, 45], [45, 34],
+  [34, 35], [35, 0],
+];
+
+const BRANCH_LABELS = {
+  8: { 9: 'Egyenes', 46: 'Kanyar felfelé' },
+  22: { 23: 'Egyenes', 36: 'Kanyar lefelé' },
+  32: { 33: 'Egyenes', 41: 'Kitérő jobbra' },
+};
+
+const BOARD_LEN = BOARD_TILES.length;
+const BOARD_SPACES = BOARD_TILES.map((t) => t.type);
+const BOARD_NEXT = BOARD_TILES.map(() => []);
+for (const [a, b] of BOARD_LINKS) BOARD_NEXT[a].push(b);
+
+const STAR_HOME = 24;
+
+function arrowBetween(a, b) {
+  const dx = Math.sign(b.x - a.x);
+  const dy = Math.sign(b.y - a.y);
+  if (dx === 0 && dy < 0) return '↑';
+  if (dx === 0 && dy > 0) return '↓';
+  if (dx < 0 && dy === 0) return '←';
+  if (dx > 0 && dy === 0) return '→';
+  if (dx > 0 && dy < 0) return '↗';
+  if (dx > 0 && dy > 0) return '↘';
+  if (dx < 0 && dy < 0) return '↖';
+  if (dx < 0 && dy > 0) return '↙';
+  return '•';
+}
 
 const CHANCE_CARDS = [
   { text: '+5 érme!', apply: (r, p) => { p.coins += 5; } },
@@ -107,6 +202,8 @@ class Room {
     this.turnIndex = -1;
     this.timeouts = [];
     this.intervals = [];
+    this.pendingMove = null;
+    this.promptSeq = 0;
   }
 
   getPlayer(id) {
@@ -155,6 +252,8 @@ class Room {
       round: this.round,
       serverNow: Date.now(),
       spaces: this.spaces,
+      board: { tiles: BOARD_TILES, links: BOARD_LINKS },
+      itemDefs: ITEMS,
       starIndex: this.starIndex,
       starCost: STAR_COST,
       maxPlayers: MAX_PLAYERS,
@@ -165,17 +264,40 @@ class Room {
         coins: p.coins,
         stars: p.stars,
         pos: p.pos,
+        items: [...(p.items || [])],
+        bonusSteps: p.bonusSteps || 0,
         connected: p.connected,
       })),
       currentPlayerId: this.currentPlayerId,
       logs: this.logs,
-      prompt: this.prompt,
+      prompt: this.publicPrompt(),
       lastMove: this.lastMove,
       minigame: this.publicMinigame,
       results: this.results,
       winnerId: this.winnerId,
       hostConnected: this.hostConnected,
     };
+  }
+
+  publicPrompt() {
+    const pr = this.prompt;
+    if (!pr) return null;
+    if (pr.type !== 'duel') return { ...pr };
+    const out = {
+      type: 'duel',
+      playerId: pr.playerId,
+      opponentId: pr.opponentId,
+      round: pr.round,
+      maxRounds: pr.maxRounds,
+      wins: { ...pr.wins },
+      phase: pr.phase,
+      deadline: pr.deadline,
+      hasPicked: { ...pr.hasPicked },
+      stake: pr.stake,
+      token: pr.token,
+    };
+    if (pr.phase === 'reveal' && pr.reveal) out.reveal = { ...pr.reveal, choices: { ...pr.reveal.choices } };
+    return out;
   }
 
   logPush(text) {
@@ -221,6 +343,8 @@ class Room {
       coins: START_COINS,
       stars: 0,
       pos: 0,
+      items: [],
+      bonusSteps: 0,
       connected: true,
       socketId,
       joinIndex: this.joinSeq++,
@@ -253,9 +377,24 @@ class Room {
     p.socketId = null;
     this.broadcast();
     if (this.phase === 'board') {
-      if (this.prompt && this.prompt.type === 'star' && this.prompt.playerId === playerId) {
+      const pr = this.prompt;
+      if (pr && pr.type === 'star' && pr.playerId === playerId) {
         this.later(() => this.handleStarChoice(playerId, false), 700);
+      } else if (pr && pr.type === 'shop' && pr.playerId === playerId) {
+        this.later(() => this.handleShopSkip(playerId), 700);
+      } else if (pr && pr.type === 'branch' && pr.playerId === playerId) {
+        const opt = pr.options && pr.options[0];
+        if (opt) this.handleBranchChoice(playerId, opt.tile);
+      } else if (pr && pr.type === 'duel' && (pr.playerId === playerId || pr.opponentId === playerId)) {
+        const otherId = pr.playerId === playerId ? pr.opponentId : pr.playerId;
+        if (pr.phase === 'choosing') {
+          pr.wins[otherId] = Math.max(2, pr.wins[otherId] || 0);
+          this.finishDuel();
+        } else {
+          pr.forfeitId = playerId;
+        }
       } else if (this.step === 'awaitRoll' && this.currentPlayerId === playerId) {
+        p.bonusSteps = 0;
         this.logPush(`${p.name} kiesett – a köre kimarad.`);
         this.step = 'resolve';
         this.broadcast();
@@ -281,6 +420,8 @@ class Room {
       p.coins = START_COINS;
       p.stars = 0;
       p.pos = 0;
+      p.items = [];
+      p.bonusSteps = 0;
     }
     this.round = 0;
     this.starIndex = STAR_HOME;
@@ -288,6 +429,7 @@ class Room {
     this.results = null;
     this.winnerId = null;
     this.prompt = null;
+    this.pendingMove = null;
     this.lastMove = null;
     this.publicMinigame = null;
     this.mgBag = null;
@@ -317,6 +459,7 @@ class Room {
     this.step = 'awaitRoll';
     this.currentPlayerId = null;
     this.prompt = null;
+    this.pendingMove = null;
     this.lastMove = null;
     this.publicMinigame = null;
     this.results = null;
@@ -337,10 +480,31 @@ class Room {
       if (p && p.connected) {
         this.currentPlayerId = p.id;
         this.step = 'awaitRoll';
+        this.prompt = null;
+        this.pendingMove = null;
+        this.lastMove = null;
+        p.bonusSteps = 0;
         this.broadcast();
         return;
       }
     }
+  }
+
+  walkSegments(startPos, remaining) {
+    const path = [startPos];
+    let cur = startPos;
+    let rem = remaining;
+    while (rem > 0) {
+      const nxt = BOARD_NEXT[cur];
+      if (!nxt || !nxt.length) break;
+      if (nxt.length > 1) {
+        return { path, junction: cur, options: nxt, remaining: rem };
+      }
+      cur = nxt[0];
+      path.push(cur);
+      rem -= 1;
+    }
+    return { path, junction: null, options: [], remaining: 0 };
   }
 
   roll(playerId) {
@@ -348,14 +512,117 @@ class Room {
     const p = this.getPlayer(playerId);
     if (!p || !p.connected) return;
     const dice = 1 + Math.floor(Math.random() * 10);
-    const from = p.pos;
-    p.pos = (p.pos + dice) % BOARD_LEN;
+    const bonus = p.bonusSteps || 0;
+    p.bonusSteps = 0;
+    this.lastMove = null;
+    this.prompt = null;
+    this.pendingMove = {
+      playerId,
+      dice,
+      bonus,
+      from: p.pos,
+      pos: p.pos,
+      remaining: dice + bonus,
+      path: [p.pos],
+    };
+    this.continueMove();
+  }
+
+  continueMove() {
+    const pm = this.pendingMove;
+    if (!pm) return;
+    const p = this.getPlayer(pm.playerId);
+    if (!p) {
+      this.pendingMove = null;
+      this.nextTurn();
+      return;
+    }
+    const seg = this.walkSegments(pm.pos, pm.remaining);
+    for (let i = 1; i < seg.path.length; i++) pm.path.push(seg.path[i]);
+    pm.pos = seg.path[seg.path.length - 1];
+    pm.remaining = seg.remaining;
+    if (seg.junction !== null) {
+      if (!p.connected) {
+        const first = seg.options[0];
+        pm.pos = first;
+        pm.path.push(first);
+        pm.remaining -= 1;
+        this.continueMove();
+        return;
+      }
+      const token = ++this.promptSeq;
+      const labels = BRANCH_LABELS[seg.junction] || {};
+      const options = seg.options.map((tile) => ({
+        tile,
+        label: labels[tile] || 'Tovább',
+        arrow: arrowBetween(BOARD_TILES[seg.junction], BOARD_TILES[tile]),
+      }));
+      this.step = 'branch';
+      this.prompt = {
+        type: 'branch',
+        playerId: pm.playerId,
+        tile: seg.junction,
+        options,
+        dice: pm.dice,
+        bonus: pm.bonus,
+        endsAt: Date.now() + BRANCH_PROMPT_MS,
+        token,
+      };
+      this.broadcast();
+      this.later(() => {
+        if (this.phase !== 'board' || this.step !== 'branch' || !this.prompt || this.prompt.type !== 'branch' || this.prompt.token !== token) return;
+        this.handleBranchChoice(pm.playerId, options[0].tile);
+      }, BRANCH_PROMPT_MS);
+      return;
+    }
+    p.pos = pm.pos;
     this.moveSeq += 1;
-    this.lastMove = { seq: this.moveSeq, playerId, dice, from, to: p.pos };
-    this.logPush(`${p.name} dobott ${dice}-t.`);
+    const stepsMoved = pm.path.length - 1;
+    this.lastMove = {
+      seq: this.moveSeq,
+      playerId: pm.playerId,
+      dice: pm.dice,
+      bonus: pm.bonus,
+      steps: stepsMoved,
+      from: pm.from,
+      to: p.pos,
+      path: pm.path.slice(),
+    };
+    this.pendingMove = null;
+    this.prompt = null;
+    this.logPush(`${p.name} dobott ${pm.dice}-t${pm.bonus ? ` (+${pm.bonus} bónusz)` : ''}.`);
     this.step = 'moving';
     this.broadcast();
-    this.later(() => this.resolveLanding(playerId), DICE_ANIM_MS + 150 + dice * MOVE_STEP_MS + 300);
+    this.later(
+      () => this.resolveLanding(pm.playerId),
+      DICE_ANIM_MS + 150 + stepsMoved * MOVE_STEP_MS + 300
+    );
+  }
+
+  handleBranchChoice(playerId, tileId) {
+    if (this.phase !== 'board' || this.step !== 'branch' || !this.prompt || this.prompt.type !== 'branch') return;
+    if (this.prompt.playerId !== playerId) return;
+    const pm = this.pendingMove;
+    if (!pm || pm.playerId !== playerId) return;
+    const opt = this.prompt.options.find((o) => o.tile === Number(tileId));
+    if (!opt) return;
+    this.prompt = null;
+    pm.pos = opt.tile;
+    pm.path.push(opt.tile);
+    pm.remaining -= 1;
+    this.continueMove();
+  }
+
+  starCostFor(p) {
+    return (p.items || []).includes('discount') ? Math.floor(STAR_COST / 2) : STAR_COST;
+  }
+
+  removeItem(p, itemId) {
+    if (!p.items) return false;
+    const idx = p.items.indexOf(itemId);
+    if (idx < 0) return false;
+    p.items.splice(idx, 1);
+    return true;
   }
 
   resolveLanding(playerId) {
@@ -366,18 +633,19 @@ class Room {
       return;
     }
     if (p.pos === this.starIndex) {
-      if (p.coins >= STAR_COST) {
+      const cost = this.starCostFor(p);
+      if (p.coins >= cost) {
         this.step = 'starPrompt';
-        this.prompt = { type: 'star', playerId, cost: STAR_COST };
+        this.prompt = { type: 'star', playerId, cost, discount: cost < STAR_COST };
         this.broadcast();
         this.later(() => this.handleStarChoice(playerId, false), STAR_PROMPT_MS);
         return;
       }
-      this.logPush(`${p.name} a csillagmezőn áll, de kevés az érméje (${STAR_COST} érme kell).`);
+      this.logPush(`${p.name} a csillagmezőn áll, de kevés az érméje (${cost} érme kell).`);
       this.afterResolve(3000);
       return;
     }
-    const type = this.spaces[p.pos];
+    const type = BOARD_TILES[p.pos].type;
     if (type === 'blue' || type === 'start') {
       p.coins += 3;
       this.logPush(`${p.name} +3 érmét kapott.`);
@@ -391,6 +659,27 @@ class Room {
       card.apply(this, p);
       this.logPush(`${p.name} szerencsekártyája: ${card.text}`);
       this.afterResolve(4200);
+    } else if (type === 'lucky') {
+      p.coins += 4;
+      if (!p.items) p.items = [];
+      if (p.items.length < ITEM_MAX) {
+        const itemId = ITEM_IDS[Math.floor(Math.random() * ITEM_IDS.length)];
+        p.items.push(itemId);
+        this.logPush(`${p.name} szerencsés mező: +4 érme és ${ITEMS[itemId].name}!`);
+      } else {
+        this.logPush(`${p.name} szerencsés mező: +4 érme (a tarsoly tele van).`);
+      }
+      this.afterResolve(3600);
+    } else if (type === 'badluck') {
+      const loss = Math.min(4, p.coins);
+      p.coins -= loss;
+      if (loss > 0) this.logPush(`${p.name} balszerencse mező: -${loss} érme.`);
+      else this.logPush(`${p.name} balszerencse mezőn állt, de nem volt mit veszítenie.`);
+      this.afterResolve(3000);
+    } else if (type === 'shop') {
+      this.startShop(p);
+    } else if (type === 'vs') {
+      this.startDuel(p);
     } else {
       this.afterResolve(2000);
     }
@@ -411,14 +700,20 @@ class Room {
     if (this.prompt.playerId !== playerId) return;
     const p = this.getPlayer(playerId);
     if (!p) return;
+    const cost = this.prompt.cost;
+    const usedDiscount = !!this.prompt.discount;
     this.prompt = null;
-    if (buy && p.connected && p.coins >= STAR_COST) {
-      p.coins -= STAR_COST;
+    if (buy && p.connected && p.coins >= cost) {
+      p.coins -= cost;
+      if (usedDiscount) this.removeItem(p, 'discount');
       p.stars += 1;
-      this.logPush(`${p.name} megvette a csillagot! (+1 csillag)`);
-      const options = this.spaces
-        .map((t, i) => (t === 'blue' && i !== p.pos && i !== this.starIndex ? i : -1))
+      this.logPush(`${p.name} megvette a csillagot! (+1 csillag)${usedDiscount ? ' – csillagkuponnal' : ''}`);
+      let options = BOARD_TILES
+        .map((t, i) => (t.type === 'blue' && i !== this.starIndex && !this.players.some((pl) => pl.pos === i) ? i : -1))
         .filter((i) => i >= 0);
+      if (!options.length) {
+        options = BOARD_TILES.map((t, i) => (t.type === 'blue' && i !== this.starIndex ? i : -1)).filter((i) => i >= 0);
+      }
       if (options.length) {
         this.starIndex = options[Math.floor(Math.random() * options.length)];
       }
@@ -426,6 +721,224 @@ class Room {
       this.logPush(`${p.name} nem vette meg a csillagot.`);
     }
     this.afterResolve(3400);
+  }
+
+  startShop(p) {
+    const token = ++this.promptSeq;
+    this.step = 'shopPrompt';
+    this.prompt = {
+      type: 'shop',
+      playerId: p.id,
+      offers: ITEM_IDS.map((id) => ({ ...ITEMS[id] })),
+      endsAt: Date.now() + SHOP_PROMPT_MS,
+      full: (p.items || []).length >= ITEM_MAX,
+      token,
+    };
+    this.broadcast();
+    this.later(() => {
+      if (this.phase !== 'board' || this.step !== 'shopPrompt' || !this.prompt || this.prompt.type !== 'shop' || this.prompt.token !== token) return;
+      this.handleShopSkip(p.id);
+    }, SHOP_PROMPT_MS);
+  }
+
+  handleShopBuy(playerId, itemId) {
+    if (this.phase !== 'board' || this.step !== 'shopPrompt' || !this.prompt || this.prompt.type !== 'shop') return;
+    if (this.prompt.playerId !== playerId) return;
+    const p = this.getPlayer(playerId);
+    if (!p || !p.connected) return;
+    const offer = this.prompt.offers.find((o) => o.id === itemId);
+    if (!offer) return;
+    if ((p.items || []).length >= ITEM_MAX) return;
+    if (p.coins < offer.price) return;
+    p.coins -= offer.price;
+    p.items.push(offer.id);
+    this.prompt = null;
+    this.logPush(`${p.name} vásárolt a boltban: ${offer.name} (−${offer.price} érme).`);
+    this.afterResolve(3000);
+  }
+
+  handleShopSkip(playerId) {
+    if (this.phase !== 'board' || this.step !== 'shopPrompt' || !this.prompt || this.prompt.type !== 'shop') return;
+    if (this.prompt.playerId !== playerId) return;
+    const p = this.getPlayer(playerId);
+    this.prompt = null;
+    this.logPush(`${p ? p.name : '?'} továbbállt a boltból.`);
+    this.afterResolve(1800);
+  }
+
+  startDuel(p) {
+    const connectedOpponents = this.players.filter((o) => o.id !== p.id && o.connected);
+    const pool = connectedOpponents.length ? connectedOpponents : this.players.filter((o) => o.id !== p.id);
+    if (!pool.length) {
+      this.logPush(`${p.name} párbajmezőre ért, de nincs ellenfél.`);
+      this.afterResolve(2400);
+      return;
+    }
+    const opp = pool[Math.floor(Math.random() * pool.length)];
+    const token = ++this.promptSeq;
+    this.step = 'duel';
+    this.prompt = {
+      type: 'duel',
+      playerId: p.id,
+      opponentId: opp.id,
+      round: 1,
+      maxRounds: DUEL_MAX_ROUNDS,
+      wins: { [p.id]: 0, [opp.id]: 0 },
+      phase: 'choosing',
+      deadline: Date.now() + DUEL_PICK_MS,
+      hasPicked: { [p.id]: false, [opp.id]: false },
+      picks: {},
+      stake: DUEL_STAKE,
+      token,
+    };
+    this.logPush(`Párbaj! ${p.name} kihívta ${opp.name}-t (Kő-Papír-Olló, ${DUEL_STAKE} érme a tét).`);
+    this.broadcast();
+    this.scheduleDuelTimeout(token, 1);
+  }
+
+  scheduleDuelTimeout(token, roundNum) {
+    this.later(() => {
+      const pr = this.prompt;
+      if (this.phase !== 'board' || this.step !== 'duel' || !pr || pr.type !== 'duel' || pr.token !== token || pr.round !== roundNum || pr.phase !== 'choosing') return;
+      this.revealDuelRound();
+    }, DUEL_PICK_MS);
+  }
+
+  handleDuelChoice(playerId, choice) {
+    const pr = this.prompt;
+    if (this.phase !== 'board' || this.step !== 'duel' || !pr || pr.type !== 'duel' || pr.phase !== 'choosing') return;
+    if (playerId !== pr.playerId && playerId !== pr.opponentId) return;
+    if (pr.picks[playerId]) return;
+    const p = this.getPlayer(playerId);
+    if (!p || !p.connected) return;
+    if (!['rock', 'paper', 'scissors'].includes(choice)) return;
+    pr.picks[playerId] = choice;
+    pr.hasPicked[playerId] = true;
+    if (pr.picks[pr.playerId] && pr.picks[pr.opponentId]) {
+      this.revealDuelRound();
+      return;
+    }
+    this.broadcast();
+  }
+
+  revealDuelRound() {
+    const pr = this.prompt;
+    if (this.phase !== 'board' || this.step !== 'duel' || !pr || pr.type !== 'duel' || pr.phase !== 'choosing') return;
+    const a = pr.picks[pr.playerId] || null;
+    const b = pr.picks[pr.opponentId] || null;
+    let winner = 'tie';
+    if (a || b) {
+      if (!a) winner = 'opponent';
+      else if (!b) winner = 'player';
+      else if (a === b) winner = 'tie';
+      else if (
+        (a === 'rock' && b === 'scissors') ||
+        (a === 'paper' && b === 'rock') ||
+        (a === 'scissors' && b === 'paper')
+      ) {
+        winner = 'player';
+      } else {
+        winner = 'opponent';
+      }
+    }
+    if (winner === 'player') pr.wins[pr.playerId] += 1;
+    else if (winner === 'opponent') pr.wins[pr.opponentId] += 1;
+    pr.reveal = {
+      round: pr.round,
+      choices: { [pr.playerId]: a, [pr.opponentId]: b },
+      winner,
+    };
+    pr.phase = 'reveal';
+    this.broadcast();
+    const token = pr.token;
+    const roundNum = pr.round;
+    this.later(() => {
+      const q = this.prompt;
+      if (this.phase !== 'board' || this.step !== 'duel' || !q || q.type !== 'duel' || q.token !== token || q.round !== roundNum || q.phase !== 'reveal') return;
+      if (q.forfeitId) {
+        const otherId = q.playerId === q.forfeitId ? q.opponentId : q.playerId;
+        q.wins[otherId] = Math.max(2, q.wins[otherId] || 0);
+        this.finishDuel();
+        return;
+      }
+      if (q.wins[q.playerId] >= 2 || q.wins[q.opponentId] >= 2 || q.round >= q.maxRounds) {
+        this.finishDuel();
+        return;
+      }
+      q.round += 1;
+      q.phase = 'choosing';
+      q.picks = {};
+      q.hasPicked = { [q.playerId]: false, [q.opponentId]: false };
+      q.deadline = Date.now() + DUEL_PICK_MS;
+      delete q.reveal;
+      this.broadcast();
+      this.scheduleDuelTimeout(token, q.round);
+    }, DUEL_REVEAL_MS);
+  }
+
+  finishDuel() {
+    const pr = this.prompt;
+    if (!pr || pr.type !== 'duel') return;
+    const p = this.getPlayer(pr.playerId);
+    const o = this.getPlayer(pr.opponentId);
+    this.prompt = null;
+    if (!p || !o) {
+      this.afterResolve(2200);
+      return;
+    }
+    const pw = pr.wins[p.id] || 0;
+    const ow = pr.wins[o.id] || 0;
+    let w = null;
+    let l = null;
+    if (pw > ow) {
+      w = p;
+      l = o;
+    } else if (ow > pw) {
+      w = o;
+      l = p;
+    }
+    if (w && l) {
+      const take = Math.min(pr.stake, Math.max(0, l.coins));
+      l.coins -= take;
+      w.coins += take;
+      const sw = pr.wins[w.id] || 0;
+      const sl = pr.wins[l.id] || 0;
+      this.logPush(`Párbaj: ${w.name} nyert ${sw}:${sl}-ra ${l.name} ellen${take > 0 ? ` és elvett ${take} érmét` : ''}!`);
+    } else {
+      this.logPush('Párbaj: döntetlen, nincs éremcsere.');
+    }
+    this.afterResolve(3200);
+  }
+
+  handleUseItem(playerId, itemId) {
+    if (this.phase !== 'board' || this.step !== 'awaitRoll' || this.currentPlayerId !== playerId) return;
+    const p = this.getPlayer(playerId);
+    if (!p || !p.connected) return;
+    const def = ITEMS[itemId];
+    if (!def || !def.usable) return;
+    if (!p.items || !p.items.includes(itemId)) return;
+    if (itemId === 'boost') {
+      this.removeItem(p, 'boost');
+      p.bonusSteps = (p.bonusSteps || 0) + 2;
+      this.logPush(`${p.name} használta: ${def.name} (+2 lépés a dobáshoz).`);
+      this.broadcast();
+    } else if (itemId === 'glove') {
+      const others = this.players.filter((o) => o.id !== p.id && o.coins > 0);
+      if (!others.length) {
+        this.logPush(`${p.name} használná a ${def.name}-t, de senkinél nincs érme.`);
+        this.broadcast();
+        return;
+      }
+      const maxCoins = Math.max(...others.map((o) => o.coins));
+      const rich = others.filter((o) => o.coins === maxCoins);
+      const target = rich[Math.floor(Math.random() * rich.length)];
+      const take = Math.min(3, target.coins);
+      target.coins -= take;
+      p.coins += take;
+      this.removeItem(p, 'glove');
+      this.logPush(`${p.name} használta: ${def.name} – ${take} érmét lopott ${target.name}-től.`);
+      this.broadcast();
+    }
   }
 
   pickMinigame() {
@@ -444,6 +957,7 @@ class Room {
     this.clearTimers();
     this.currentPlayerId = null;
     this.prompt = null;
+    this.pendingMove = null;
     this.phase = 'minigame';
     this.step = 'intro';
     const type = this.pickMinigame();
@@ -523,6 +1037,7 @@ class Room {
     this.results = null;
     this.publicMinigame = null;
     this.prompt = null;
+    this.pendingMove = null;
     const ranked = this.rankPlayers();
     this.winnerId = ranked.length ? ranked[0].id : null;
     this.broadcast();
@@ -536,6 +1051,8 @@ class Room {
       p.coins = START_COINS;
       p.stars = 0;
       p.pos = 0;
+      p.items = [];
+      p.bonusSteps = 0;
     }
     this.phase = 'lobby';
     this.step = null;
@@ -544,6 +1061,7 @@ class Room {
     this.winnerId = null;
     this.publicMinigame = null;
     this.prompt = null;
+    this.pendingMove = null;
     this.lastMove = null;
     this.currentPlayerId = null;
     this.starIndex = STAR_HOME;
@@ -571,6 +1089,10 @@ module.exports = {
   MAX_PLAYERS,
   ROUND_OPTIONS,
   BOARD_SPACES,
+  BOARD_TILES,
+  BOARD_LINKS,
+  BOARD_NEXT,
+  ITEMS,
   STAR_COST,
   START_COINS,
 };

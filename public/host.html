@@ -51,17 +51,19 @@
       <div class="board-head-right">Szobakód: <b id="board-code"></b></div>
     </header>
     <div class="board-layout">
-      <div id="board-wrap">
-        <div id="board">
+      <div id="board-viewport" class="board-viewport">
+        <div id="board-world" class="board-world">
+          <svg id="board-paths" class="board-paths" xmlns="http://www.w3.org/2000/svg"></svg>
           <div id="board-tiles"></div>
           <div id="board-tokens"></div>
-          <div id="board-center" class="board-center">
-            <div class="center-title">PartiMánia</div>
-            <div id="center-turn" class="center-turn"></div>
-            <div id="center-dice" class="center-dice"></div>
-            <div id="center-log" class="center-log"></div>
-            <div class="center-star">Csillag: <b id="star-hint"></b></div>
-          </div>
+        </div>
+        <div id="board-legend" class="board-legend"></div>
+        <div id="board-prompt" class="board-prompt hidden"></div>
+        <div id="board-hud" class="board-hud">
+          <div id="center-turn" class="center-turn"></div>
+          <div id="center-dice" class="center-dice"></div>
+          <div id="center-log" class="center-log"></div>
+          <div class="center-star">Csillag: <b id="star-hint"></b></div>
         </div>
       </div>
       <aside id="player-cards" class="player-cards"></aside>
