@@ -24,17 +24,39 @@ const CA_VERSION = 3;
 const LEAF_DAYS = 397;
 let certBundle = null;
 
+function localIpScore(ip, iface) {
+  const parts = String(ip).split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return -1;
+  if (parts[0] === 169 && parts[1] === 254) return -1;
+  let score = 0;
+  if (parts[0] === 192 && parts[1] === 168) score += 100;
+  else if (parts[0] === 10) score += 70;
+  else if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) score += 60;
+  else if (parts[0] === 127) score -= 100;
+  else score += 10;
+  const name = String(iface || '').toLowerCase();
+  if (/^(wl|wlan|wifi|wi-fi|en|eth|eno|ens|enp)/.test(name)) score += 25;
+  if (/^(rmnet|r_rmnet|ccmni|pdp|wwan|usb|rndis)/.test(name)) score -= 35;
+  if (/(docker|veth|br-|virbr|vmnet|vboxnet|tun|tap|wg|tailscale|utun|zt|ppp|dummy|awdl|llw|bridge)/.test(name)) score -= 50;
+  return score;
+}
+
 function getLocalIPs() {
-  const out = [];
+  const candidates = [];
+  const fallback = [];
   const ifs = os.networkInterfaces();
   for (const name of Object.keys(ifs)) {
     for (const info of ifs[name] || []) {
       if ((info.family === 'IPv4' || info.family === 4) && !info.internal) {
-        out.push(info.address);
+        fallback.push(info.address);
+        const score = localIpScore(info.address, name);
+        if (score >= 0) candidates.push({ ip: info.address, score });
       }
     }
   }
-  return [...new Set(out)];
+  candidates.sort((a, b) => b.score - a.score);
+  const out = [...new Set(candidates.map((c) => c.ip))];
+  return out.length ? out : [...new Set(fallback)];
 }
 
 function isIP(s) {
@@ -855,9 +877,11 @@ async function main() {
       console.log(`  Telefonok:        ${playUrl}`);
     } else {
       console.log(`  TV (házigazda):   https://${first}:${PORT}/`);
-      ips.forEach((ip) => {
-        console.log(`  Telefonok:        https://${ip}:${PORT}/play`);
-      });
+      console.log(`  Telefonok:        https://${first}:${PORT}/play`);
+      const others = ips.slice(1);
+      if (others.length) {
+        console.log(`  Egyéb címek:      ${others.map((ip) => `https://${ip}:${PORT}/play`).join('  ')}`);
+      }
     }
     if (certBundle.custom) {
       const subj = certBundle.leaf.subject.replace(/\n/g, ' / ');
