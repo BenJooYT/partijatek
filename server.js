@@ -14,6 +14,7 @@ const { runStartupUpdate } = require('./updater');
 const pkg = require('./package.json');
 
 const PORT = Number(process.env.PORT) || 3000;
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
 const TRUST_PORT =
   process.env.TRUST_PORT === '0' ? 0 : Number(process.env.TRUST_PORT) || (PORT < 65535 ? PORT + 1 : 0);
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -155,6 +156,27 @@ function leafIsUsable(certPem, caCertPem, minDays) {
   return new Date(leaf.validTo).getTime() > now + minDays * 24 * 60 * 60 * 1000;
 }
 
+function loadCustomCert() {
+  const certPath = process.env.TLS_CERT || path.join(CERT_DIR, 'custom-cert.pem');
+  const keyPath = process.env.TLS_KEY || path.join(CERT_DIR, 'custom-key.pem');
+  if (!fs.existsSync(certPath) || !fs.existsSync(keyPath)) return null;
+  const cert = fs.readFileSync(certPath, 'utf8');
+  const key = fs.readFileSync(keyPath, 'utf8');
+  const leaf = parseCert(cert);
+  if (!leaf) throw new Error(`Érvénytelen egyéni tanúsítvány: ${certPath}`);
+  let privateKey;
+  try {
+    privateKey = crypto.createPrivateKey(key);
+  } catch (err) {
+    throw new Error(`Érvénytelen egyéni kulcs (${keyPath}): ${err.message}`);
+  }
+  if (!leaf.checkPrivateKey(privateKey)) {
+    throw new Error('Az egyéni tanúsítvány és a kulcs nem tartozik össze.');
+  }
+  const daysLeft = Math.floor((new Date(leaf.validTo).getTime() - Date.now()) / 86400000);
+  return { cert, key, caCert: '', caFingerprint: '', custom: true, leaf, daysLeft };
+}
+
 function loadOrCreateCert(ips) {
   const sans = buildSans(ips);
   fs.mkdirSync(CERT_DIR, { recursive: true });
@@ -232,6 +254,11 @@ function loadOrCreateCert(ips) {
 }
 
 function sendCaCert(req, res) {
+  if (!certBundle.caCert) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Ez a szerver megbízható tanúsítványt használ, nincs szükség helyi CA telepítésére.');
+    return;
+  }
   const body = Buffer.from(certBundle.caCert, 'utf8');
   res.writeHead(200, {
     'Content-Type': 'application/x-x509-ca-cert',
@@ -317,7 +344,7 @@ function sendIosProfile(req, res) {
 
 function trustPageHtml(host, caFingerprint) {
   const safeHost = isIP(host) || /^[a-z0-9.-]+$/i.test(host) ? host : ips[0] || 'localhost';
-  const playUrl = `https://${safeHost}:${PORT}/play`;
+  const playUrl = `${PUBLIC_URL || `https://${safeHost}:${PORT}`}/play`;
   const escHtml = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   return `<!DOCTYPE html>
@@ -430,6 +457,11 @@ function trustPageHtml(host, caFingerprint) {
 }
 
 function sendTrustPage(req, res) {
+  if (!certBundle.caCert) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Ez a szerver megbízható tanúsítványt használ, nincs szükség helyi CA telepítésére.');
+    return;
+  }
   const hostHeader = String(req.headers.host || '').replace(/:\d+$/, '');
   const html = trustPageHtml(hostHeader, certBundle.caFingerprint);
   const body = Buffer.from(html, 'utf8');
@@ -487,6 +519,8 @@ const PUBLIC_FILES = {
   '/sfx.js': ['sfx.js', 'application/javascript; charset=utf-8'],
   '/board-scene.js': ['board-scene.js', 'application/javascript; charset=utf-8'],
   '/board-scene.css': ['board-scene.css', 'text/css; charset=utf-8'],
+  '/mg-scenes.js': ['mg-scenes.js', 'application/javascript; charset=utf-8'],
+  '/mg-scenes.css': ['mg-scenes.css', 'text/css; charset=utf-8'],
   '/player.css': ['player.css', 'text/css; charset=utf-8'],
   '/player.js': ['player.js', 'application/javascript; charset=utf-8'],
   '/fullscreen.js': ['fullscreen.js', 'application/javascript; charset=utf-8'],
@@ -583,11 +617,16 @@ function handleRequest(req, res) {
 }
 
 const ips = getLocalIPs();
-const playUrl = ips[0] ? `https://${ips[0]}:${PORT}/play` : '';
-const trustUrl = ips[0] && TRUST_PORT && TRUST_PORT !== PORT ? `http://${ips[0]}:${TRUST_PORT}/trust` : '';
-certBundle = loadOrCreateCert(ips);
+const customCert = loadCustomCert();
+certBundle = customCert || loadOrCreateCert(ips);
+const playUrl = PUBLIC_URL ? `${PUBLIC_URL}/play` : ips[0] ? `https://${ips[0]}:${PORT}/play` : '';
+let trustUrl = '';
+if (!certBundle.custom) {
+  if (ips[0] && TRUST_PORT && TRUST_PORT !== PORT) trustUrl = `http://${ips[0]}:${TRUST_PORT}/trust`;
+  else if (PUBLIC_URL) trustUrl = `${PUBLIC_URL}/trust`;
+}
 const server = https.createServer({ cert: certBundle.cert, key: certBundle.key }, handleRequest);
-const trustServer = TRUST_PORT && TRUST_PORT !== PORT ? http.createServer(handleTrustRequest) : null;
+const trustServer = !certBundle.custom && TRUST_PORT && TRUST_PORT !== PORT ? http.createServer(handleTrustRequest) : null;
 const ioOptions = {
   serveClient: true,
   maxHttpBufferSize: 100000,
@@ -811,10 +850,21 @@ async function main() {
     console.log('');
     console.log(`  PartiMánia szerver fut! (v${pkg.version})`);
     console.log('  -------------------------------');
-    console.log(`  TV (házigazda):   https://${first}:${PORT}/`);
-    ips.forEach((ip) => {
-      console.log(`  Telefonok:        https://${ip}:${PORT}/play`);
-    });
+    if (PUBLIC_URL) {
+      console.log(`  TV (házigazda):   ${PUBLIC_URL}/`);
+      console.log(`  Telefonok:        ${playUrl}`);
+    } else {
+      console.log(`  TV (házigazda):   https://${first}:${PORT}/`);
+      ips.forEach((ip) => {
+        console.log(`  Telefonok:        https://${ip}:${PORT}/play`);
+      });
+    }
+    if (certBundle.custom) {
+      const subj = certBundle.leaf.subject.replace(/\n/g, ' / ');
+      const exp = new Date(certBundle.leaf.validTo).toISOString().slice(0, 10);
+      console.log('  -------------------------------');
+      console.log(`  Tanúsítvány: egyéni (${subj}), érvényes: ${exp} (${certBundle.daysLeft} nap)`);
+    }
     if (trustUrl) {
       console.log('  -------------------------------');
       console.log(`  Tanúsítvány (első alkalom, egyszeri): ${trustUrl}`);

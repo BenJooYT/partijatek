@@ -1119,6 +1119,11 @@
       mgKey = null;
       resetMgEvents();
     }
+    const sceneEl = $('mg-scene');
+    if (sceneEl) {
+      sceneEl.innerHTML = '';
+      sceneEl.dataset.scene = '';
+    }
     $('mg-intro').classList.add('hidden');
   }
 
@@ -1375,8 +1380,6 @@
       maxLives: 3,
     };
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#070c22';
-    ctx.fillRect(0, 0, W, H);
 
     const players = st.players;
     const n = Math.max(1, players.length);
@@ -1665,8 +1668,7 @@
     const headerH = 62;
     const laneTop = headerH;
     const laneH = H - laneTop;
-    ctx.fillStyle = '#070c22';
-    ctx.fillRect(0, 0, W, H);
+    ctx.clearRect(0, 0, W, H);
     const snap = tiltSnap;
     const ageMs = snap ? performance.now() - snap.recvPerf : 0;
     const ageSec = Math.max(0, Math.min(0.25, ageMs / 1000));
@@ -1783,7 +1785,14 @@
     arenaCleanup.push(() => window.removeEventListener('resize', resize));
     arena = {
       tick(now) {
-        setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
+        if (Number.isFinite(mg.duration)) {
+          setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
+        } else {
+          const tt = $('mg-timer-text');
+          if (tt) tt.textContent = 'Utolsó állva marad';
+          const tf = $('mg-timer-fill');
+          if (tf) tf.style.width = '100%';
+        }
         drawFn(now, ctx, canvas);
       },
     };
@@ -1810,8 +1819,6 @@
     const H = canvas.clientHeight;
     if (!W || !H) return;
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#070c22';
-    ctx.fillRect(0, 0, W, H);
     const snap = tiltSnap;
     const c = mg.constants || { ballR: 0.085, ringStart: 1 };
     const cx = W / 2;
@@ -1883,8 +1890,6 @@
     const H = canvas.clientHeight;
     if (!W || !H) return;
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#070c22';
-    ctx.fillRect(0, 0, W, H);
     const snap = tiltSnap;
     const players = st.players;
     const GRID = mg.grid || 5;
@@ -2001,8 +2006,6 @@
     const H = canvas.clientHeight;
     if (!W || !H) return;
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#070c22';
-    ctx.fillRect(0, 0, W, H);
     const snap = tiltSnap;
     const c = mg.constants || { arenaR: 0.9, escapeNeed: 3 };
     const cx = W / 2;
@@ -2105,8 +2108,6 @@
     const H = canvas.clientHeight;
     if (!W || !H) return;
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#070c22';
-    ctx.fillRect(0, 0, W, H);
     const snap = tiltSnap;
     const players = st.players;
     const n = Math.max(1, players.length);
@@ -2370,8 +2371,6 @@
     const H = canvas.clientHeight;
     if (!W || !H) return;
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#070c22';
-    ctx.fillRect(0, 0, W, H);
     const players = st.players;
     const n = Math.max(1, players.length);
     const cx = W / 2;
@@ -2797,6 +2796,8 @@
 
   function renderMinigame(st) {
     const mg = st.minigame;
+    const sceneEl = $('mg-scene');
+    if (sceneEl && window.PMScenes) window.PMScenes.mount(sceneEl, mg.type);
     const fmt = mg.format && mg.format !== 'ffa' ? ` · ${mg.formatLabel || (mg.format === 'team' ? 'Csapat vs csapat' : '1 mindenki ellen')}` : '';
     $('mg-name').textContent = `${mg.name}${fmt}`;
     if (mg.intro) {

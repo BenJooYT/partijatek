@@ -1,0 +1,1004 @@
+/* PartiMánia – themed TV minigame scenes */
+#screen-minigame {
+  isolation: isolate;
+}
+.mg-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #050816;
+}
+#screen-minigame .mg-head {
+  position: relative;
+  z-index: 3;
+}
+#screen-minigame .mg-arena {
+  position: relative;
+  z-index: 2;
+}
+#screen-minigame .mg-intro {
+  z-index: 20;
+}
+#screen-minigame .tilt-canvas {
+  background: transparent;
+}
+
+.mgs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.mgs-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+.mgs-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.mgs-svg-far {
+  z-index: 1;
+}
+.mgs-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mgs-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 45%, transparent 34%, rgba(3, 6, 17, 0.52) 100%),
+    linear-gradient(180deg, rgba(4, 7, 20, 0.74) 0%, rgba(4, 7, 20, 0.22) 15%, transparent 32%, rgba(4, 7, 20, 0.26) 76%, rgba(3, 6, 16, 0.68) 100%);
+}
+
+/* ---------- particles ---------- */
+.mgs-p {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  background: var(--c);
+  border-radius: 50%;
+  opacity: 0.75;
+  animation: mgsFloat var(--dur, 7s) ease-in-out var(--d, 0s) infinite alternate;
+  will-change: transform, opacity;
+}
+.mgs-p.twinkle,
+.mgs-p.sparkle {
+  animation-name: mgsTwinkle;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+}
+.mgs-p.sparkle {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  filter: drop-shadow(0 0 6px var(--c));
+  opacity: 0.9;
+}
+.mgs-p.confetti {
+  width: calc(var(--s) * 0.55);
+  height: calc(var(--s) * 1.35);
+  border-radius: 2px;
+  animation-name: mgsConfetti;
+  animation-timing-function: linear;
+  animation-direction: normal;
+  animation-iteration-count: infinite;
+}
+.mgs-p.ember,
+.mgs-p.rise {
+  box-shadow: 0 0 10px var(--c);
+  animation-name: mgsEmber;
+  animation-timing-function: ease-out;
+  animation-direction: normal;
+  animation-iteration-count: infinite;
+}
+.mgs-p.petal {
+  border-radius: 60% 0 60% 0;
+  width: calc(var(--s) * 1.3);
+  background: linear-gradient(135deg, #fff, var(--c));
+  animation-name: mgsPetal;
+  animation-timing-function: linear;
+  animation-direction: normal;
+  animation-iteration-count: infinite;
+}
+.mgs-p.bubble {
+  background: radial-gradient(circle at 32% 28%, #fff, rgba(255, 255, 255, 0.35) 30%, rgba(255, 255, 255, 0.06) 55%, rgba(255, 255, 255, 0.4) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: inset -4px -6px 10px rgba(160, 220, 255, 0.35), 0 0 12px rgba(255, 255, 255, 0.18);
+  opacity: 0.65;
+  animation-name: mgsBubble;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+}
+.mgs-p.pill {
+  border-radius: 60% 40% 60% 40%;
+  filter: drop-shadow(0 0 6px var(--c));
+  animation-name: mgsPill;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+}
+.mgs-p.fallenstar {
+  border-radius: 0;
+  clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+  filter: drop-shadow(0 0 10px var(--c));
+  animation-name: mgsFallenstar;
+  animation-timing-function: ease-in-out;
+  animation-direction: alternate;
+  animation-iteration-count: infinite;
+}
+.mgs-p.streak {
+  width: calc(var(--s) * 10);
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--c));
+  animation-name: mgsStreak;
+  animation-timing-function: linear;
+  animation-direction: normal;
+  animation-iteration-count: infinite;
+  opacity: 0.55;
+}
+.mgs-p.fog {
+  width: calc(var(--s) * 2.2);
+  height: calc(var(--s) * 0.8);
+  background: radial-gradient(ellipse, var(--c), transparent 70%);
+  filter: blur(14px);
+  opacity: 0.16;
+  animation-name: mgsFog;
+  animation-timing-function: ease-in-out;
+  animation-direction: normal;
+  animation-iteration-count: infinite;
+}
+
+/* ---------- shared SVG animations ---------- */
+.mgs-tw {
+  animation: mgsTwinkle 3.4s ease-in-out infinite alternate;
+}
+.mgs-cloud {
+  animation: mgsCloudDrift var(--dur, 36s) ease-in-out infinite alternate;
+}
+.mgs-bulb {
+  animation: mgsBulb 1.3s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 7px currentColor);
+}
+.mgs-ring-pulse {
+  animation: mgsRingPulse 4.8s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mgs-gear {
+  animation: mgsSpin 16s linear infinite;
+}
+.mgs-gear--rev {
+  animation-direction: reverse;
+  animation-duration: 21s;
+}
+.mgs-clock-hand {
+  animation: mgsSpin 6s linear infinite;
+}
+.mgs-clock-hand--fast {
+  animation-duration: 1.4s;
+}
+.mgs-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mgsFlame 0.85s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 10px rgba(255, 170, 80, 0.7));
+}
+.mgs-flame--sm {
+  animation-duration: 0.68s;
+}
+.mgs-smoke circle {
+  animation: mgsSmoke 5.6s ease-out infinite;
+  transform-box: fill-box;
+}
+.mgs-smoke circle:nth-child(2) {
+  animation-delay: -1.9s;
+}
+.mgs-smoke circle:nth-child(3) {
+  animation-delay: -3.7s;
+}
+.mgs-wave {
+  animation: mgsWave 6s ease-in-out infinite alternate;
+}
+.mgs-wave--rev {
+  animation-direction: alternate-reverse;
+}
+.mgs-bolt {
+  animation: mgsBolt 4.4s linear infinite;
+  filter: drop-shadow(0 0 14px rgba(159, 216, 255, 0.7));
+}
+.mgs-bolt--delay {
+  animation-delay: -2.2s;
+}
+.mgs-beam {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: mgsBeam 4.8s ease-in-out infinite alternate;
+  opacity: 0.8;
+}
+.mgs-beam--rev {
+  animation-direction: alternate-reverse;
+}
+.mgs-beam--lighthouse {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: mgsLighthouse 6s ease-in-out infinite alternate;
+}
+.mgs-pennant {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: mgsPennant 1.4s ease-in-out infinite alternate;
+}
+.mgs-shoot {
+  animation: mgsShoot 6s ease-in infinite;
+}
+.mgs-dash-flow {
+  animation: mgsDash 1.4s linear infinite;
+}
+.mgs-crowd {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mgsCrowd 1.4s ease-in-out infinite alternate;
+}
+.mgs-exhaust {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: mgsExhaust 0.34s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 12px rgba(255, 179, 71, 0.75));
+}
+.mgs-laser {
+  animation: mgsLaser 1.6s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 5px rgba(255, 77, 109, 0.8));
+}
+.mgs-delay {
+  animation-delay: -1.4s !important;
+}
+.mgs-delay2 {
+  animation-delay: -2.8s !important;
+}
+
+/* ---------- 1. mash ---------- */
+.mgs--mash .mgs-bg {
+  background: radial-gradient(ellipse at 50% 35%, #4a1f9a, #1a0b42 55%, #08051c);
+}
+.mgs-arcade-btn {
+  position: absolute;
+  bottom: 6%;
+  z-index: 4;
+  width: clamp(110px, 13vw, 190px);
+  height: clamp(94px, 11vw, 160px);
+  animation: mgsBtnFloat 3.2s ease-in-out infinite alternate;
+}
+.mgs-arcade-btn--l {
+  left: 4%;
+}
+.mgs-arcade-btn--r {
+  right: 4%;
+  animation-delay: -1.4s;
+}
+.mgs-btn-base {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 0;
+  height: 34%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 45% 25%, #d9d0ff, #5b43b8 45%, #22145c 100%);
+  box-shadow: 0 16px 28px rgba(0, 0, 0, 0.55), inset 0 -10px 14px rgba(0, 0, 0, 0.35), 0 0 0 4px rgba(255, 255, 255, 0.12);
+}
+.mgs-btn-cap {
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  top: 0;
+  height: 58%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, #ffe1ec, #ff4d8d 45%, #a31458 100%);
+  box-shadow: 0 12px 0 #6e0f3f, 0 18px 26px rgba(0, 0, 0, 0.5), inset 0 8px 12px rgba(255, 255, 255, 0.35);
+  animation: mgsBtnPress 2.8s ease-in-out infinite;
+}
+.mgs-arcade-btn--r .mgs-btn-cap {
+  background: radial-gradient(circle at 35% 25%, #d6fbff, #35e0ff 45%, #136c99 100%);
+  box-shadow: 0 12px 0 #0d4c6e, 0 18px 26px rgba(0, 0, 0, 0.5), inset 0 8px 12px rgba(255, 255, 255, 0.35);
+  animation-delay: -1.2s;
+}
+
+/* ---------- 2. timing ---------- */
+.mgs--timing .mgs-bg {
+  background: radial-gradient(ellipse at 50% 40%, #1e4b57, #0a1a26 65%);
+}
+.mgs-pendulum {
+  position: absolute;
+  left: 8%;
+  top: 0;
+  z-index: 4;
+  width: 6px;
+  height: 46%;
+  transform-origin: 50% 0;
+  animation: mgsPend 3.2s ease-in-out infinite alternate;
+}
+.mgs-pend-arm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 6px;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #f4e1b0, #b98546);
+  box-shadow: 0 0 12px rgba(240, 201, 122, 0.4);
+}
+.mgs-pend-bob {
+  position: absolute;
+  left: 50%;
+  bottom: -26px;
+  width: clamp(42px, 4vw, 64px);
+  height: clamp(42px, 4vw, 64px);
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #d8a65e 45%, #7a4b24 100%);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5), inset -4px -6px 10px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- 3. color ---------- */
+.mgs--color .mgs-bg {
+  background: radial-gradient(ellipse at 50% 40%, #3a1a66, #150a2e 65%);
+}
+.mgs-blob {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mgsBlob 5s ease-in-out infinite alternate;
+}
+.mgs-paint-drop {
+  position: absolute;
+  z-index: 4;
+  width: clamp(42px, 4vw, 62px);
+  height: clamp(42px, 4vw, 62px);
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 35% 28%, #fff, var(--pc) 46%, rgba(0, 0, 0, 0.35));
+  box-shadow: 0 14px 24px rgba(0, 0, 0, 0.45), inset -5px -8px 12px rgba(0, 0, 0, 0.25);
+  animation: mgsDropFloat 4s ease-in-out infinite alternate;
+}
+.mgs-paint-drop span {
+  position: absolute;
+  left: 24%;
+  top: 18%;
+  width: 24%;
+  height: 18%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.65);
+  filter: blur(1px);
+}
+.mgs-paint-drop--a {
+  --pc: #ff4d8d;
+  left: 3%;
+  top: 22%;
+}
+.mgs-paint-drop--b {
+  --pc: #35e0ff;
+  right: 4%;
+  top: 30%;
+  animation-delay: -1.5s;
+}
+.mgs-paint-drop--c {
+  --pc: #ffcb3d;
+  left: 7%;
+  bottom: 9%;
+  width: clamp(34px, 3vw, 48px);
+  height: clamp(34px, 3vw, 48px);
+  animation-delay: -2.4s;
+}
+
+/* ---------- 4. tilt ---------- */
+.mgs--tilt .mgs-bg {
+  background: radial-gradient(ellipse at 60% 25%, #2b1f72, #070b24 60%);
+}
+.mgs-speed-lines {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: repeating-linear-gradient(115deg, transparent 0 64px, rgba(127, 233, 255, 0.16) 64px 66px, transparent 66px 150px);
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 38%, #000 100%);
+  mask-image: linear-gradient(180deg, transparent, #000 38%, #000 100%);
+  animation: mgsSpeed 1.6s linear infinite;
+  opacity: 0.55;
+}
+.mgs-speed-lines--magenta {
+  background: repeating-linear-gradient(115deg, transparent 0 70px, rgba(255, 77, 141, 0.15) 70px 72px, transparent 72px 160px);
+}
+
+/* ---------- 5. reaction ---------- */
+.mgs--reaction .mgs-bg {
+  background: radial-gradient(ellipse at 50% 42%, #2a3276, #070a24 68%);
+}
+.mgs-rain {
+  animation: mgsRain 0.9s linear infinite;
+}
+.mgs-tower {
+  animation: mgsTower 3s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 16px rgba(120, 170, 255, 0.25));
+}
+.mgs-spark-core {
+  animation: mgsPulseCore 0.9s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 14px #9fd8ff);
+}
+.mgs-arc {
+  animation: mgsArc 1.8s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 6px #9fd8ff);
+}
+
+/* ---------- 6. beat ---------- */
+.mgs--beat .mgs-bg {
+  background: radial-gradient(ellipse at 50% 40%, #40186e, #12082b 68%);
+}
+.mgs-eq {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mgsEq 0.95s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 8px rgba(255, 77, 141, 0.4));
+}
+.mgs-speaker {
+  animation: mgsSpeaker 0.55s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mgs-music-notes {
+  animation: mgsNotes 5s ease-in-out infinite alternate;
+}
+.mgs-stage-edge {
+  animation: mgsEdge 2s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 10px #ff4d8d);
+}
+.mgs-beam {
+  animation: mgsBeam 4.8s ease-in-out infinite alternate;
+}
+
+/* ---------- 7. mole ---------- */
+.mgs--mole .mgs-bg {
+  background: linear-gradient(180deg, #175c8f, #4aa3c7 48%, #2c7a53);
+}
+.mgs-molehill {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mgsMole 3.4s ease-in-out infinite alternate;
+}
+
+/* ---------- 8. gesture ---------- */
+.mgs--gesture .mgs-bg {
+  background: radial-gradient(ellipse at 50% 38%, #5a1d3c, #1d0b1a 70%);
+}
+.mgs-torii {
+  animation: mgsGlowPulse 3.6s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 20px rgba(255, 110, 90, 0.28));
+}
+.mgs-lantern {
+  animation: mgsSwing 3.8s ease-in-out infinite alternate;
+}
+.mgs-lantern--warm {
+  filter: drop-shadow(0 0 16px rgba(255, 196, 107, 0.55));
+}
+.mgs-arrow-float {
+  animation: mgsArrowFloat 3s ease-in-out infinite alternate;
+}
+
+/* ---------- 9. catch ---------- */
+.mgs--catch .mgs-bg {
+  background: radial-gradient(ellipse at 50% 35%, #173768, #060c26 68%);
+}
+.mgs-observatory {
+  animation: mgsBob 4.2s ease-in-out infinite alternate;
+  transform-box: fill-box;
+}
+
+/* ---------- 10. bumper ---------- */
+.mgs--bumper .mgs-bg {
+  background: linear-gradient(180deg, #143a6b, #3a6fa8 45%, #89d3d6);
+}
+.mgs-foam {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -8%;
+  height: 34%;
+  z-index: 4;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 12% 100%, rgba(255, 255, 255, 0.78), transparent 42%),
+    radial-gradient(ellipse at 35% 100%, rgba(230, 250, 248, 0.7), transparent 40%),
+    radial-gradient(ellipse at 62% 100%, rgba(255, 255, 255, 0.66), transparent 44%),
+    radial-gradient(ellipse at 88% 100%, rgba(230, 250, 248, 0.72), transparent 42%);
+  animation: mgsFoam 5s ease-in-out infinite alternate;
+  filter: blur(2px);
+}
+.mgs-duck {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mgsDuck 3.2s ease-in-out infinite alternate;
+}
+.mgs-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mgsRipple 4.4s ease-out infinite alternate;
+}
+
+/* ---------- 11. brawl ---------- */
+.mgs--brawl .mgs-bg {
+  background: radial-gradient(ellipse at 50% 50%, #451a70, #120a2c 68%);
+}
+
+/* ---------- 12. flag ---------- */
+.mgs--flag .mgs-bg {
+  background: linear-gradient(180deg, #152a4a, #b25a63 46%, #f2a65a 66%, #2b4a66);
+}
+.mgs-flagpole {
+  position: absolute;
+  bottom: 10%;
+  z-index: 4;
+  width: 10px;
+  height: 30vh;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #f5e6c8, #b98d54 50%, #6b4a2a);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.5);
+}
+.mgs-flagpole::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -12px;
+  width: 20px;
+  height: 20px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff3c4, #d9a94e 60%, #7a4b24);
+}
+.mgs-flagpole--l {
+  left: 5%;
+}
+.mgs-flagpole--r {
+  right: 5%;
+  height: 26vh;
+}
+.mgs-fcloth {
+  position: absolute;
+  left: 8px;
+  top: 10px;
+  width: clamp(100px, 10vw, 150px);
+  height: clamp(60px, 6vw, 88px);
+  border-radius: 4px 18px 18px 4px;
+  transform-origin: left center;
+  animation: mgsFlagWave 2.8s ease-in-out infinite alternate;
+  box-shadow: 0 10px 18px rgba(0, 0, 0, 0.4), inset 0 0 0 4px rgba(255, 255, 255, 0.18);
+}
+.mgs-fcloth--red {
+  background: linear-gradient(135deg, #ef5b6b, #a72c42);
+}
+.mgs-fcloth--blue {
+  background: linear-gradient(135deg, #58a6e8, #2b5ca8);
+}
+.mgs-flagpole--r .mgs-fcloth {
+  left: auto;
+  right: 8px;
+  border-radius: 18px 4px 4px 18px;
+  transform-origin: right center;
+  animation-direction: alternate-reverse;
+}
+.mgs-ship {
+  animation: mgsShipBob 4.5s ease-in-out infinite alternate;
+}
+.mgs-sail {
+  transform-box: fill-box;
+  transform-origin: 0% 50%;
+  animation: mgsSail 3.4s ease-in-out infinite alternate;
+}
+.mgs-gulls {
+  animation: mgsGulls 7s ease-in-out infinite alternate;
+}
+
+/* ---------- 13. potato ---------- */
+.mgs--potato .mgs-bg {
+  background: radial-gradient(ellipse at 50% 70%, #5a2b3a, #131226 70%);
+}
+.mgs-checkbeam {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: -12%;
+  height: 30%;
+  z-index: 4;
+  pointer-events: none;
+  transform: perspective(600px) rotateX(58deg);
+  transform-origin: 50% 100%;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.11) 0% 25%, rgba(255, 255, 255, 0.03) 0% 50%) 0 0 / 64px 64px;
+  box-shadow: 0 -18px 40px rgba(255, 150, 80, 0.25);
+  opacity: 0.8;
+}
+
+/* ---------- 14. tipsy ---------- */
+.mgs--tipsy .mgs-bg {
+  background: radial-gradient(ellipse at 50% 40%, #3a2430, #150d1c 70%);
+}
+.mgs-porthole {
+  animation: mgsBob 5s ease-in-out infinite alternate;
+  transform-box: fill-box;
+}
+.mgs-barrel {
+  animation: mgsBob 4.5s ease-in-out infinite alternate;
+  transform-box: fill-box;
+}
+.mgs-mug {
+  animation: mgsBob 3.4s ease-in-out infinite alternate;
+  transform-box: fill-box;
+}
+
+/* ---------- 15. bag ---------- */
+.mgs--bag .mgs-bg {
+  background: radial-gradient(ellipse at 50% 45%, #2b2756, #0d0a1f 70%);
+}
+.mgs-torch {
+  animation: mgsFlicker 2.6s ease-in-out infinite alternate;
+}
+.mgs-chest {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mgsChest 4s ease-in-out infinite alternate;
+}
+
+/* ---------- 16. tug ---------- */
+.mgs--tug .mgs-bg {
+  background: linear-gradient(180deg, #10284a, #5b4a7a 42%, #e2866e 66%, #1d3654);
+}
+.mgs-rope {
+  animation: mgsRope 2.6s ease-in-out infinite alternate;
+}
+
+/* ---------- 17. bulb ---------- */
+.mgs--bulb .mgs-bg {
+  background: radial-gradient(ellipse at 50% 40%, #222c55, #090c1c 70%);
+}
+.mgs-portrait {
+  animation: mgsPortrait 5s ease-in-out infinite alternate;
+}
+.mgs-candle {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: mgsFlicker 1.4s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 10px rgba(255, 209, 102, 0.65));
+}
+.mgs-ghost {
+  animation: mgsGhost 4s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 14px rgba(159, 216, 255, 0.45));
+}
+.mgs-ghost--far {
+  animation-duration: 5.5s;
+}
+.mgs-bat {
+  animation: mgsBatOpacity 3s ease-in-out infinite alternate;
+}
+
+/* ---------- 18. rocket ---------- */
+.mgs--rocket .mgs-bg {
+  background: radial-gradient(ellipse at 50% 40%, #1a2a5c, #040817 70%);
+}
+.mgs-planet {
+  animation: mgsBob 7s ease-in-out infinite alternate;
+  transform-box: fill-box;
+}
+.mgs-gantry {
+  animation: mgsFlicker 4s ease-in-out infinite alternate;
+}
+.mgs-rocket-big {
+  animation: mgsRocketHover 3.4s ease-in-out infinite alternate;
+}
+
+/* ---------- 19. relay ---------- */
+.mgs--relay .mgs-bg {
+  background: radial-gradient(ellipse at 50% 35%, #1b2a60, #070c24 70%);
+}
+.mgs-flood {
+  animation: mgsSweep 5.5s ease-in-out infinite alternate;
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.mgs-finish-arch {
+  animation: mgsGlowPulse 2.4s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 12px rgba(255, 203, 61, 0.45));
+}
+
+/* ---------- 20. ghost ---------- */
+.mgs--ghost .mgs-bg {
+  background: radial-gradient(ellipse at 50% 40%, #222a5e, #080b20 70%);
+}
+
+/* ---------- 21. heist ---------- */
+.mgs--heist .mgs-bg {
+  background: radial-gradient(ellipse at 70% 40%, #143254, #050b1a 70%);
+}
+.mgs-vault {
+  transform-origin: 1020px 330px;
+  animation: mgsSpin 26s linear infinite;
+}
+.mgs-money {
+  animation: mgsMoney 4.5s ease-in-out infinite alternate;
+}
+
+/* ---------- shared props ---------- */
+.mgs-lantern {
+  transform-box: fill-box;
+}
+.mgs-torch {
+  transform-box: fill-box;
+}
+
+/* ---------- keyframes ---------- */
+@keyframes mgsFloat {
+  from { transform: translate3d(0, 0, 0) scale(0.85); opacity: 0.35; }
+  to { transform: translate3d(14px, -28px, 0) scale(1.12); opacity: 0.9; }
+}
+@keyframes mgsTwinkle {
+  from { opacity: 0.25; transform: scale(0.8); }
+  to { opacity: 0.95; transform: scale(1.15); }
+}
+@keyframes mgsConfetti {
+  0% { transform: translate3d(0, -10vh, 0) rotate(var(--r, 0deg)); opacity: 0; }
+  12% { opacity: 0.9; }
+  100% { transform: translate3d(36px, 110vh, 0) rotate(calc(var(--r, 0deg) + 540deg)); opacity: 0.65; }
+}
+@keyframes mgsEmber {
+  0% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 0; }
+  22% { opacity: 0.95; }
+  100% { transform: translate3d(16px, -170px, 0) scale(0.25); opacity: 0; }
+}
+@keyframes mgsPetal {
+  0% { transform: translate3d(0, -12vh, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.85; }
+  100% { transform: translate3d(38px, 112vh, 0) rotate(320deg); opacity: 0.45; }
+}
+@keyframes mgsBubble {
+  from { transform: translate3d(0, 10px, 0) scale(0.9); opacity: 0.35; }
+  to { transform: translate3d(16px, -42px, 0) scale(1.08); opacity: 0.78; }
+}
+@keyframes mgsPill {
+  from { transform: translate3d(0, 0, 0) rotate(-10deg); opacity: 0.4; }
+  to { transform: translate3d(18px, -24px, 0) rotate(14deg); opacity: 0.85; }
+}
+@keyframes mgsFallenstar {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(0.85); opacity: 0.35; }
+  50% { transform: translate3d(10px, 18px, 0) rotate(18deg) scale(1.1); opacity: 0.85; }
+}
+@keyframes mgsStreak {
+  0% { transform: translate3d(-140px, 60px, 0) rotate(-24deg); opacity: 0; }
+  20% { opacity: 0.6; }
+  100% { transform: translate3d(220px, -90px, 0) rotate(-24deg); opacity: 0; }
+}
+@keyframes mgsFog {
+  0% { transform: translate3d(-26px, 0, 0); opacity: 0.08; }
+  50% { opacity: 0.2; }
+  100% { transform: translate3d(26px, -8px, 0); opacity: 0.1; }
+}
+@keyframes mgsCloudDrift {
+  from { transform: translateX(-30px); }
+  to { transform: translateX(30px); }
+}
+@keyframes mgsBulb {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+@keyframes mgsRingPulse {
+  from { transform: scale(0.94); opacity: 0.2; }
+  to { transform: scale(1.06); opacity: 0.6; }
+}
+@keyframes mgsSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes mgsFlame {
+  from { transform: scale(0.92, 0.94) skewX(-3deg); opacity: 0.85; }
+  to { transform: scale(1.06, 1.1) skewX(3deg); opacity: 1; }
+}
+@keyframes mgsSmoke {
+  0% { transform: translate(0, 20px) scale(0.5); opacity: 0; }
+  25% { opacity: 0.32; }
+  100% { transform: translate(14px, -120px) scale(1.7); opacity: 0; }
+}
+@keyframes mgsWave {
+  from { transform: translateX(-12px); }
+  to { transform: translateX(12px); }
+}
+@keyframes mgsBolt {
+  0%, 82%, 88%, 100% { opacity: 0.15; }
+  84%, 86% { opacity: 0.95; }
+  90% { opacity: 0.55; }
+}
+@keyframes mgsBeam {
+  from { transform: scaleX(0.86) rotate(-3deg); opacity: 0.45; }
+  to { transform: scaleX(1.12) rotate(3deg); opacity: 0.85; }
+}
+@keyframes mgsLighthouse {
+  from { transform: rotate(-12deg); opacity: 0.12; }
+  to { transform: rotate(12deg); opacity: 0.28; }
+}
+@keyframes mgsPennant {
+  from { transform: skewY(-5deg) scaleX(0.94); }
+  to { transform: skewY(5deg) scaleX(1.04); }
+}
+@keyframes mgsShoot {
+  0%, 58%, 100% { transform: translate(0, 0); opacity: 0; }
+  62% { opacity: 0.9; }
+  78% { transform: translate(130px, 58px); opacity: 0; }
+}
+@keyframes mgsDash {
+  to { stroke-dashoffset: -138; }
+}
+@keyframes mgsCrowd {
+  from { transform: translateY(0) scale(0.9); opacity: 0.4; }
+  to { transform: translateY(-8px) scale(1.1); opacity: 0.85; }
+}
+@keyframes mgsExhaust {
+  from { transform: scaleY(0.75) scaleX(0.9); opacity: 0.7; }
+  to { transform: scaleY(1.18) scaleX(1.06); opacity: 1; }
+}
+@keyframes mgsLaser {
+  from { opacity: 0.25; }
+  to { opacity: 0.8; }
+}
+@keyframes mgsGhost {
+  from { transform: translateY(0) skewX(-2deg); opacity: 0.75; }
+  to { transform: translateY(-16px) skewX(2deg); opacity: 1; }
+}
+@keyframes mgsBatOpacity {
+  from { opacity: 0.35; }
+  to { opacity: 0.95; }
+}
+@keyframes mgsSwing {
+  from { transform: rotate(-5deg); }
+  to { transform: rotate(5deg); }
+}
+@keyframes mgsPend {
+  from { transform: rotate(-15deg); }
+  to { transform: rotate(15deg); }
+}
+@keyframes mgsBtnFloat {
+  from { transform: translateY(0); }
+  to { transform: translateY(-8px); }
+}
+@keyframes mgsBtnPress {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(6px); }
+}
+@keyframes mgsBlob {
+  from { transform: scale(0.94) rotate(-3deg); }
+  to { transform: scale(1.06) rotate(3deg); }
+}
+@keyframes mgsDropFloat {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-14px) rotate(3deg); }
+}
+@keyframes mgsSpeed {
+  from { background-position: 0 0; }
+  to { background-position: -166px 0; }
+}
+@keyframes mgsRain {
+  from { transform: translate(0, -30px); opacity: 0; }
+  20% { opacity: 0.7; }
+  to { transform: translate(-26px, 80px); opacity: 0; }
+}
+@keyframes mgsTower {
+  from { filter: drop-shadow(0 0 10px rgba(120, 170, 255, 0.2)); }
+  to { filter: drop-shadow(0 0 26px rgba(159, 216, 255, 0.55)); }
+}
+@keyframes mgsPulseCore {
+  from { opacity: 0.55; transform: scale(0.9); transform-box: fill-box; transform-origin: center; }
+  to { opacity: 1; transform: scale(1.15); transform-box: fill-box; transform-origin: center; }
+}
+@keyframes mgsArc {
+  from { opacity: 0.35; }
+  to { opacity: 0.9; }
+}
+@keyframes mgsEq {
+  from { transform: scaleY(0.35); opacity: 0.45; }
+  to { transform: scaleY(1); opacity: 0.8; }
+}
+@keyframes mgsSpeaker {
+  from { transform: scale(0.85); opacity: 0.55; }
+  to { transform: scale(1.12); opacity: 1; }
+}
+@keyframes mgsNotes {
+  from { transform: translateY(0); opacity: 0.65; }
+  to { transform: translateY(-14px); opacity: 1; }
+}
+@keyframes mgsEdge {
+  from { opacity: 0.35; }
+  to { opacity: 0.85; }
+}
+@keyframes mgsMole {
+  from { transform: scale(0.96, 0.94); }
+  to { transform: scale(1.04, 1.06); }
+}
+@keyframes mgsArrowFloat {
+  from { transform: translateY(0); opacity: 0.25; }
+  to { transform: translateY(-14px); opacity: 0.75; }
+}
+@keyframes mgsBob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-8px); }
+}
+@keyframes mgsDuck {
+  from { transform: translateY(0) rotate(-3deg); }
+  to { transform: translateY(-10px) rotate(3deg); }
+}
+@keyframes mgsRipple {
+  from { transform: scale(0.9); opacity: 0.22; }
+  to { transform: scale(1.08); opacity: 0.55; }
+}
+@keyframes mgsFoam {
+  from { transform: translateY(4px) scaleX(0.98); }
+  to { transform: translateY(-6px) scaleX(1.03); }
+}
+@keyframes mgsFlagWave {
+  from { transform: perspective(500px) rotateY(-12deg) skewY(-3deg); }
+  to { transform: perspective(500px) rotateY(12deg) skewY(3deg); }
+}
+@keyframes mgsFlicker {
+  0% { opacity: 0.65; }
+  45% { opacity: 0.95; }
+  70% { opacity: 0.75; }
+  100% { opacity: 0.92; }
+}
+@keyframes mgsChest {
+  from { transform: scale(0.98, 0.98); }
+  to { transform: scale(1.02, 1.03); }
+}
+@keyframes mgsShipBob {
+  from { transform: translateY(0) rotate(-1deg); }
+  to { transform: translateY(-8px) rotate(1.5deg); }
+}
+@keyframes mgsSail {
+  from { transform: skewY(-3deg) scaleX(0.96); }
+  to { transform: skewY(3deg) scaleX(1.04); }
+}
+@keyframes mgsRope {
+  from { transform: translateY(0); }
+  to { transform: translateY(-5px); }
+}
+@keyframes mgsGulls {
+  from { transform: translate(-14px, 4px); }
+  to { transform: translate(18px, -8px); }
+}
+@keyframes mgsPortrait {
+  0%, 100% { opacity: 0.85; }
+  46% { opacity: 1; }
+  50% { opacity: 0.65; }
+  54% { opacity: 1; }
+}
+@keyframes mgsRocketHover {
+  from { transform: translateY(0); }
+  to { transform: translateY(-8px); }
+}
+@keyframes mgsSweep {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+@keyframes mgsGlowPulse {
+  from { opacity: 0.65; }
+  to { opacity: 1; }
+}
+@keyframes mgsMoney {
+  from { transform: translateY(0) rotate(-2deg); }
+  to { transform: translateY(-10px) rotate(2deg); }
+}

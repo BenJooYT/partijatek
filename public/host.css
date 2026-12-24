@@ -1338,8 +1338,8 @@ body.host {
   justify-content: center;
   gap: 1.6vh;
   text-align: center;
-  background: rgba(5, 8, 22, 0.88);
-  backdrop-filter: blur(8px);
+  background: radial-gradient(ellipse at 50% 50%, rgba(5, 8, 22, 0.86) 0%, rgba(5, 8, 22, 0.58) 46%, rgba(5, 8, 22, 0.72) 100%);
+  backdrop-filter: blur(2px);
 }
 
 .mg-intro-label {

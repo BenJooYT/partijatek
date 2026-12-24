@@ -2,7 +2,7 @@
 
 Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a pálya, a telefonok a kontrollerek. 2–12 játékos, teljesen magyar felülettel.
 
-A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú zöld sziget központi tóval, tündérfényű csillaglámpás fával, vándorló szélmalommal, ősi romokkal, sátras-kempingezős pihenőhellyel, pislákoló mécsesekkel és sűrű, ringó fenyves-erdővel. A három elágazásból három hosszú, kifelé kanyarodó kalandút nyílik (+21–23 extra lépés a rövid úthoz képest), és **mindegyiknek saját témája van**: északnyugaton a **Fagyos csúcs** (hómező, jeges tó, fenyves, csillagvizsgáló, faház kéményfüsttel, hóemberek, hulló hó), északkeleten a **Sivatagi karaván** (homokdűnék, pálmák, kaktuszok, piramis, oázis, bazársátor, teve, szálló por), délen pedig a **Parázs szurdok** (sötét bazaltvidék, vulkáni kráter izzó lávatóval, elszenesedett fák, obszidiánkristályok, repkedő parazsak). Sok díszlet mozog is (ringó fák és pálmák, hulló hó, lebegő por és parázs, forgó szélmalom és távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok). A pálya réteges, kiemelt 3D-s megjelenést kapott: a szigetek és a három kalandút vastag, sziklás oldalfallal, vetett árnyékkal és fény-árnyék rétegekkel emelkedik ki, a mezők domború, fényes felszínű korongok, a játékosbábuk pedig árnyékos, színes 3D-s figurák (aktív körben enyhén lebegnek).
+A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú zöld sziget központi tóval, tündérfényű csillaglámpás fával, vándorló szélmalommal, ősi romokkal, sátras-kempingezős pihenőhellyel, pislákoló mécsesekkel és sűrű, ringó fenyves-erdővel. A három elágazásból három hosszú, kifelé kanyarodó kalandút nyílik (+21–23 extra lépés a rövid úthoz képest), és **mindegyiknek saját témája van**: északnyugaton a **Fagyos csúcs** (hómező, jeges tó, fenyves, csillagvizsgáló, faház kéményfüsttel, hóemberek, hulló hó), északkeleten a **Sivatagi karaván** (homokdűnék, pálmák, kaktuszok, piramis, oázis, bazársátor, teve, szálló por), délen pedig a **Parázs szurdok** (sötét bazaltvidék, vulkáni kráter izzó lávatóval, elszenesedett fák, obszidiánkristályok, repkedő parazsak). Sok díszlet mozog is (ringó fák és pálmák, hulló hó, lebegő por és parázs, forgó szélmalom és távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok). A pálya réteges, kiemelt 3D-s megjelenést kapott: a szigetek és a három kalandút vastag, sziklás oldalfallal, vetett árnyékkal és fény-árnyék rétegekkel emelkedik ki, a mezők domború, fényes felszínű korongok, a játékosbábuk pedig árnyékos, színes 3D-s figurák (aktív körben enyhén lebegnek). Minden minigame saját témájú, animált, 3D-s TV-s színpadot kap a játéktér mögé (pl. neon arcade-terem, órásműhely, viharos labor, koncertszínpad, napos kert, dojo, csillagvizsgáló, buborékfürdő, kincsesbarlang, kísértetkastély, rakétapálya, stadion, banktrezor).
 
 ## Letöltés (házigazda csomag)
 
@@ -10,12 +10,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.16.1-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.16.1-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.16.1-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.16.1-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.16.1-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.16.1.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.17.0-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.17.0-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.17.0-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.17.0-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.17.0-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.17.0.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:
@@ -66,6 +66,15 @@ A legegyszerűbb telepítés telefonon / TV-n:
 3. Utána nyomd meg a **Játék megnyitása** gombot, vagy olvasd be a lobby **„2. Játék”** QR-kódját – az `https://<szerver-ip>:3000/play` oldal már figyelmeztetés nélkül töltődik be.
 
 A TV/PC böngészőjén is érdemes egyszer telepíteni a CA-t (`trust-ca.bat` / `trust-ca.sh`), hogy a házigazda oldal is figyelmeztetés nélkül nyíljon. A tanúsítványok a `certs/` mappában vannak (`ca.pem` / `ca.crt` a helyi CA, `cert.pem` / `key.pem` a kiszolgáló tanúsítványa). A kiszolgáló tanúsítványa 397 napos, a helyi IP-cím változásakor vagy lejárat előtt automatikusan újragenerálódik; a régi, önállóan aláírt tanúsítvány első indításkor automatikusan lecserélődik. A tanúsítvány-oldal portja alapból `PORT + 1` (3001), a `TRUST_PORT` környezeti változóval módosítható (`TRUST_PORT=0` kikapcsolja).
+
+### Megbízható nyilvános tanúsítvány (Let's Encrypt)
+
+Ha nem akarsz helyi CA-t telepíteni (pl. iPhone Safarihoz), használhatsz nyilvános CA által aláírt tanúsítványt – ezt minden böngésző figyelmeztetés nélkül elfogadja:
+
+- Tedd a tanúsítványt és a kulcsot a `certs/custom-cert.pem` és `certs/custom-key.pem` fájlokba (vagy add meg a `TLS_CERT` / `TLS_KEY` környezeti változókkal).
+- Indítsd a szervert `PUBLIC_URL=https://partijatek.edr-mc.com:3000` környezeti változóval; a TV/telefon QR-kód és a kiírt cím ezt használja, a helyi CA-s trust oldal kikapcsol.
+- A `cert-tool.js` segít a Let's Encrypt (DNS-01) tanúsítvány megszerzésében: manuális módban a `node cert-tool.js --begin` kiírja a GoDaddy DNS-be való TXT rekordot, majd a `node cert-tool.js --finish` befejezi és kiírja a `certs/custom-cert.pem` / `certs/custom-key.pem` fájlokat. GoDaddy API kulccsal (`GODADDY_API_KEY`, `GODADDY_API_SECRET`) automatikusan is működik: `node cert-tool.js --provider godaddy --zone edr-mc.com`.
+- A `partijatek.edr-mc.com` A rekordjának a szerver LAN IP-jére kell mutatnia (vagy használj DHCP-foglalást / Cloudflare Tunnel-t).
 
 ## Játékmenet
 
