@@ -4,6 +4,44 @@ Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a 
 
 A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú zöld sziget központi tóval, tündérfényű csillaglámpás fával, vándorló szélmalommal, ősi romokkal, sátras-kempingezős pihenőhellyel, pislákoló mécsesekkel és sűrű, ringó fenyves-erdővel. A három elágazásból három hosszú, kifelé kanyarodó kalandút nyílik (+21–23 extra lépés a rövid úthoz képest), és **mindegyiknek saját témája van**: északnyugaton a **Fagyos csúcs** (hómező, jeges tó, fenyves, csillagvizsgáló, faház kéményfüsttel, hóemberek, hulló hó), északkeleten a **Sivatagi karaván** (homokdűnék, pálmák, kaktuszok, piramis, oázis, bazársátor, teve, szálló por), délen pedig a **Parázs szurdok** (sötét bazaltvidék, vulkáni kráter izzó lávatóval, elszenesedett fák, obszidiánkristályok, repkedő parazsak). Sok díszlet mozog is (ringó fák és pálmák, hulló hó, lebegő por és parázs, forgó szélmalom és távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok). A pálya réteges, kiemelt 3D-s megjelenést kapott: a szigetek és a három kalandút vastag, sziklás oldalfallal, vetett árnyékkal és fény-árnyék rétegekkel emelkedik ki, a mezők domború, fényes felszínű korongok, a játékosbábuk pedig árnyékos, színes 3D-s figurák (aktív körben enyhén lebegnek). Minden minigame saját témájú, animált, 3D-s TV-s színpadot kap a játéktér mögé (pl. neon arcade-terem, órásműhely, viharos labor, koncertszínpad, napos kert, dojo, csillagvizsgáló, buborékfürdő, kincsesbarlang, kísértetkastély, rakétapálya, stadion, banktrezor).
 
+## Képernyőképek
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/board-3d-map.jpg" alt="A teljes 3D-s pálya"><br><sub>A teljes 3D-s pálya: Csillagfény-erdő, Fagyos csúcs, Sivatagi karaván és Parázs szurdok</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/board-3d-pawns.jpg" alt="3D-s játékosbábuk"><br><sub>3D-s játékosbábuk árnyékkal, fénnyel és aktív körben lebegő animációval</sub></td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center"><img src="docs/screenshots/tv-board.jpg" alt="TV-s játéktér"><br><sub>A TV-s játéktér: domború mezők, 3D-s bábuk és a téli kalandút</sub></td>
+  </tr>
+</table>
+
+### TV minigame színpadok
+
+<table>
+  <tr>
+    <td width="33%" align="center"><img src="docs/screenshots/mg-timing.jpg" alt="Időzítés"><br><sub>Időzítés – órásműhely</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/mg-tug.jpg" alt="Kötélhúzás"><br><sub>Kötélhúzás – kikötő naplementében</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/mg-rocket.jpg" alt="Rakétaroham"><br><sub>Rakétaroham – űrállomás</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/mg-relay.jpg" alt="Csapatstaféta"><br><sub>Csapatstaféta – stadion</sub></td>
+    <td align="center"><img src="docs/screenshots/mg-heist.jpg" alt="Bankrabló"><br><sub>Bankrabló – trezor és lézersugarak</sub></td>
+    <td align="center"><img src="docs/screenshots/mg-gesture.jpg" alt="Ujjtorna"><br><sub>Ujjtorna – dojo</sub></td>
+  </tr>
+</table>
+
+### Telefon és kártyák
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/phone-dice.jpg" width="210" alt="3D d10 dobás"><br><sub>3D d10 dobás pörgés közben</sub></td>
+    <td align="center"><img src="docs/screenshots/phone-ghost.jpg" width="210" alt="Kísértetjárás telefon"><br><sub>Kísértetjárás – Szellem</sub></td>
+    <td align="center"><img src="docs/screenshots/phone-heist.jpg" width="210" alt="Bankrabló telefon"><br><sub>Bankrabló – Tolvaj</sub></td>
+    <td align="center"><img src="docs/screenshots/tv-cards.jpg" width="360" alt="Eseménykártyák"><br><sub>Eseménykártya-választás a TV-n</sub></td>
+  </tr>
+</table>
+
 ## Letöltés (házigazda csomag)
 
 A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platformos zip-ek **tartalmazzák a Node.js futtatókörnyezetet és a függőségeket is**, így semmit nem kell telepíteni – csak kicsomagolni és elindítani:
