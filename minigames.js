@@ -953,8 +953,8 @@ function startBumperGame(room, type) {
   const startsAt = now + COUNTDOWN_MS;
   const isBrawl = type === 'brawl';
   const duration = isBrawl ? 48000 : 52000;
-  const ringStart = isBrawl ? 0.86 : 1;
-  const ringEnd = isBrawl ? 0.42 : 0.45;
+  const ringStart = isBrawl ? 1.08 : 1;
+  const ringEnd = isBrawl ? 0.54 : 0.45;
   const ACCEL = isBrawl ? 4.4 : 4.0;
   const MAX_SPEED = isBrawl ? 1.0 : 0.85;
   const FRICTION = 2.6;
@@ -963,11 +963,12 @@ function startBumperGame(room, type) {
   const players = room.players;
   const lanes = {};
   const n = Math.max(1, players.length);
+  const spawnRadius = isBrawl ? 0.68 : 0.58;
   players.forEach((p, i) => {
     const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
     lanes[p.id] = {
-      x: Math.cos(ang) * 0.58,
-      y: Math.sin(ang) * 0.58,
+      x: Math.cos(ang) * spawnRadius,
+      y: Math.sin(ang) * spawnRadius,
       vx: 0,
       vy: 0,
       ix: 0,
@@ -1131,6 +1132,11 @@ function startBumperGame(room, type) {
       } else {
         aliveCount += 1;
       }
+    }
+    if (isBrawl && players.length > 1 && aliveCount <= 1) {
+      snapshot(t, elapsed);
+      finishGame(t, elapsed);
+      return;
     }
     if (t - lastSnap >= 45) {
       lastSnap = t;
