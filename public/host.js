@@ -1535,13 +1535,11 @@
   let tugData = null;
   let bulbPunches = [];
   let raceData = null;
-  let ghostRoundData = null;
-  let ghostRevealData = null;
   let heistData = null;
   let introSoundCount = null;
   let startSoundCount = null;
   const snapBuf = window.PMInterp ? window.PMInterp.createBuffer({ delayMs: 110, maxExtrapMs: 140 }) : null;
-  const tugBuf = window.PMInterp ? window.PMInterp.createBuffer({ delayMs: 110, maxExtrapMs: 140 }) : null;
+  const tugBuf = window.PMInterp ? window.PMInterp.createBuffer({ delayMs: 80, maxExtrapMs: 80 }) : null;
   const raceBuf = window.PMInterp ? window.PMInterp.createBuffer({ delayMs: 110, maxExtrapMs: 140 }) : null;
   const heistBuf = window.PMInterp ? window.PMInterp.createBuffer({ delayMs: 110, maxExtrapMs: 140 }) : null;
 
@@ -1563,8 +1561,6 @@
     tugData = null;
     bulbPunches = [];
     raceData = null;
-    ghostRoundData = null;
-    ghostRevealData = null;
     heistData = null;
     introSoundCount = null;
     startSoundCount = null;
@@ -2778,12 +2774,16 @@
     const knot = $('tug-knot');
     const lp = $('tug-left-pulls');
     const rp = $('tug-right-pulls');
+    const leftCard = arenaEl.querySelector('.tug-left');
+    const rightCard = arenaEl.querySelector('.tug-right');
     arena = {
       tick(now) {
         setMGTimer(now, mg.startsAt, mg.startsAt + mg.duration);
         const d = tugData;
-        const pos = d ? d.pos : 0;
+        const pos = Math.max(-1, Math.min(1, d ? d.pos : 0));
         if (knot) knot.style.left = `${(50 - pos * 36).toFixed(2)}%`;
+        if (leftCard) leftCard.classList.toggle('tug-winning', pos > 0.02);
+        if (rightCard) rightCard.classList.toggle('tug-winning', pos < -0.02);
         if (lp) lp.textContent = `${d ? d.teamPulls[0] : 0} húzás`;
         if (rp) rp.textContent = `${d ? d.teamPulls[1] : 0} húzás`;
         const cap = $('tug-caption');
@@ -3110,112 +3110,6 @@
     };
   }
 
-  function ghostRoomsList(mg) {
-    return (
-      mg.rooms ||
-      Array.from({ length: mg.roomsCount || 3 }, (_, i) => ({
-        id: i,
-        name: `${i + 1}. szoba`,
-        color: '#6f8aa8',
-      }))
-    );
-  }
-
-  function buildGhostArena(st, mg) {
-    const solo = st.players.find((p) => p.id === mg.soloId);
-    const hunters = st.players.filter((p) => p.id !== mg.soloId);
-    arenaEl.innerHTML = `<div class="ghost-stage">
-      <div class="ghost-roles">
-        <div class="ghost-role" style="--tc:${mg.soloColor || '#b07d95'}">
-          <span class="ghost-role-label">${esc(mg.soloRole || 'Szellem')}</span>
-          <span class="ghost-role-members">${solo ? hostChip(solo) : ''}</span>
-        </div>
-        <div class="ghost-score"><span id="ghost-score-solo">0</span><span class="ghost-score-sep">–</span><span id="ghost-score-hunters">0</span></div>
-        <div class="ghost-role hunters" style="--tc:${mg.hunterColor || '#5f8a7a'}">
-          <span class="ghost-role-label">${esc(mg.hunterRole || 'Szellemvadászok')}</span>
-          <span class="ghost-role-members">${hunters.map(hostChip).join('')}</span>
-        </div>
-      </div>
-      <div class="ghost-round-label" id="ghost-round-label">1 / ${mg.totalRounds || 5}. kör</div>
-      <div class="ghost-rooms" id="ghost-rooms"></div>
-      <div class="ghost-caption" id="ghost-caption">Készülj…</div>
-    </div>`;
-    arena = {
-      tick(now) {
-        const r = ghostRoundData;
-        const rv = ghostRevealData;
-        if (!r) {
-          $('mg-timer-text').textContent = now < mg.startsAt ? `Készülj… ${Math.max(0, (mg.startsAt - now) / 1000).toFixed(1)}` : 'Készülj…';
-          $('mg-timer-fill').style.width = '100%';
-          $('mg-timer-fill').style.background = '#facc15';
-          return;
-        }
-        if (rv && rv.round === r.round) {
-          $('mg-timer-text').textContent = r.round >= (mg.totalRounds || 5) ? 'Vége…' : 'Következő kör…';
-          $('mg-timer-fill').style.width = '0%';
-          $('mg-timer-fill').style.background = '#facc15';
-        } else if (now <= r.endsAt) {
-          setMGTimer(now, r.startsAt, r.endsAt);
-        } else {
-          $('mg-timer-text').textContent = 'Felfedés…';
-          $('mg-timer-fill').style.width = '0%';
-          $('mg-timer-fill').style.background = '#facc15';
-        }
-      },
-    };
-    updateGhostArena(st, mg);
-  }
-
-  function updateGhostArena(st, mg) {
-    const roomsEl = $('ghost-rooms');
-    const roundLbl = $('ghost-round-label');
-    const cap = $('ghost-caption');
-    if (roundLbl) {
-      const rn = ghostRoundData ? ghostRoundData.round : 1;
-      roundLbl.textContent = `${ghostRoundData ? rn : 1} / ${(ghostRoundData && ghostRoundData.totalRounds) || mg.totalRounds || 5}. kör`;
-    }
-    if (!roomsEl) return;
-    const rd = ghostRoundData;
-    const rv = ghostRevealData && rd && ghostRevealData.round === rd.round ? ghostRevealData : null;
-    const roomsList = ghostRoomsList(mg);
-    roomsEl.innerHTML = roomsList
-      .map((room) => {
-        const hitters = rv
-          ? st.players.filter((p) => p.id !== mg.soloId && rv.picks && rv.picks[p.id] === room.id)
-          : [];
-        const ghostHere = !!rv && rv.ghostRoom === room.id;
-        let mark = rd || rv ? '?' : '';
-        if (rv) mark = ghostHere ? '👻' : '';
-        let sub = '';
-        if (rv && ghostHere) {
-          sub = hitters.length
-            ? `<span class="ghost-found-tag caught">megtalálták</span>`
-            : `<span class="ghost-found-tag escaped">megúszta</span>`;
-        } else if (hitters.length) {
-          sub = hitters.map((p) => `<span class="ghost-hitter-dot" style="background:${COLORS[p.colorIndex] || '#888'}">${esc((p.name[0] || '?').toUpperCase())}</span>`).join('');
-        }
-        if (rv && hitters.length && ghostHere) {
-          sub += hitters.map((p) => `<span class="ghost-hitter-dot" style="background:${COLORS[p.colorIndex] || '#888'}">${esc((p.name[0] || '?').toUpperCase())}</span>`).join('');
-        }
-        return `<div class="ghost-room ${ghostHere ? 'ghost-here' : ''} ${rv && hitters.length ? 'caught-room' : ''}" style="--rc:${room.color}">
-          <div class="ghost-door"><span class="ghost-door-num">${room.id + 1}</span><span class="ghost-door-mark">${mark}</span></div>
-          <div class="ghost-room-hitters">${sub}</div>
-        </div>`;
-      })
-      .join('');
-    if (cap) {
-      if (rv) cap.textContent = rv.escaped ? 'A Szellem megúszta ezt a kört!' : `Megtalálták! ${rv.foundBy.length} vadász rátalált a Szellemre.`;
-      else if (rd) cap.textContent = 'A Szellem szobát választ, a Vadászok keresik…';
-      else cap.textContent = 'Készülj…';
-    }
-    const sEl = $('ghost-score-solo');
-    const hEl = $('ghost-score-hunters');
-    if (sEl && hEl) {
-      sEl.textContent = String(rv ? rv.soloEscapes : 0);
-      hEl.textContent = String(rv ? rv.hunterFinds : 0);
-    }
-  }
-
   function buildHeistArena(st, mg) {
     const soloP = st.players.find((p) => p.id === mg.soloId);
     const hunters = st.players.filter((p) => p.id !== mg.soloId);
@@ -3282,7 +3176,6 @@
     else if (mg.type === 'bulb') buildBulbArena(st, mg);
     else if (mg.type === 'rocket') buildRocketArena(st, mg);
     else if (mg.type === 'relay') buildRelayArena(st, mg);
-    else if (mg.type === 'ghost') buildGhostArena(st, mg);
     else if (mg.type === 'heist') buildHeistArena(st, mg);
   }
 
@@ -3447,25 +3340,6 @@
     syncClock(d.serverNow);
     if (raceBuf) raceBuf.push(d);
     else raceData = d;
-  });
-
-  socket.on('mg:ghostRound', (d) => {
-    syncClock(d.serverNow);
-    ghostRoundData = d;
-    ghostRevealData = null;
-    if (mgKey && mgKey.startsWith('ghost:') && state) {
-      updateGhostArena(state, state.minigame);
-      sfx('beep');
-    }
-  });
-
-  socket.on('mg:ghostReveal', (d) => {
-    syncClock(d.serverNow);
-    ghostRevealData = d;
-    if (mgKey && mgKey.startsWith('ghost:') && state) {
-      updateGhostArena(state, state.minigame);
-      sfx('click');
-    }
   });
 
   socket.on('dice:state', (d) => {

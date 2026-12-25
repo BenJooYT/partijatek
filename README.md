@@ -2,7 +2,7 @@
 
 Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a pálya, a telefonok a kontrollerek. 2–12 játékos, teljesen magyar felülettel.
 
-A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú zöld sziget központi tóval, tündérfényű csillaglámpás fával, vándorló szélmalommal, ősi romokkal, sátras-kempingezős pihenőhellyel, pislákoló mécsesekkel és sűrű, ringó fenyves-erdővel. A három elágazásból három hosszú, kifelé kanyarodó kalandút nyílik (+21–23 extra lépés a rövid úthoz képest), és **mindegyiknek saját témája van**: északnyugaton a **Fagyos csúcs** (hómező, jeges tó, fenyves, csillagvizsgáló, faház kéményfüsttel, hóemberek, hulló hó), északkeleten a **Sivatagi karaván** (homokdűnék, pálmák, kaktuszok, piramis, oázis, bazársátor, teve, szálló por), délen pedig a **Parázs szurdok** (sötét bazaltvidék, vulkáni kráter izzó lávatóval, elszenesedett fák, obszidiánkristályok, repkedő parazsak). Sok díszlet mozog is (ringó fák és pálmák, hulló hó, lebegő por és parázs, forgó szélmalom és távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok). A pálya réteges, kiemelt 3D-s megjelenést kapott: a szigetek és a három kalandút vastag, sziklás oldalfallal, vetett árnyékkal és fény-árnyék rétegekkel emelkedik ki, a mezők domború, fényes felszínű korongok, a játékosbábuk pedig árnyékos, színes 3D-s figurák (aktív körben enyhén lebegnek). Minden minigame saját témájú, animált, 3D-s TV-s színpadot kap a játéktér mögé (pl. neon arcade-terem, órásműhely, viharos labor, koncertszínpad, napos kert, dojo, csillagvizsgáló, buborékfürdő, kincsesbarlang, kísértetkastély, rakétapálya, stadion, banktrezor). A kör előtti visszaszámlálás alatt minden minigame saját rövid, animált tutorial-jelenetét mutatja a TV (hogyan kell játszani, milyen vezérlés kell), a minigame után pedig a TV teljes pályaképpel tér vissza, és látványosan felvillantja a csillagmezőt egy rövid hangjelzéssel. A játék rengeteg hangeffektet és részecske-FX-et kapott: érmék, csillagok, porfelhők, konfetti, tűzijátékok a TV-n, valamint tapintás-visszajelzők, szikrák és hangok a telefonon.
+A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú zöld sziget központi tóval, tündérfényű csillaglámpás fával, vándorló szélmalommal, ősi romokkal, sátras-kempingezős pihenőhellyel, pislákoló mécsesekkel és sűrű, ringó fenyves-erdővel. A három elágazásból három hosszú, kifelé kanyarodó kalandút nyílik (+21–23 extra lépés a rövid úthoz képest), és **mindegyiknek saját témája van**: északnyugaton a **Fagyos csúcs** (hómező, jeges tó, fenyves, csillagvizsgáló, faház kéményfüsttel, hóemberek, hulló hó), északkeleten a **Sivatagi karaván** (homokdűnék, pálmák, kaktuszok, piramis, oázis, bazársátor, teve, szálló por), délen pedig a **Parázs szurdok** (sötét bazaltvidék, vulkáni kráter izzó lávatóval, elszenesedett fák, obszidiánkristályok, repkedő parazsak). Sok díszlet mozog is (ringó fák és pálmák, hulló hó, lebegő por és parázs, forgó szélmalom és távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok). A pálya réteges, kiemelt 3D-s megjelenést kapott: a szigetek és a három kalandút vastag, sziklás oldalfallal, vetett árnyékkal és fény-árnyék rétegekkel emelkedik ki, a mezők domború, fényes felszínű korongok, a játékosbábuk pedig árnyékos, színes 3D-s figurák (aktív körben enyhén lebegnek). Minden minigame saját témájú, animált, 3D-s TV-s színpadot kap a játéktér mögé (pl. neon arcade-terem, órásműhely, viharos labor, koncertszínpad, napos kert, dojo, csillagvizsgáló, buborékfürdő, kincsesbarlang, kikötő naplementében, rakétapálya, stadion, banktrezor). A kör előtti visszaszámlálás alatt minden minigame saját rövid, animált tutorial-jelenetét mutatja a TV (hogyan kell játszani, milyen vezérlés kell), a minigame után pedig a TV teljes pályaképpel tér vissza, és látványosan felvillantja a csillagmezőt egy rövid hangjelzéssel. A játék rengeteg hangeffektet és részecske-FX-et kapott: érmék, csillagok, porfelhők, konfetti, tűzijátékok a TV-n, valamint tapintás-visszajelzők, szikrák és hangok a telefonon.
 
 ## Képernyőképek
 
@@ -36,7 +36,6 @@ A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú z
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/phone-dice.jpg" width="210" alt="3D d10 kocka"><br><sub>3D d10 kocka a telefonon – a számok a lapokon</sub></td>
-    <td align="center"><img src="docs/screenshots/phone-ghost.jpg" width="210" alt="Kísértetjárás telefon"><br><sub>Kísértetjárás – Szellem</sub></td>
     <td align="center"><img src="docs/screenshots/phone-heist.jpg" width="210" alt="Bankrabló telefon"><br><sub>Bankrabló – Tolvaj</sub></td>
     <td align="center"><img src="docs/screenshots/tv-cards.jpg" width="360" alt="Eseménykártyák"><br><sub>Eseménykártya-választás a TV-n</sub></td>
   </tr>
@@ -147,7 +146,7 @@ Ha nem akarsz helyi CA-t telepíteni (pl. iPhone Safarihoz), használhatsz nyilv
 4. A kör végén mindenki egyszerre játszik egy minijátékot. A játékok három formátumúak lehetnek:
    - **Mindenki mindenki ellen:** a helyezés érmei (2 játékosnál 6, 3; 3 játékosnál 6, 3, 2; 4 vagy több játékosnál 6, 5, 4, 3, 2, 1, majd 0).
    - **Csapat vs csapat:** a két csapatot a játék sorsolja (Piros csapat / Kék csapat); ha az egyik csapat nyer, minden tagja +10 érmét kap, döntetlennél mindkét csapat +5-öt.
-   - **1 mindenki ellen:** egy játékos a többiek ellen játszik (pl. Szellem a Szellemvadászok ellen, Tolvaj az Őrök ellen). Ha a magányos játékos nyer, +10 érme jár; ha a többiek nyernek, mindenki +5 érmét kap (egyetlen ellenfél esetén +10).
+   - **1 mindenki ellen:** egy játékos a többiek ellen játszik (pl. Tolvaj az Őrök ellen). Ha a magányos játékos nyer, +10 érme jár; ha a többiek nyernek, mindenki +5 érmét kap (egyetlen ellenfél esetén +10).
 5. A játék végén a legtöbb csillaggal (majd a legtöbb érmével) rendelkező játékos nyer. A TV-n az „Új játék” gombbal a csatlakozott játékosokkal újrakezdhető.
 
 ### Tárgyak (tarsoly, legfeljebb 3)
@@ -197,11 +196,10 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 | **Kötélhúzás** | **Csapat vs csapat:** 5 kör × 5 mp (összesen 25 mp) – húzd át a kötelet a saját oldaladra a csapatoddal, a legtöbb kört nyerő csapat győz | érintés (HÚZD! gomb) |
 | **Rakétaroham** | **Csapat vs csapat:** nyomkodd a gombot, és töltsétek fel a csapatotok rakétáját elsőként 540 pontig (90 mp); a pontok a csapatlétszámmal normalizáltak | érintés (HAJTS! gomb) |
 | **Csapatstaféta** | **Csapat vs csapat:** váltott váltásban csak az aktív futó nyomhat – 45 nyomásos váltásokkal 540 pontért versenyeztek (90 mp) | érintés (FUTOK! gomb) |
-| **Kísértetjárás** | **1 mindenki ellen:** a Szellem 13 körön át szobát választ (2,6 mp választás + 2 mp felfedés), a Szellemvadászok közösen keresik – ki találja el többször? | érintés (szobagombok) |
 | **Bankrabló** | **1 mindenki ellen:** a Tolvaj a zsákmányt, az Őrök a riasztást töltik – ki ér előbb 560 pontig? (90 mp) | érintés (LOPAKODJ! / RIASZTÁS!) |
 | **Izzófutás** | Fuss az izzóval a szellemek elől 500 lépésen át a foglalatig – üss, ha Boo támad (90 mp) | érintés (FUTÁS! / ÜTÉS!) |
 
-A csapat- és 1 mindenki elleni játékoknál a TV és a telefon is kiírja a csapatot/szerepet (pl. „Te vagy a Szellem”), és az eredményhirdetés csapatszintű érméket oszt.
+A csapat- és 1 mindenki elleni játékoknál a TV és a telefon is kiírja a csapatot/szerepet (pl. „Te vagy a Tolvaj”), és az eredményhirdetés csapatszintű érméket oszt.
 
 A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a telefont, amíg a visszaszámlálás tart. Ha a mozgásérzékelő nem érhető el, az alsó sávon ujjal is lehet irányítani.
 

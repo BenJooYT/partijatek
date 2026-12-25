@@ -726,9 +726,6 @@
   let lastPotato = null;
   let lastTug = null;
   let lastRace = null;
-  let ghostUi = null;
-  let lastGhostRound = null;
-  let lastGhostReveal = null;
   let lastHeist = null;
   let bulbUi = null;
   let duelLocalPick = null;
@@ -773,9 +770,6 @@
     lastPotato = null;
     lastTug = null;
     lastRace = null;
-    ghostUi = null;
-    lastGhostRound = null;
-    lastGhostReveal = null;
     lastHeist = null;
     bulbUi = null;
     playKey = null;
@@ -1365,7 +1359,6 @@
     else if (mg.type === 'bulb') buildBulbPhone(mg, me);
     else if (mg.type === 'rocket') buildRocketPhone(mg, me);
     else if (mg.type === 'relay') buildRelayPhone(mg, me);
-    else if (mg.type === 'ghost') buildGhostPhone(mg, me);
     else if (mg.type === 'heist') buildHeistPhone(mg, me);
   }
 
@@ -2501,7 +2494,8 @@
     });
     tickFn = (now) => {
       const d = lastTug;
-      if (d && knot) knot.style.left = `${(50 - d.pos * 36).toFixed(2)}%`;
+      const pos = Math.max(-1, Math.min(1, d ? d.pos : 0));
+      if (d && knot) knot.style.left = `${(50 - pos * 36).toFixed(2)}%`;
       if (now < mg.startsAt) {
         status.textContent = `Készülj… ${((mg.startsAt - now) / 1000).toFixed(1)}`;
       } else if (now > mg.startsAt + mg.duration) {
@@ -2515,9 +2509,9 @@
         status.textContent =
           roundTxt +
           (d
-            ? d.pos > 0.05
+            ? pos > 0.05
               ? `A ${teamNames[0]} húz!`
-              : d.pos < -0.05
+              : pos < -0.05
                 ? `A ${teamNames[1]} húz!`
                 : 'Félúton a kötél!'
             : 'Húzd! Húzd!');
@@ -2619,116 +2613,6 @@
       } else {
         btn.disabled = true;
         statusEl.textContent = activeP ? `${activeP.name} fut… várd a váltást!` : 'Várd a váltást…';
-      }
-    };
-  }
-
-  function buildGhostPhone(mg, me) {
-    const solo = me.id === mg.soloId;
-    const color = solo ? mg.soloColor || '#b07d95' : mg.hunterColor || '#5f8a7a';
-    const rooms =
-      mg.rooms ||
-      Array.from({ length: mg.roomsCount || 3 }, (_, i) => ({
-        id: i,
-        name: `${i + 1}. szoba`,
-        color: '#6f8aa8',
-      }));
-    const cols = rooms.length <= 4 ? rooms.length : rooms.length <= 6 ? 3 : 4;
-    $('game-main').innerHTML = `
-      <div class="ghost-phone ${solo ? 'solo' : 'hunter'}" style="--tc:${color}">
-        <div class="ghost-phone-role">${solo ? `TE VAGY A ${esc(mg.soloRole || 'SZELLEM')}` : `TE VAGY ${esc(mg.hunterRole || 'SZELLEMVADÁSZ')}`}</div>
-        <div class="ghost-phone-head">
-          <span id="ghost-phone-round">1 / ${mg.totalRounds || 5}. kör</span>
-          <span id="ghost-phone-score"></span>
-        </div>
-        <div class="ghost-phone-prompt" id="ghost-phone-prompt">Készülj…</div>
-        <div class="ghost-phone-grid" id="ghost-phone-grid" style="grid-template-columns:repeat(${cols},1fr)">
-          ${rooms
-            .map(
-              (r) =>
-                `<button class="ghost-room-btn" data-room="${r.id}" style="--rc:${r.color}" disabled><span class="ghost-room-btn-num">${r.id + 1}</span><span class="ghost-room-btn-name">szoba</span></button>`
-            )
-            .join('')}
-        </div>
-        <div class="ghost-phone-feedback" id="ghost-phone-feedback"></div>
-      </div>`;
-    const grid = $('ghost-phone-grid');
-    const promptEl = $('ghost-phone-prompt');
-    const roundEl = $('ghost-phone-round');
-    const scoreEl = $('ghost-phone-score');
-    const feedbackEl = $('ghost-phone-feedback');
-    const btns = Array.from(grid.querySelectorAll('.ghost-room-btn'));
-    let activeRound = 0;
-    let roundEndsAt = 0;
-    let roundActive = false;
-    let chosenRoom = null;
-    const onRound = (d) => {
-      activeRound = d.round;
-      roundEndsAt = d.endsAt;
-      roundActive = true;
-      chosenRoom = null;
-      roundEl.textContent = `${d.round} / ${d.totalRounds}. kör`;
-      promptEl.textContent = solo ? 'Hova bújsz el? Válassz szobát!' : 'Melyik szobában bujkál a Szellem?';
-      feedbackEl.textContent = '';
-      btns.forEach((b) => {
-        b.disabled = false;
-        b.classList.remove('chosen', 'ghost', 'correct', 'wrong');
-      });
-    };
-    const onReveal = (d) => {
-      roundActive = false;
-      const myPick = d.picks ? d.picks[meId] : undefined;
-      btns.forEach((b) => {
-        const rid = Number(b.dataset.room);
-        b.disabled = true;
-        if (rid === d.ghostRoom) b.classList.add('ghost');
-        if (rid === myPick) {
-          b.classList.add('chosen');
-          b.classList.add(rid === d.ghostRoom ? 'correct' : 'wrong');
-        }
-      });
-      scoreEl.textContent = `${d.soloEscapes} – ${d.hunterFinds}`;
-      promptEl.textContent = d.escaped ? 'A Szellem megúszta ezt a kört!' : 'A Vadászok megtalálták a Szellemet!';
-      if (solo) {
-        feedbackEl.textContent = d.escaped
-          ? `Megúsztad! A vadászok nem találtak meg a ${d.ghostRoom + 1}. szobában.`
-          : `Elkaptak! ${d.foundBy.length} vadász megtalált a ${d.ghostRoom + 1}. szobában.`;
-      } else {
-        feedbackEl.textContent =
-          myPick === d.ghostRoom
-            ? `ELTALÁLTAD! A Szellem a ${d.ghostRoom + 1}. szobában volt.`
-            : `Nem találtad el – a Szellem a ${d.ghostRoom + 1}. szobában volt.`;
-      }
-    };
-    ghostUi = { onRound, onReveal };
-    btns.forEach((btn) => {
-      btn.addEventListener('pointerdown', (e) => {
-        if (e && e.preventDefault) e.preventDefault();
-        if (!roundActive || chosenRoom !== null) return;
-        const t = serverNow();
-        if (t < mg.startsAt || t > roundEndsAt + 200) return;
-        const rid = Number(btn.dataset.room);
-        chosenRoom = rid;
-        btn.classList.add('chosen');
-        btns.forEach((b) => {
-          b.disabled = true;
-        });
-        socket.emit('mg:event', { kind: 'ghostPick', round: activeRound, room: rid });
-        feedbackEl.textContent = `Választottad: ${rid + 1}. szoba – várj a felfedésre…`;
-      });
-    });
-    if (lastGhostRound) {
-      onRound(lastGhostRound);
-      if (lastGhostReveal && lastGhostReveal.round === lastGhostRound.round) onReveal(lastGhostReveal);
-    }
-    tickFn = (now) => {
-      if (!roundActive) return;
-      if (now > roundEndsAt + 250) {
-        roundActive = false;
-        btns.forEach((b) => {
-          b.disabled = true;
-        });
-        promptEl.textContent = 'Felfedés…';
       }
     };
   }
@@ -3207,19 +3091,6 @@
   socket.on('mg:race', (d) => {
     syncClock(d.serverNow);
     lastRace = d;
-  });
-
-  socket.on('mg:ghostRound', (d) => {
-    syncClock(d.serverNow);
-    lastGhostRound = d;
-    lastGhostReveal = null;
-    if (ghostUi) ghostUi.onRound(d);
-  });
-
-  socket.on('mg:ghostReveal', (d) => {
-    syncClock(d.serverNow);
-    lastGhostReveal = d;
-    if (ghostUi) ghostUi.onReveal(d);
   });
 
   socket.on('mg:heist', (d) => {

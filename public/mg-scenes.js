@@ -790,48 +790,6 @@
     </div>`;
   };
 
-  scenes.ghost = function () {
-    let doorsL = '',
-      doorsR = '';
-    for (let i = 0; i < 3; i++) {
-      const t = i / 3;
-      const sL = 0.55 + t * 0.55;
-      const xL = 80 + i * 100;
-      const yL = 420 - i * 48;
-      const wL = 74 * sL,
-        hL = 156 * sL;
-      doorsL += `<g transform="translate(${f(xL)} ${f(yL)}) scale(${f(sL)})"><rect width="88" height="176" rx="8" fill="#2c2352" stroke="#7a5c9c" stroke-width="5"/><rect x="10" y="10" width="68" height="156" rx="5" fill="#191433"/><circle cx="68" cy="92" r="6" fill="#f0c97a"/><text x="44" y="34" font-size="16" font-weight="900" fill="#b9a8d8" text-anchor="middle">?</text></g>`;
-      const sR = 0.55 + t * 0.55;
-      const xR = 1200 - i * 100 - 88 * sR;
-      const yR = 420 - i * 48;
-      doorsR += `<g transform="translate(${f(xR)} ${f(yR)}) scale(${f(sR)})"><rect width="88" height="176" rx="8" fill="#2c2352" stroke="#7a5c9c" stroke-width="5"/><rect x="10" y="10" width="68" height="156" rx="5" fill="#191433"/><circle cx="20" cy="92" r="6" fill="#f0c97a"/><text x="44" y="34" font-size="16" font-weight="900" fill="#b9a8d8" text-anchor="middle">?</text></g>`;
-    }
-    return `<div class="mgs mgs--ghost">
-      <div class="mgs-bg"></div>
-      ${svg(
-        '0 0 1280 800',
-        'mgs-svg-far',
-        `<defs><linearGradient id="ghSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#080b22"/><stop offset=".55" stop-color="#181f47"/><stop offset="1" stop-color="#0e122a"/></linearGradient><radialGradient id="ghMist" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#9b7bff" stop-opacity=".28"/><stop offset="1" stop-color="#9b7bff" stop-opacity="0"/></radialGradient></defs>
-        <rect width="1280" height="800" fill="url(#ghSky)"/>
-        <circle cx="640" cy="360" r="430" fill="url(#ghMist)"/>
-        ${starField(40, 201, '#b9a8e8', 1.8)}
-        <path d="M0 540 L 260 380 L 640 320 L 1020 380 L 1280 540 L 1280 800 L0 800Z" fill="#0b0f26"/>
-        <path d="M 640 320 L 640 800 M 100 560 L 640 320 L 1180 560 M 260 380 L 640 500 L 1020 380" stroke="#3a407a" stroke-width="2" opacity=".45"/>
-        <path d="${wavePath(690, 22, 140, 0)}" fill="#9b7bff" opacity=".13" class="mgs-wave"/>
-        <path d="${wavePath(730, 18, 130, 60)}" fill="#35e0ff" opacity=".1" class="mgs-wave mgs-wave--rev"/>
-        ${doorsL}${doorsR}
-        <g transform="translate(568 258)"><rect width="144" height="230" rx="8" fill="#171232" stroke="#8c6bb0" stroke-width="6"/><path d="M 10 40 H 134" stroke="#4a3b7a" stroke-width="3"/><rect x="46" y="84" width="52" height="70" rx="4" fill="#26203f"/><circle cx="88" cy="120" r="5" fill="#f0c97a"/></g>
-        <g class="mgs-candle mgs-candle--ghost"><rect x="360" y="560" width="8" height="40" fill="#d9d2c0"/><ellipse cx="364" cy="556" rx="7" ry="12" fill="#ffe9a8"/></g>
-        <g class="mgs-candle mgs-candle--ghost mgs-delay"><rect x="910" y="560" width="8" height="40" fill="#d9d2c0"/><ellipse cx="914" cy="556" rx="7" ry="12" fill="#ffe9a8"/></g>
-        <g transform="translate(640 470) scale(1.5)"><g class="mgs-ghost mgs-ghost--far"><path d="M -44 40 Q -48 -28 0 -44 Q 48 -28 44 40 L 32 30 L 22 42 L 10 30 L 0 42 L -12 30 L -24 42 L -36 30Z" fill="#d9f4ff" opacity=".35"/><ellipse cx="-14" cy="-10" rx="7" ry="10" fill="#12203c"/><ellipse cx="14" cy="-10" rx="7" ry="10" fill="#12203c"/></g></g>
-        <g class="mgs-bat" transform="translate(420 150) scale(0.8)"><path d="M0 0 Q -18 -18 -36 -8 Q -24 -8 -22 4 Q -12 -2 0 8 Q 12 -2 22 4 Q 24 -8 36 -8 Q 18 -18 0 0Z" fill="#2a2148"/></g>
-        <g class="mgs-bat mgs-delay" transform="translate(880 190) scale(0.6)"><path d="M0 0 Q -18 -18 -36 -8 Q -24 -8 -22 4 Q -12 -2 0 8 Q 12 -2 22 4 Q 24 -8 36 -8 Q 18 -18 0 0Z" fill="#2a2148"/></g>`
-      )}
-      <div class="mgs-fx">${particles('fog', 10, ['#b9a8e8', '#7fe9ff', '#ffffff'], 202, { ymin: 55, ymax: 92, sMin: 26, sMax: 64 })}</div>
-      <div class="mgs-shade"></div>
-    </div>`;
-  };
-
   scenes.heist = function () {
     let windows = '';
     const rnd = makeRng(211);
@@ -1075,17 +1033,6 @@
         <div class="mgt-relay-baton">🏃</div>
         <div class="mgt-smallbtn mgt-pulse">FUTOK!</div>
         <div class="mgt-art-sub">Csak az aktív futó nyomhat – gyorsan vált a staféta!</div>
-      </div>`,
-    },
-    ghost: {
-      accent: '#c4b5fd',
-      tag: 'REJTEK • TIPPELÉS',
-      steps: ['A Szellem elbújik egy szobában, a Szellemvadászok keresik.', 'A vadászok szobát választanak – a Szellemnek meg kell úsznia, vagy lebukik!'],
-      art: `<div class="mgt-art mgt-art--ghost">
-        <div class="mgt-rooms"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
-        <div class="mgt-ghosty">👻</div>
-        <div class="mgt-magnifier">🔍</div>
-        <div class="mgt-art-sub">Szellem: bújj el! Vadász: találd meg a szobáját!</div>
       </div>`,
     },
     heist: {

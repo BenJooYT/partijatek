@@ -80,11 +80,6 @@ const MINIGAMES = {
     desc: 'Váltott váltásban fussatok: csak az aktív futó nyomhat a telefonján!',
     format: 'team',
   },
-  ghost: {
-    name: 'Kísértetjárás',
-    desc: 'A Szellem elbújik egy szobában, a Szellemvadászok közösen keresik – ki találja el többször?',
-    format: 'solo',
-  },
   heist: {
     name: 'Bankrabló',
     desc: 'A Tolvaj a zsákmányt tölti, az Őrök a riasztót – ki ér előbb a végére?',
@@ -96,7 +91,6 @@ const TEAM_DEFS = [
   { name: 'Piros csapat', color: '#b06a63' },
   { name: 'Kék csapat', color: '#4f78a8' },
 ];
-const GHOST_ROOM_COLORS = ['#6f8aa8', '#a3736d', '#6f9a7f', '#c39a5b', '#8b7da8', '#5f9aa0', '#b0768d', '#8b8f6a'];
 
 function buildTeams(players) {
   const shuffled = shuffle(players);
@@ -1782,6 +1776,7 @@ function startTug(room) {
   let pos = 0;
   let roundIndex = 0;
   let roundEndsAt = startsAt + ROUND_MS;
+  let lastEmitAt = 0;
   let finished = false;
   const endsAt = startsAt + duration;
 
@@ -1803,6 +1798,7 @@ function startTug(room) {
   };
 
   function emitTug(t) {
+    lastEmitAt = t;
     room.emit('mg:tug', {
       pos: Math.round(pos * 1000) / 1000,
       teamPulls: [...teamPulls],
@@ -1856,12 +1852,14 @@ function startTug(room) {
       if (!(playerId in teams)) return;
       const t = Date.now();
       if (t < startsAt || t > endsAt) return;
+      if (t >= roundEndsAt) return;
       const team = teams[playerId];
       pulls[playerId] += 1;
       teamPulls[team] += 1;
       pos += (team === 0 ? 1 : -1) * (TAP_PULL / teamSize[team]);
       if (pos > 1) pos = 1;
       if (pos < -1) pos = -1;
+      if (t - lastEmitAt >= 45) emitTug(t);
     },
   };
 
@@ -1874,8 +1872,8 @@ function startTug(room) {
       if (finished) return;
     }
     if (t >= endsAt) { finishTug(); return; }
-    emitTug(t);
-  }, 100);
+    if (t - lastEmitAt >= 45) emitTug(t);
+  }, 50);
 
   room.later(finishTug, endsAt - now);
   room.broadcast();
@@ -2221,143 +2219,6 @@ function startRelay(room) {
   room.broadcast();
 }
 
-function startGhost(room) {
-  const now = Date.now();
-  const startsAt = now + COUNTDOWN_MS;
-  const players = room.players;
-  const { soloId, hunters } = pickSolo(players);
-  const roomsCount = Math.max(3, Math.min(8, hunters.length + 2));
-  const totalRounds = 13;
-  const pickMs = 2600;
-  const revealMs = 2000;
-  const soloRole = 'Szellem';
-  const hunterRole = 'Szellemvadászok';
-  const soloColor = '#b07d95';
-  const hunterColor = '#5f8a7a';
-  const rooms = Array.from({ length: roomsCount }, (_, i) => ({
-    id: i,
-    name: `${i + 1}. szoba`,
-    color: GHOST_ROOM_COLORS[i % GHOST_ROOM_COLORS.length],
-  }));
-  const hits = {};
-  for (const p of players) hits[p.id] = 0;
-  let soloEscapes = 0;
-  let hunterFinds = 0;
-  let current = null;
-  let finished = false;
-
-  room.publicMinigame = {
-    type: 'ghost',
-    name: MINIGAMES.ghost.name,
-    desc: MINIGAMES.ghost.desc,
-    format: 'solo',
-    formatLabel: '1 mindenki ellen',
-    startsAt,
-    totalRounds,
-    pickMs,
-    revealMs,
-    roomsCount,
-    rooms,
-    soloId,
-    soloRole,
-    hunterRole,
-    soloColor,
-    hunterColor,
-    serverNow: now,
-  };
-
-  function finishGhost() {
-    if (finished) return;
-    finished = true;
-    const soloWon = soloEscapes > hunterFinds;
-    const scores = {};
-    const details = {};
-    const totalHits = hunters.reduce((a, id) => a + (hits[id] || 0), 0);
-    const totalMisses = Math.max(0, hunters.length * totalRounds - totalHits);
-    for (const p of players) {
-      if (p.id === soloId) {
-        scores[p.id] = soloEscapes * 1000 + totalMisses;
-        details[p.id] = `${soloEscapes}/${totalRounds} körben megúszta · ${totalMisses} vadász nézett mellé`;
-      } else {
-        scores[p.id] = hits[p.id] * 1000 + (soloWon ? 0 : 100);
-        details[p.id] = `${hits[p.id]} találat · ${soloEscapes} megúszott kör`;
-      }
-    }
-    room.finishMinigame('ghost', scores, details, {
-      soloId,
-      hunters,
-      soloWon,
-      soloRole,
-      hunterRole,
-      soloScore: soloEscapes,
-      hunterScore: hunterFinds,
-      soloColor,
-      hunterColor,
-    });
-  }
-
-  function startRound(r) {
-    if (finished || room.phase !== 'minigame') return;
-    const t = Date.now();
-    const ghostRoom = Math.floor(Math.random() * roomsCount);
-    current = { index: r, ghostRoom, startAt: t, endsAt: t + pickMs, picks: {} };
-    room.emit('mg:ghostRound', {
-      round: r + 1,
-      totalRounds,
-      roomsCount,
-      rooms,
-      startsAt: t,
-      endsAt: t + pickMs,
-      serverNow: t,
-    });
-    room.later(() => {
-      if (finished || !current) return;
-      const foundBy = [];
-      for (const id of hunters) {
-        if (current.picks[id] === ghostRoom) {
-          foundBy.push(id);
-          hits[id] += 1;
-        }
-      }
-      if (foundBy.length === 0) soloEscapes += 1;
-      else hunterFinds += 1;
-      room.emit('mg:ghostReveal', {
-        round: r + 1,
-        ghostRoom,
-        picks: { ...current.picks },
-        foundBy,
-        escaped: foundBy.length === 0,
-        soloEscapes,
-        hunterFinds,
-        totalRounds,
-        serverNow: Date.now(),
-      });
-      room.later(() => {
-        if (finished) return;
-        if (r + 1 < totalRounds) startRound(r + 1);
-        else finishGhost();
-      }, revealMs);
-    }, pickMs);
-  }
-
-  room.mgHandler = {
-    event(playerId, kind, payload) {
-      if (finished || !current || kind !== 'ghostPick') return;
-      if (!(playerId in hits)) return;
-      if (Number(payload && payload.round) !== current.index + 1) return;
-      const t = Date.now();
-      if (t < current.startAt || t > current.endsAt + 300) return;
-      if (playerId in current.picks) return;
-      const roomId = Number(payload && payload.room);
-      if (!Number.isInteger(roomId) || roomId < 0 || roomId >= roomsCount) return;
-      current.picks[playerId] = roomId;
-    },
-  };
-
-  room.later(() => startRound(0), startsAt - now);
-  room.broadcast();
-}
-
 function startHeist(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
@@ -2490,7 +2351,6 @@ const MINIGAME_START = {
   bulb: startBulb,
   rocket: startRocket,
   relay: startRelay,
-  ghost: startGhost,
   heist: startHeist,
 };
 

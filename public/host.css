@@ -1931,6 +1931,10 @@ body.host {
   background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 22%, transparent), color-mix(in srgb, var(--tc) 5%, transparent));
 }
 
+.tug-team.tug-winning {
+  box-shadow: 0 0 0 2px var(--tc), 0 0 30px color-mix(in srgb, var(--tc) 55%, transparent);
+}
+
 .tug-team-title {
   font-size: clamp(16px, 1.6vw, 28px);
   font-weight: 900;
