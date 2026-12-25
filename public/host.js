@@ -575,6 +575,7 @@
   /* ---------- board local state ---------- */
 
   let localPos = {};
+  const moveTrack = new Map();
   let lastMoveSeq = -1;
   let boardGen = 0;
   let tileEls = new Map();
@@ -605,6 +606,8 @@
   let hostDieMode = 'none';
   let hostDiceRoll = null;
   let hostDiceStatic = null;
+  let hostMapDie = null;
+  let hostMapDieState = null;
   let diceStream = { playerId: null, snaps: [], lastRecv: 0, phase: '' };
 
   function hostMountDie() {
@@ -625,12 +628,124 @@
     return hostDie;
   }
 
+  function ensureMapDie() {
+    if (!window.D10) return null;
+    const wrap = $('map-die');
+    const canvas = wrap && wrap.querySelector('.map-die-canvas');
+    if (!wrap || !canvas) return null;
+    if (!hostMapDie || hostMapDie.canvas !== canvas) {
+      hostMapDie = { wrap, canvas, renderer: window.D10.create(canvas) };
+    }
+    return hostMapDie;
+  }
+
+  function hideMapDie() {
+    hostMapDieState = null;
+    if (hostMapDie) hostMapDie.wrap.classList.add('hidden');
+    const vp = $('board-viewport');
+    if (vp) vp.classList.remove('map-dice-on');
+  }
+
+  function setupMapDie(lm, roll) {
+    const md = ensureMapDie();
+    const vp = $('board-viewport');
+    if (!md || !vp) return;
+    const vw = vp.clientWidth;
+    const vh = vp.clientHeight;
+    if (!vw || !vh) return;
+    const size = md.wrap.offsetWidth || 120;
+    const r = size / 2;
+    let sx = vw / 2;
+    let sy = vh * 0.58;
+    const tok = tokenEls.get(lm.playerId);
+    if (tok) {
+      const tr = tok.getBoundingClientRect();
+      const vr = vp.getBoundingClientRect();
+      if (tr.width || tr.height) {
+        sx = tr.left + tr.width / 2 - vr.left;
+        sy = tr.top + tr.height / 2 - vr.top;
+      }
+    }
+    sx = Math.max(r + 8, Math.min(vw - r - 8, sx));
+    sy = Math.max(r + 8, Math.min(vh - r - 8, sy));
+    const a = Math.random() * Math.PI * 2;
+    const speed = 380 + Math.random() * 180;
+    hostMapDieState = {
+      x: sx,
+      y: sy,
+      z: 38,
+      vx: Math.cos(a) * speed,
+      vy: -Math.abs(Math.sin(a)) * speed - 260,
+      vz: 350,
+      r,
+      vw,
+      vh,
+      lastT: performance.now(),
+      rollSoundAt: 0,
+      away: false,
+      awayAt: roll.duration - 620,
+      awayVX: (sx < vw / 2 ? -1 : 1) * (560 + Math.random() * 180),
+      awayVY: -(520 + Math.random() * 160),
+    };
+    md.wrap.classList.remove('hidden');
+    md.wrap.style.opacity = '1';
+    vp.classList.add('map-dice-on');
+    md.wrap.style.transform = `translate3d(${(sx - r).toFixed(1)}px, ${(sy - r).toFixed(1)}px, 0) scale(1)`;
+  }
+
+  function updateMapDie(now, roll, q) {
+    const md = hostMapDie;
+    const st = hostMapDieState;
+    if (!md || !st) return;
+    const dt = Math.min(0.05, Math.max(0.001, (now - st.lastT) / 1000));
+    st.lastT = now;
+    const elapsed = now - roll.startAt;
+    if (!st.away && elapsed >= st.awayAt) st.away = true;
+    if (st.away) {
+      st.x += st.awayVX * dt;
+      st.y += st.awayVY * dt;
+      st.awayVY += 820 * dt;
+      st.z = 0;
+    } else {
+      st.vy += 900 * dt;
+      st.x += st.vx * dt;
+      st.y += st.vy * dt;
+      if (st.x < st.r) { st.x = st.r; st.vx = Math.abs(st.vx) * 0.72; }
+      if (st.x > st.vw - st.r) { st.x = st.vw - st.r; st.vx = -Math.abs(st.vx) * 0.72; }
+      if (st.y < st.r) { st.y = st.r; st.vy = Math.abs(st.vy) * 0.72; }
+      if (st.y > st.vh - st.r) { st.y = st.vh - st.r; st.vy = -Math.abs(st.vy) * 0.72; }
+      st.vz -= 1700 * dt;
+      st.z += st.vz * dt;
+      if (st.z <= 0) {
+        const impact = Math.abs(st.vz);
+        st.z = 0;
+        if (impact > 130) {
+          st.vz = impact * 0.52;
+          sfx('diceBounce', Math.min(1, 0.62 + impact / 1350));
+        } else {
+          st.vz = 0;
+        }
+      }
+    }
+    if (st.z <= 0.5 && now >= (st.rollSoundAt || 0)) {
+      st.rollSoundAt = now + 78 + Math.random() * 44;
+      const fade = st.away ? Math.max(0.3, 1 - Math.max(0, (elapsed - st.awayAt) / 620)) : 1;
+      sfx('diceRollTick', fade);
+    }
+    const awayU = st.away ? Math.min(1, (elapsed - st.awayAt) / 620) : 0;
+    const scale = (1 - awayU * 0.35) * (1 + st.z / 900);
+    md.wrap.style.opacity = (1 - Math.max(0, (awayU - 0.55) / 0.45)).toFixed(3);
+    md.wrap.style.transform = `translate3d(${(st.x - st.r).toFixed(1)}px, ${(st.y - st.r - st.z).toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+    if (q) md.renderer.draw(q);
+  }
+
   function clearHostDie() {
     hostDie = null;
     hostDieMode = 'none';
     hostDiceRoll = null;
     hostDiceStatic = null;
     diceStream = { playerId: null, snaps: [], lastRecv: 0, phase: '' };
+    hideMapDie();
     const el = $('center-dice');
     if (el) {
       el.innerHTML = '';
@@ -645,7 +760,6 @@
   }
 
   function startDiceAnimation(lm, moverName) {
-    sfx('diceRoll', DICE_ANIM_MS);
     diceAnimSeq = lm.seq;
     diceAnimDone = false;
     const value = Math.max(1, Math.min(10, Number(lm.dice) || 1));
@@ -668,6 +782,7 @@
     hostDieMode = 'roll';
     hostDiceStatic = null;
     hostMountDie();
+    setupMapDie(lm, hostDiceRoll);
     if (diceStream.playerId !== lm.playerId) {
       diceStream = { playerId: lm.playerId, snaps: [], lastRecv: 0, phase: '' };
     }
@@ -680,11 +795,11 @@
     diceAnimDone = true;
     hostDieMode = 'static';
     hostDiceStatic = { value: r.value };
+    hideMapDie();
     hostMountDie();
     if (hostDie && hostDie.renderer && window.D10) {
       hostDie.renderer.draw(window.D10.targetQuat(r.value), { value: r.value });
     }
-    sfx('diceImpact');
     fxAtElement($('center-dice'), { count: 14, colors: ['#dfe6ff', '#9fb0e8', '#ffffff'], shape: 'dust', speed: 130, gravity: 90, size: 5, life: 0.55 });
   }
 
@@ -696,14 +811,18 @@
         finishHostDiceRoll();
         return;
       }
-      if (!hostDie || !hostDie.renderer) hostMountDie();
-      if (!hostDie || !hostDie.renderer) return;
       let q = null;
       if (diceStream.playerId === hostDiceRoll.playerId && diceStream.snaps.length && now - diceStream.lastRecv < 700) {
         q = window.D10.interpolate(diceStream.snaps, now - DICE_STREAM_DELAY_MS);
       }
       if (!q && hostDiceRoll.fallback) q = hostDiceRoll.fallback.qAt(elapsed);
-      if (q) hostDie.renderer.draw(q);
+      if (hostMapDieState) {
+        updateMapDie(now, hostDiceRoll, q);
+      } else {
+        if (!hostDie || !hostDie.renderer) hostMountDie();
+        if (!hostDie || !hostDie.renderer) return;
+        if (q) hostDie.renderer.draw(q);
+      }
       return;
     }
     if (hostDieMode === 'live') {
@@ -838,6 +957,7 @@
   function resetBoardLocal() {
     boardGen += 1;
     localPos = {};
+    moveTrack.clear();
     lastMoveSeq = -1;
     resetHostDice();
     camTile = -1;
@@ -950,14 +1070,27 @@
     return Math.max(0.34, Math.min(1.2, z));
   }
 
+  function fullBoardRect(vw, vh) {
+    const rightInset = vw >= 900 ? Math.min(250, vw * 0.2) : 12;
+    const leftInset = 14;
+    const topInset = Math.min(58, vh * 0.1);
+    const bottomInset = Math.min(146, vh * 0.24);
+    return {
+      x: leftInset,
+      y: topInset,
+      w: Math.max(200, vw - leftInset - rightInset),
+      h: Math.max(160, vh - topInset - bottomInset),
+    };
+  }
+
   function computeFullZoom() {
     const vp = $('board-viewport');
     if (!vp || !worldW || !worldH) return 0.5;
     const vw = vp.clientWidth;
     const vh = vp.clientHeight;
     if (!vw || !vh) return 0.5;
-    const pad = 0.035;
-    return Math.max(0.12, Math.min(1.5, Math.min((vw * (1 - pad * 2)) / worldW, (vh * (1 - pad * 2)) / worldH)));
+    const rect = fullBoardRect(vw, vh);
+    return Math.max(0.12, Math.min(1.5, Math.min(rect.w / worldW, rect.h / worldH) * 0.98));
   }
 
   function paintCamera() {
@@ -967,9 +1100,18 @@
     const vw = vp.clientWidth;
     const vh = vp.clientHeight;
     if (!vw || !vh) return;
-    const anchorY = camState.mode === 'full' ? 0.5 : 0.56;
-    const tx = vw / 2 - camState.x * camState.zoom;
-    const ty = vh * anchorY - camState.y * camState.zoom;
+    let tx;
+    let ty;
+    if (camState.mode === 'full') {
+      const rect = fullBoardRect(vw, vh);
+      const cx = rect.x + rect.w / 2;
+      const cy = rect.y + rect.h / 2;
+      tx = cx - camState.x * camState.zoom;
+      ty = cy - camState.y * camState.zoom;
+    } else {
+      tx = vw / 2 - camState.x * camState.zoom;
+      ty = vh * 0.55 - camState.y * camState.zoom;
+    }
     world.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${camState.zoom.toFixed(4)})`;
   }
 
@@ -1093,12 +1235,18 @@
     const pid = lm.playerId;
     const path = Array.isArray(lm.path) && lm.path.length ? lm.path : [lm.from, lm.to];
     if (localPos[pid] === undefined) localPos[pid] = lm.from;
-    if (lm.continuation && path.length && localPos[pid] !== path[0]) {
-      localPos[pid] = path[0];
-      renderTokens();
+    const prevTrack = moveTrack.get(pid);
+    let idx = -1;
+    if (lm.continuation && prevTrack) {
+      if (prevTrack.path[prevTrack.idx] === localPos[pid] && path[prevTrack.idx] === localPos[pid]) {
+        idx = prevTrack.idx;
+      } else {
+        idx = prevTrack.path.lastIndexOf(localPos[pid]);
+      }
     }
-    let idx = path.indexOf(localPos[pid]);
+    if (idx < 0) idx = path.indexOf(localPos[pid]);
     if (idx < 0) idx = 0;
+    moveTrack.set(pid, { path: path.slice(), idx });
     if (idx >= path.length - 1) {
       localPos[pid] = path[path.length - 1];
       renderTokens();
@@ -1116,6 +1264,7 @@
       }
       if (idx >= path.length - 1 || guard++ > 40) {
         localPos[pid] = path[path.length - 1];
+        moveTrack.set(pid, { path: path.slice(), idx: path.length - 1 });
         renderTokens();
         camWalkPid = null;
         focusTile(path[path.length - 1], 'settle');
@@ -1123,6 +1272,7 @@
       }
       idx += 1;
       localPos[pid] = path[idx];
+      moveTrack.set(pid, { path: path.slice(), idx });
       renderTokens();
       focusTile(path[idx], 'walk');
       sfx('step');

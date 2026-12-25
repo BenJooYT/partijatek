@@ -692,7 +692,7 @@ class Room {
     this.continueMove();
   }
 
-  handleStarArrival(pm, p) {
+  handleStarArrival(pm, p, stepsThisLeg) {
     p.pos = pm.pos;
     const wasContinuation = !!pm.continued;
     const stepsMoved = pm.path.length - 1;
@@ -711,16 +711,26 @@ class Room {
     const cost = this.starCostFor(p);
     const hasCoupon = (p.items || []).includes('discount');
     if (p.connected && p.coins >= cost) {
-      this.step = 'starPrompt';
-      this.prompt = {
-        type: 'star',
-        playerId: pm.playerId,
-        cost,
-        discount: hasCoupon,
-        passed: pm.remaining > 0,
-      };
+      const token = ++this.promptSeq;
+      this.step = 'moving';
+      this.prompt = null;
       this.broadcast();
-      this.later(() => this.handleStarChoice(pm.playerId, false), STAR_PROMPT_MS);
+      const delay = (wasContinuation ? 350 : DICE_ANIM_MS + 150) + (stepsThisLeg || 0) * MOVE_STEP_MS + 300;
+      this.later(() => {
+        if (this.phase !== 'board' || this.pendingMove !== pm || this.step !== 'moving') return;
+        this.step = 'starPrompt';
+        this.prompt = {
+          type: 'star',
+          playerId: pm.playerId,
+          cost,
+          discount: hasCoupon,
+          passed: pm.remaining > 0,
+          token,
+          endsAt: Date.now() + STAR_PROMPT_MS,
+        };
+        this.broadcast();
+        this.later(() => this.handleStarChoice(pm.playerId, false), STAR_PROMPT_MS);
+      }, delay);
       return;
     }
     if (p.connected) {
@@ -760,7 +770,7 @@ class Room {
         for (let i = 1; i <= starAt; i++) pm.path.push(seg.path[i]);
         pm.pos = this.starIndex;
         pm.remaining -= starAt;
-        this.handleStarArrival(pm, p);
+        this.handleStarArrival(pm, p, starAt);
         return;
       }
     }
@@ -777,6 +787,7 @@ class Room {
         this.continueMove();
         return;
       }
+      p.pos = pm.pos;
       const token = ++this.promptSeq;
       const labels = BRANCH_LABELS[seg.junction] || {};
       const options = seg.options.map((tile) => ({
@@ -784,22 +795,44 @@ class Room {
         label: labels[tile] || 'Tovább',
         arrow: arrowBetween(BOARD_TILES[seg.junction], BOARD_TILES[tile]),
       }));
-      this.step = 'branch';
-      this.prompt = {
-        type: 'branch',
+      const wasContinuation = !!pm.continued;
+      const stepsMoved = pm.path.length - 1;
+      const stepsThisLeg = pm.path.length - beforePathLen;
+      this.lastMove = {
+        seq: ++this.moveSeq,
         playerId: pm.playerId,
-        tile: seg.junction,
-        options,
         dice: pm.dice,
         bonus: pm.bonus,
-        endsAt: Date.now() + BRANCH_PROMPT_MS,
-        token,
+        steps: stepsMoved,
+        from: pm.from,
+        to: p.pos,
+        path: pm.path.slice(),
+        continuation: wasContinuation,
       };
+      pm.continued = true;
+      this.step = 'moving';
+      this.prompt = null;
       this.broadcast();
+      const delay = (wasContinuation ? 350 : DICE_ANIM_MS + 150) + stepsThisLeg * MOVE_STEP_MS + 300;
       this.later(() => {
-        if (this.phase !== 'board' || this.step !== 'branch' || !this.prompt || this.prompt.type !== 'branch' || this.prompt.token !== token) return;
-        this.handleBranchChoice(pm.playerId, options[0].tile);
-      }, BRANCH_PROMPT_MS);
+        if (this.phase !== 'board' || this.pendingMove !== pm || this.step !== 'moving') return;
+        this.step = 'branch';
+        this.prompt = {
+          type: 'branch',
+          playerId: pm.playerId,
+          tile: seg.junction,
+          options,
+          dice: pm.dice,
+          bonus: pm.bonus,
+          endsAt: Date.now() + BRANCH_PROMPT_MS,
+          token,
+        };
+        this.broadcast();
+        this.later(() => {
+          if (this.phase !== 'board' || this.step !== 'branch' || !this.prompt || this.prompt.type !== 'branch' || this.prompt.token !== token) return;
+          this.handleBranchChoice(pm.playerId, options[0].tile);
+        }, BRANCH_PROMPT_MS);
+      }, delay);
       return;
     }
     p.pos = pm.pos;
@@ -842,7 +875,7 @@ class Room {
     pm.path.push(opt.tile);
     pm.remaining -= 1;
     if (p && pm.pos === this.starIndex) {
-      this.handleStarArrival(pm, p);
+      this.handleStarArrival(pm, p, 1);
       return;
     }
     this.continueMove();

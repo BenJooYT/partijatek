@@ -63,6 +63,92 @@
     return `<div class="pdice-scene d10-scene"><canvas class="d10-canvas phone-roll-canvas"></canvas></div>`;
   }
 
+  function normThrowDir(dx, dy) {
+    let x = Number(dx) || 0;
+    let y = Number(dy) || 0;
+    if (Math.abs(x) + Math.abs(y) < 0.05) {
+      const a = Math.random() * Math.PI * 2;
+      x = Math.cos(a);
+      y = Math.sin(a) - 0.5;
+    }
+    const len = Math.hypot(x, y) || 1;
+    return [x / len, y / len];
+  }
+
+  function ensureDiePhysics(sim) {
+    if (sim.phys) return sim.phys;
+    const vw = window.innerWidth || 390;
+    const vh = window.innerHeight || 800;
+    const dir = normThrowDir(sim.dirX, sim.dirY);
+    sim.dirX = dir[0];
+    sim.dirY = dir[1];
+    sim.phys = {
+      x: 0,
+      y: 0,
+      z: 28,
+      vx: dir[0] * 300,
+      vy: dir[1] * 240,
+      vz: 330,
+      bx: Math.min(118, vw * 0.3),
+      by: Math.min(128, vh * 0.16),
+      lastElapsed: 0,
+      rollSoundAt: 0,
+      away: false,
+      awayVX: dir[0] * (360 + Math.random() * 140),
+      awayVY: dir[1] * (360 + Math.random() * 140) - 160,
+    };
+    return sim.phys;
+  }
+
+  function applyDieRollout(canvas, sim, elapsed) {
+    if (!canvas || !sim) return;
+    const d = Math.max(400, sim.duration || DICE_ANIM_MS);
+    const e = Math.min(d, Math.max(0, elapsed));
+    const phys = ensureDiePhysics(sim);
+    const dt = Math.min(0.05, Math.max(0, (e - phys.lastElapsed) / 1000));
+    phys.lastElapsed = e;
+    const awayAt = d - 560;
+    if (!phys.away && e >= awayAt) phys.away = true;
+    if (dt > 0) {
+      if (phys.away) {
+        phys.x += phys.awayVX * dt;
+        phys.y += phys.awayVY * dt;
+        phys.awayVY += 760 * dt;
+        phys.z = 0;
+      } else {
+        phys.vy += 860 * dt;
+        phys.x += phys.vx * dt;
+        phys.y += phys.vy * dt;
+        if (phys.x < -phys.bx) { phys.x = -phys.bx; phys.vx = Math.abs(phys.vx) * 0.72; }
+        if (phys.x > phys.bx) { phys.x = phys.bx; phys.vx = -Math.abs(phys.vx) * 0.72; }
+        if (phys.y < -phys.by) { phys.y = -phys.by; phys.vy = Math.abs(phys.vy) * 0.72; }
+        if (phys.y > phys.by) { phys.y = phys.by; phys.vy = -Math.abs(phys.vy) * 0.72; }
+        phys.vz -= 1700 * dt;
+        phys.z += phys.vz * dt;
+        if (phys.z <= 0) {
+          const impact = Math.abs(phys.vz);
+          phys.z = 0;
+          if (impact > 130) {
+            phys.vz = impact * 0.5;
+            phoneSfx('diceBounce', Math.min(1, 0.62 + impact / 1400));
+          } else {
+            phys.vz = 0;
+          }
+        }
+        if (phys.z <= 0.5 && performance.now() >= phys.rollSoundAt) {
+          phys.rollSoundAt = performance.now() + 82 + Math.random() * 42;
+          phoneSfx('diceRollTick', 1);
+        }
+      }
+    }
+    const awayU = phys.away ? Math.min(1, Math.max(0, (e - awayAt) / 560)) : 0;
+    const fade = Math.max(0, 1 - Math.max(0, (awayU - 0.55) / 0.45));
+    const scale = (1 - awayU * 0.32) * (1 + phys.z / 900);
+    canvas.style.willChange = 'transform, opacity';
+    canvas.style.transform = `translate3d(${phys.x.toFixed(1)}px, ${(phys.y - phys.z).toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+    canvas.style.opacity = fade.toFixed(3);
+  }
+
   function stopTurnShakeStream() {
     if (turnShakeStreamTimer) {
       clearInterval(turnShakeStreamTimer);
@@ -105,7 +191,7 @@
     startTurnShakeStream();
   }
 
-  function startPhoneRoll(source) {
+  function startPhoneRoll(source, rawDx, rawDy) {
     if (!turnDice || shake.locked || !window.D10) return;
     shake.locked = true;
     shake.active = false;
@@ -113,6 +199,9 @@
     const fromQ = turnDice.q;
     const value = 1 + Math.floor(Math.random() * 10);
     const sim = window.D10.makeRoll(fromQ, value, DICE_ANIM_MS);
+    const dir = source === 'swipe'
+      ? normThrowDir(rawDx, rawDy)
+      : normThrowDir((Math.random() - 0.5) * 1.6, -0.7 - Math.random() * 0.5);
     phoneRollSim = {
       local: true,
       key: null,
@@ -120,6 +209,8 @@
       startAt: performance.now(),
       duration: DICE_ANIM_MS,
       sim,
+      dirX: dir[0],
+      dirY: dir[1],
       finished: false,
     };
     turnDice.locked = true;
@@ -130,7 +221,6 @@
     const hint = $('swipe-hint');
     if (hint) hint.classList.add('hidden');
     if (source === 'shake') {
-      phoneSfx('diceSettle');
       if (navigator.vibrate) {
         try {
           navigator.vibrate([28, 24, 46]);
@@ -139,7 +229,6 @@
         }
       }
     } else {
-      phoneSfx('diceRoll', 1500);
       if (navigator.vibrate) {
         try {
           navigator.vibrate(28);
@@ -165,6 +254,7 @@
       sim = phoneRollSim;
     } else {
       const fallback = window.D10.makeRoll(window.D10.randomQuat(), lm.dice, DICE_ANIM_MS);
+      const dir = normThrowDir((Math.random() - 0.5) * 1.5, -0.8 - Math.random() * 0.5);
       sim = {
         local: false,
         key: lm.seq,
@@ -172,17 +262,23 @@
         startAt: now,
         duration: DICE_ANIM_MS,
         sim: fallback,
+        dirX: dir[0],
+        dirY: dir[1],
         finished: false,
       };
       phoneRollSim = sim;
     }
     const drawAt = (elapsed) => {
-      if (elapsed >= sim.duration) {
+      const e = Math.max(0, elapsed);
+      if (e >= sim.duration) {
         sim.finished = true;
         renderer.draw(sim.sim.endQ, { value: sim.value });
-      } else {
-        renderer.draw(sim.sim.qAt(Math.max(0, elapsed)));
+        canvas.style.opacity = '0';
+        canvas.style.transform = 'translate3d(0, 0, 0) scale(0.6)';
+        return;
       }
+      renderer.draw(sim.sim.qAt(e));
+      applyDieRollout(canvas, sim, e);
     };
     drawAt(now - sim.startAt);
     tickFn = () => {
@@ -229,7 +325,7 @@
 
   /* ---------- phone dice shake ---------- */
 
-  const SHAKE_NEED_MS = 2000;
+  const SHAKE_NEED_MS = 500;
   const SHAKE_THRESHOLD = 2.4;
   const shake = {
     active: false,
@@ -497,7 +593,7 @@
     if (typeof window.DeviceMotionEvent === 'undefined' || (needsPermission && shake.denied)) {
       lbl.textContent = 'Húzd fel a kockát a dobáshoz.';
     } else if (shake.progress > 40) {
-      lbl.textContent = `Rázd tovább… ${secs} / 2 mp`;
+      lbl.textContent = `Rázd tovább… ${secs} / 0,5 mp`;
     } else {
       lbl.textContent = 'Rázd a telefont, vagy húzd fel a kockát';
     }
@@ -1154,7 +1250,7 @@
           const hint = $('swipe-hint');
           if (hint) hint.classList.remove('active');
           if (e.type === 'pointerup' && totalDy <= -50 && Math.abs(totalDy) > Math.abs(totalDx) * 0.75 && dt < 1000) {
-            startPhoneRoll('swipe');
+            startPhoneRoll('swipe', totalDx / 70, totalDy / 70);
           }
         };
         card.addEventListener('pointerup', endDrag);
@@ -1172,7 +1268,9 @@
         if (turnDice && turnDice.renderer) {
           if (turnDice.locked && phoneRollSim && phoneRollSim.local) {
             const elapsed = t - phoneRollSim.startAt;
-            turnDice.renderer.draw(elapsed >= phoneRollSim.duration ? phoneRollSim.sim.endQ : phoneRollSim.sim.qAt(elapsed));
+            const e = Math.max(0, elapsed);
+            turnDice.renderer.draw(e >= phoneRollSim.duration ? phoneRollSim.sim.endQ : phoneRollSim.sim.qAt(e));
+            applyDieRollout(turnDice.renderer.canvas, phoneRollSim, e);
           } else if (!turnDice.locked) {
             const dt = Math.min(0.05, Math.max(0.004, (t - turnDice.lastT) / 1000));
             turnDice.lastT = t;

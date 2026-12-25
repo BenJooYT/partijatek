@@ -30,6 +30,8 @@
       pipe: noop,
       trapSnap: noop,
       diceImpact: noop,
+      diceBounce: noop,
+      diceRollTick: noop,
       turnStart: noop,
       promptOpen: noop,
       firework: noop,
@@ -255,6 +257,18 @@
       }
       tone({ freq: 200, to: 85, dur: 0.2, type: 'triangle', vol: 0.34, delay: sec - 0.06 });
       noise({ dur: 0.16, vol: 0.24, freq: 180, to: 90, q: 0.7, delay: sec - 0.08 });
+    },
+    diceBounce(strength) {
+      const v = Math.max(0.45, Math.min(1, Number(strength) || 0.85));
+      noise({ dur: 0.055, vol: 0.62 * v, freq: 3200, to: 1200, q: 2.4 });
+      tone({ freq: 1500 + Math.random() * 500, to: 520, dur: 0.045, type: 'square', vol: 0.42 * v });
+      noise({ dur: 0.035, vol: 0.34 * v, freq: 5200, to: 2400, q: 3.2, delay: 0.012 });
+      tone({ freq: 260, to: 120, dur: 0.07, type: 'triangle', vol: 0.32 * v, delay: 0.006 });
+    },
+    diceRollTick(volScale) {
+      const v = Math.max(0.3, Math.min(1, Number(volScale) || 1));
+      noise({ dur: 0.028, vol: 0.36 * v, freq: 2800 + Math.random() * 1400, to: 1500, q: 2.8 });
+      tone({ freq: 900 + Math.random() * 500, to: 420, dur: 0.022, type: 'square', vol: 0.22 * v });
     },
     shakeStart() {
       if (shakeTimer) return;
