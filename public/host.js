@@ -74,6 +74,29 @@
     { capture: true, passive: true }
   );
 
+  function worldFxPos(wx, wy) {
+    const vp = $('board-viewport');
+    if (!vp || !camState.ready) return null;
+    const vw = vp.clientWidth;
+    const vh = vp.clientHeight;
+    if (!vw || !vh) return null;
+    const vr = vp.getBoundingClientRect();
+    let cx;
+    let cy;
+    if (camState.mode === 'full') {
+      const rect = fullBoardRect(vw, vh);
+      cx = rect.x + rect.w / 2;
+      cy = rect.y + rect.h / 2;
+    } else {
+      cx = vw / 2;
+      cy = vh * 0.55;
+    }
+    return {
+      x: vr.left + cx + (wx - camState.x) * camState.zoom,
+      y: vr.top + cy + (wy - camState.y) * camState.zoom,
+    };
+  }
+
   function spawnFx(x, y, o) {
     o = o || {};
     const spread = o.spread == null ? Math.PI * 2 : o.spread;
@@ -82,8 +105,11 @@
     const sp = (o.speed == null ? 130 : o.speed) * (0.35 + Math.random() * 0.9);
     const life = (o.life || 0.8) * (0.65 + Math.random() * 0.5);
     fxState.parts.push({
-      x,
-      y,
+      x: o.world ? 0 : x,
+      y: o.world ? 0 : y,
+      world: !!o.world,
+      wx: o.wx || 0,
+      wy: o.wy || 0,
       vx: Math.cos(ang) * sp,
       vy: Math.sin(ang) * sp - (o.up || 0),
       g: o.gravity == null ? 240 : o.gravity,
@@ -104,7 +130,7 @@
   function spawnBurst(o) {
     o = o || {};
     const count = o.count == null ? 16 : o.count;
-    for (let i = 0; i < count; i++) spawnFx(o.x, o.y, o);
+    for (let i = 0; i < count; i++) spawnFx(o.world ? 0 : o.x, o.world ? 0 : o.y, o);
   }
 
   function fxAtElement(el, o) {
@@ -116,8 +142,10 @@
 
   function fxAtTile(tileIdx, o) {
     if (tileIdx === null || tileIdx === undefined) return;
-    const el = tileEls.get(tileIdx);
-    if (el) fxAtElement(el, o);
+    const vp = $('board-viewport');
+    const c = tileCenters[tileIdx];
+    if (!vp || !vp.clientWidth || !c) return;
+    spawnBurst({ ...(o || {}), world: true, wx: c.x, wy: c.y, x: 0, y: 0 });
   }
 
   function fxAtPlayer(o, pid) {
@@ -229,9 +257,20 @@
       p.rot += p.vr * dt;
       const t = p.life / p.max;
       const alpha = Math.max(0, Math.min(1, t / p.fade)) * p.alpha;
+      let drawX = p.x;
+      let drawY = p.y;
+      if (p.world) {
+        const pos = worldFxPos(p.wx, p.wy);
+        if (pos) {
+          drawX += pos.x;
+          drawY += pos.y;
+        } else {
+          continue;
+        }
+      }
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.translate(p.x, p.y);
+      ctx.translate(drawX, drawY);
       ctx.rotate(p.rot);
       if (p.shape === 'ring') {
         const grow = 1 + (1 - t) * 2.6;
@@ -299,8 +338,7 @@
     if (/megvette a csillagot/.test(s)) {
       fxAtPlayer({ count: 42, colors: ['#ffd75e', '#fff3b0', '#ffb62e', '#ffffff'], shape: 'star', speed: 280, gravity: 190, size: 12, life: 1.25, glow: 1, spin: 5 });
       fxAtPlayer({ count: 26, colors: ['#ffd75e', '#ffe08a'], shape: 'coin', speed: 220, gravity: 320, size: 8, life: 1.1 });
-      const star = state && state.starIndex !== undefined ? tileEls.get(state.starIndex) : null;
-      if (star) fxAtElement(star, { count: 20, colors: ['#fff3b0', '#ffd75e'], shape: 'spark', speed: 190, gravity: 80, size: 6, life: 0.9, glow: 1 });
+      if (state) fxAtTile(state.starIndex, { count: 20, colors: ['#fff3b0', '#ffd75e'], shape: 'spark', speed: 190, gravity: 80, size: 6, life: 0.9, glow: 1 });
       return;
     }
     if (/elhaladt a csillagmezőn|a csillagmezőn áll/.test(s)) {
@@ -1276,8 +1314,7 @@
       renderTokens();
       focusTile(path[idx], 'walk');
       sfx('step');
-      const tok = tokenEls.get(pid);
-      if (tok) fxAtElement(tok, { count: 4, colors: ['#d8c7a4', '#a8946c'], shape: 'dust', speed: 55, gravity: 20, size: 4, life: 0.45 });
+      fxAtTile(path[idx], { count: 5, colors: ['#d8c7a4', '#a8946c'], shape: 'dust', speed: 55, gravity: 20, size: 4, life: 0.45 });
       fxAtTile(path[idx], { count: 1, colors: ['#ffffff'], shape: 'ring', speed: 0, gravity: 0, drag: 0, size: 22, life: 0.4 });
       setTimeout(step, MOVE_STEP_MS);
     };
