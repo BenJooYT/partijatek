@@ -197,7 +197,7 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 | **Kötélhúzás** | **Csapat vs csapat:** 5 kör × 5 mp (összesen 25 mp). Húzd át a kötelet a saját oldaladra a csapatoddal; a legtöbb kört nyerő csapat győz | érintés (HÚZD! gomb) |
 | **Rakétaroham** | **Csapat vs csapat:** nyomkodd a gombot, és töltsétek fel a rakétát elsőként 540 pontig (90 mp); a pontok a csapatlétszámmal vannak normalizálva | érintés (HAJTS! gomb) |
 | **Csapatstaféta** | **Csapat vs csapat:** váltva csak az aktív futó nyomhat, 45 nyomásos váltásokkal 540 pontért versenyeztek (90 mp) | érintés (FUTOK! gomb) |
-| **Toronyépítő** | Hosszabb túlélőjáték: a játékosok felváltva raknak tetrisz blokkokat a toronyra (balra-jobbra mozgatás, lerakás). Aki ledönti, veszít; mindenki más +3 érme (60 mp) | érintés (◀ ▶ / LERAK!) |
+| **Toronyépítő** | Hosszabb túlélőjáték: a blokk automatikusan mozog ide-oda; a LERAK! megállítja és lezuhan a toronyra. Aki ledönti, veszít; mindenki más +3 érme (max 180 mp) | érintés (LERAK!) |
 | **Bankrabló** | **1 mindenki ellen:** a Tolvaj a zsákmányt, az Őrök a riasztást töltik; ki ér előbb 560 pontig? (90 mp) | érintés (LOPAKODJ! / RIASZTÁS!) |
 | **Izzófutás** | Fuss az izzóval a foglalatig, és üss, ha Boo támad (90 mp) | érintés (FUTÁS! / ÜTÉS!) |
 

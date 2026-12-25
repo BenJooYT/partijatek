@@ -2386,7 +2386,7 @@ const TOWER_SHAPES = TOWER_SHAPE_DEFS.map((s) => {
 function startTower(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 60000;
+  const duration = 180000;
   const endsAt = startsAt + duration;
   const MIN_COL = -6;
   const MAX_COL = 6;
@@ -2652,8 +2652,10 @@ function startTower(room) {
       if (!active || active.playerId !== playerId || active.falling) return;
       if (t > active.turnEndsAt + 300) return;
       if (kind === 'towerMove') {
-        const dir = Number(payload && payload.dir) < 0 ? -1 : 1;
-        active.x = clampX(active.x + dir, active.cells);
+        const claimedX = Number(payload && payload.x);
+        if (Number.isFinite(claimedX)) active.x = clampX(Math.round(claimedX), active.cells);
+        else if (payload && payload.dir) active.x = clampX(active.x + (payload.dir < 0 ? -1 : 1), active.cells);
+        else return;
         active.landY = computeLandY(active.x, active.cells);
         emitSnap(t);
       } else if (kind === 'towerDrop') {

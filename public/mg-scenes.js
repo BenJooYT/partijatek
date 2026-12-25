@@ -1084,13 +1084,13 @@
     },
     tower: {
       accent: '#fbbf24',
-      tag: 'KOPPINTÁS • TÚLÉLŐ',
-      steps: ['A soron lévő játékos balra-jobbra mozgatja, majd lerakja a következő tetrisz blokkot.', 'Aki ledönti a tornyot, veszít. Mindenki más 3 érmét kap.'],
+      tag: 'EGY GOMB • TÚLÉLŐ',
+      steps: ['A blokk magától mozog ide-oda. Nyomd meg a LERAK! gombot: megáll, és lezuhan a toronyra.', 'Aki ledönti a tornyot, veszít. Mindenki más 3 érmét kap.'],
       art: `<div class="mgt-art mgt-art--tower">
         <div class="mgt-tower-stack"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="mgt-tower-crane">🏗️</div>
         <div class="mgt-tower-fall"><i></i><i></i><i></i><i></i></div>
-        <div class="mgt-art-sub">Mozgasd balra-jobbra, és rakd le!</div>
+        <div class="mgt-art-sub">Automatikus mozgás, LERAK!</div>
       </div>`,
     },
   };

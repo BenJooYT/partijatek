@@ -2813,10 +2813,6 @@
       <div class="tower-phone" id="tower-phone">
         <div class="tower-phone-top"><span class="tower-turn" id="tower-turn">Készülj…</span><span class="tower-time" id="tower-time"></span></div>
         <canvas class="tower-phone-canvas" id="tower-phone-canvas"></canvas>
-        <div class="tower-controls">
-          <button id="tower-left" class="tower-ctrl" type="button">◀</button>
-          <button id="tower-right" class="tower-ctrl" type="button">▶</button>
-        </div>
         <button id="tower-drop" class="btn btn-red tower-drop" type="button">LERAK!</button>
         <div class="tower-status" id="tower-status">Várd a köröd…</div>
       </div>`;
@@ -2825,21 +2821,14 @@
     const statusEl = $('tower-status');
     const canvas = $('tower-phone-canvas');
     const ctx = canvas.getContext('2d');
-    const leftBtn = $('tower-left');
-    const rightBtn = $('tower-right');
     const dropBtn = $('tower-drop');
-    let moveTimer = null;
     let localTurnId = 0;
     let localX = null;
+    let localDisplayX = 0;
+    let autoDir = 1;
+    let autoNextAt = 0;
     let localFalling = null;
     let smooth = null;
-
-    const stopHold = () => {
-      if (moveTimer) {
-        clearInterval(moveTimer);
-        moveTimer = null;
-      }
-    };
     const liveNow = () => {
       const t = serverNow();
       return t >= mg.startsAt && t <= mg.startsAt + mg.duration;
@@ -2856,43 +2845,17 @@
       for (const [cx, cy] of cells) y = Math.max(y, (tops[x + cx] || 0) - cy);
       return y;
     };
-    const moveLocal = (dir) => {
-      if (!canControl()) return;
-      const s = currentSnap();
-      const active = s.active;
-      const cells = active.localCells || [];
-      const maxCx = Math.max(...cells.map((c) => c[0]));
-      const next = Math.max(-6, Math.min(6 - maxCx, localX + dir));
-      if (next === localX) return;
-      localX = next;
-      socket.emit('mg:event', { kind: 'towerMove', dir });
-    };
-    const startHold = (dir) => (e) => {
-      if (e && e.preventDefault) e.preventDefault();
-      if (!canControl()) return;
-      moveLocal(dir);
-      stopHold();
-      moveTimer = setInterval(() => moveLocal(dir), 115);
-    };
-    for (const [btn, dir] of [[leftBtn, -1], [rightBtn, 1]]) {
-      btn.addEventListener('pointerdown', startHold(dir));
-      btn.addEventListener('pointerup', stopHold);
-      btn.addEventListener('pointercancel', stopHold);
-      btn.addEventListener('pointerleave', stopHold);
-    }
     const placeLocal = (e) => {
       if (e && e.preventDefault) e.preventDefault();
       if (!canControl()) return;
       const s = currentSnap();
       const active = s.active;
-      stopHold();
       const x = localX;
       const toY = landYFor(s, x, active.localCells || []);
       localFalling = { turnId: active.turnId, x, fromY: active.y, toY, startPerf: performance.now(), pieceCount: s.tower.length };
       socket.emit('mg:event', { kind: 'towerDrop', x });
     };
     dropBtn.addEventListener('pointerdown', placeLocal);
-    cleanupFns.push(stopHold);
 
     const roundRectPath = (g, x, y, w, h, r) => {
       const rad = Math.min(r, w / 2, h / 2);
@@ -2956,8 +2919,8 @@
           const y = localFalling.fromY + (localFalling.toY - localFalling.fromY) * (p * p);
           drawActive = { x: localFalling.x, y, localCells: cells, color: active.color, falling: true };
           maxY = Math.max(maxY, Math.ceil(y + 3));
-        } else if (mine && localX !== null) {
-          drawActive = { x: localX, y: active.y, localCells: cells, color: active.color, landY: landYFor(s, localX, cells), falling: active.falling };
+        } else if (mine && localX !== null && !active.falling) {
+          drawActive = { x: localDisplayX, ghostX: localX, y: active.y, localCells: cells, color: active.color, landY: landYFor(s, localX, cells), falling: false };
           maxY = Math.max(maxY, Math.ceil(active.y + 3));
         } else {
           if (!smooth || smooth.turnId !== active.turnId) smooth = { turnId: active.turnId, x: active.x, y: active.y };
@@ -3002,7 +2965,8 @@
       }
       if (drawActive) {
         if (!drawActive.falling && drawActive.landY !== undefined) {
-          for (const [lx, ly] of drawActive.localCells) drawCell(ctx, sx(drawActive.x + lx), sy(drawActive.landY + ly), scale, drawActive.color, true);
+          const gx = drawActive.ghostX !== undefined ? drawActive.ghostX : drawActive.x;
+          for (const [lx, ly] of drawActive.localCells) drawCell(ctx, sx(gx + lx), sy(drawActive.landY + ly), scale, drawActive.color, true);
         }
         for (const [lx, ly] of drawActive.localCells) drawCell(ctx, sx(drawActive.x + lx), sy(drawActive.y + ly), scale, drawActive.color, false);
       }
@@ -3021,17 +2985,50 @@
       if (localFalling && s && (s.tower.length > localFalling.pieceCount || !active || active.turnId !== localFalling.turnId || s.toppling)) {
         localFalling = null;
       }
+      if (active && active.falling && !localFalling) {
+        localTurnId = 0;
+        localX = null;
+      }
       if (active && active.playerId === meId && !active.falling && !s.toppling && live) {
         if (localTurnId !== active.turnId) {
           localTurnId = active.turnId;
           localX = active.x;
+          localDisplayX = active.x;
+          autoDir = Math.random() < 0.5 ? -1 : 1;
+          autoNextAt = performance.now() + 240;
         }
-      } else if (!active) {
-        localTurnId = 0;
-        localX = null;
+        const cells = active.localCells || [];
+        const maxCx = cells.length ? Math.max(...cells.map((c) => c[0])) : 0;
+        const minX = -6;
+        const maxX = 6 - maxCx;
+        const nowPerf = performance.now();
+        if (!autoNextAt) autoNextAt = nowPerf + 240;
+        if (nowPerf >= autoNextAt) {
+          autoNextAt = nowPerf + 140;
+          if (maxX > minX) {
+            let next = localX + autoDir;
+            if (next > maxX) {
+              next = maxX;
+              autoDir = -1;
+            } else if (next < minX) {
+              next = minX;
+              autoDir = 1;
+            } else if (next >= maxX) {
+              autoDir = -1;
+            } else if (next <= minX) {
+              autoDir = 1;
+            }
+            if (next !== localX) {
+              localX = next;
+              socket.emit('mg:event', { kind: 'towerMove', x: localX });
+            }
+          }
+        }
+        localDisplayX += (localX - localDisplayX) * 0.34;
+        if (Math.abs(localDisplayX - localX) < 0.02) localDisplayX = localX;
       }
       const mine = !!(active && active.playerId === meId && !s.toppling && live);
-      const canAct = mine && !localFalling && !active.falling;
+      const canAct = mine && !localFalling && !active.falling && localX !== null;
       if (now < mg.startsAt) {
         turnEl.textContent = 'Készülj…';
         timeEl.textContent = '';
@@ -3050,7 +3047,7 @@
         if (mine) {
           turnEl.textContent = 'Te rakod le a blokkot';
           timeEl.textContent = `${Math.max(0, Math.ceil((active.turnEndsAt - t) / 1000))} mp`;
-          statusEl.textContent = localFalling || active.falling ? 'Zuhan…' : 'Mozgasd balra-jobbra, majd rakd le.';
+          statusEl.textContent = localFalling || active.falling ? 'Zuhan…' : 'Nyomd meg a LERAK! gombot.';
         } else {
           turnEl.textContent = cur ? `${cur.name} rak` : 'Következő játékos';
           timeEl.textContent = '';
@@ -3061,10 +3058,7 @@
         timeEl.textContent = '';
         statusEl.textContent = 'Várd a köröd…';
       }
-      leftBtn.disabled = !canAct;
-      rightBtn.disabled = !canAct;
       dropBtn.disabled = !canAct;
-      if (!canAct) stopHold();
       draw(s, now);
     };
   }
