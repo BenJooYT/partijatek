@@ -209,6 +209,7 @@
   let meId = null;
   let joined = false;
   let clockOffset = 0;
+  let clockBest = null;
   let selectedColor = 0;
   let takenColors = new Set();
 
@@ -217,7 +218,13 @@
   }
 
   function syncClock(v) {
-    if (typeof v === 'number') clockOffset = v - Date.now();
+    if (typeof v !== 'number' || !Number.isFinite(v)) return;
+    const sample = v - Date.now();
+    if (clockBest === null || sample > clockBest) clockBest = sample;
+    const diff = clockBest - clockOffset;
+    if (Math.abs(diff) > 400) clockOffset = clockBest;
+    else if (Math.abs(diff) > 0.2) clockOffset += diff * 0.25;
+    else clockOffset = clockBest;
   }
 
   /* ---------- phone dice shake ---------- */
@@ -1352,11 +1359,15 @@
     let currentRound = lastTimingRound;
     let stopped = false;
     let roundDone = false;
+    let roundPerfStart = 0;
+    let roundMs = 3000;
 
     const applyRound = (d) => {
       currentRound = d;
       stopped = false;
       roundDone = false;
+      roundMs = Math.max(1, (d.endsAt || d.startsAt + 3000) - d.startsAt);
+      roundPerfStart = performance.now() - Math.max(0, serverNow() - d.startsAt);
       stopBtn.disabled = false;
       stopBtn.textContent = 'MEGÁLLÍT!';
       result.textContent = '';
@@ -1380,12 +1391,12 @@
     const stop = (e) => {
       if (e && e.preventDefault) e.preventDefault();
       if (stopped || !currentRound) return;
-      const t = serverNow();
-      if (t < currentRound.startsAt || t > currentRound.endsAt + 250) return;
+      const elapsed = performance.now() - roundPerfStart;
+      if (elapsed < -50 || elapsed > roundMs + 250) return;
       stopped = true;
       stopBtn.disabled = true;
       stopBtn.textContent = 'Megállítva';
-      const pos = triPos(t - currentRound.startsAt, currentRound.period || mg.period);
+      const pos = triPos(Math.max(0, elapsed), currentRound.period || mg.period);
       marker.style.left = `${pos * 100}%`;
       headline.textContent = 'Várj az eredményre…';
       socket.emit('mg:stop', { pos });
@@ -1417,14 +1428,15 @@
         headline.textContent = t < mg.startsAt ? `Készülj… ${((mg.startsAt - t) / 1000).toFixed(1)}` : 'Készülj…';
         return;
       }
-      if (t < currentRound.startsAt) {
+      const elapsed = performance.now() - roundPerfStart;
+      if (elapsed < 0) {
         marker.style.left = '0%';
-        headline.textContent = `Készülj… ${((currentRound.startsAt - t) / 1000).toFixed(1)}`;
+        headline.textContent = `Készülj… ${(-elapsed / 1000).toFixed(1)}`;
         return;
       }
-      if (t <= currentRound.endsAt) {
+      if (elapsed <= roundMs) {
         if (!stopped) {
-          const pos = triPos(t - currentRound.startsAt, currentRound.period || mg.period);
+          const pos = triPos(elapsed, currentRound.period || mg.period);
           marker.style.left = `${pos * 100}%`;
           headline.textContent = `${currentRound.round} / ${currentRound.totalRounds}. kör · Állítsd meg középen!`;
         }

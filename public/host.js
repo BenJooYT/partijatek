@@ -450,8 +450,16 @@
     return Date.now() + clockOffset;
   }
 
+  let clockBest = null;
+
   function syncClock(v) {
-    if (typeof v === 'number') clockOffset = v - Date.now();
+    if (typeof v !== 'number' || !Number.isFinite(v)) return;
+    const sample = v - Date.now();
+    if (clockBest === null || sample > clockBest) clockBest = sample;
+    const diff = clockBest - clockOffset;
+    if (Math.abs(diff) > 400) clockOffset = clockBest;
+    else if (Math.abs(diff) > 0.2) clockOffset += diff * 0.25;
+    else clockOffset = clockBest;
   }
 
   function triPos(elapsed, period) {
@@ -1513,6 +1521,8 @@
   let mashCounts = {};
   let timingStops = {};
   let timingRoundData = null;
+  let timingRoundPerfStart = 0;
+  let timingRoundMs = 3000;
   let timingRevealData = null;
   let colorData = null;
   let colorRevealData = null;
@@ -1539,6 +1549,8 @@
     mashCounts = {};
     timingStops = {};
     timingRoundData = null;
+    timingRoundPerfStart = 0;
+    timingRoundMs = 3000;
     timingRevealData = null;
     colorData = null;
     colorRevealData = null;
@@ -1690,6 +1702,7 @@
           $('mg-timer-text').textContent = 'Felfedés…';
           $('mg-timer-fill').style.width = '0%';
         }
+        const elapsed = performance.now() - timingRoundPerfStart;
         arenaEl.querySelectorAll('.timing-row').forEach((row) => {
           const pid = row.dataset.pid;
           const marker = row.querySelector('.timing-marker');
@@ -1698,12 +1711,12 @@
             marker.style.left = `${timingStops[pid].pos * 100}%`;
             return;
           }
-          if (now < d.startsAt) {
+          if (elapsed < 0) {
             marker.style.left = '0%';
-          } else if (now > d.endsAt) {
+          } else if (elapsed > timingRoundMs) {
             marker.style.left = '100%';
           } else {
-            marker.style.left = `${triPos(now - d.startsAt, d.period) * 100}%`;
+            marker.style.left = `${triPos(elapsed, d.period) * 100}%`;
           }
         });
       },
@@ -3343,7 +3356,8 @@
   socket.on('mg:timingRound', (d) => {
     syncClock(d.serverNow);
     timingRoundData = d;
-    timingRevealData = null;
+    timingRoundMs = Math.max(1, (d.endsAt || d.startsAt + 3000) - d.startsAt);
+    timingRoundPerfStart = performance.now() - Math.max(0, serverNow() - d.startsAt);
     timingStops = {};
     if (mgKey && mgKey.startsWith('timing:')) updateTimingRoundUi();
   });
