@@ -6,11 +6,12 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
+const { spawn } = require('child_process');
 const forge = require('node-forge');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 const { Room } = require('./game');
-const { runStartupUpdate } = require('./updater');
+const { runStartupUpdate, startBackgroundUpdater, spawnUpdatedServer } = require('./updater');
 const pkg = require('./package.json');
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -859,6 +860,99 @@ socket.on('mg:event', (data = {}) => {
   });
 });
 
+let updaterHandle = null;
+let restartingForUpdate = false;
+
+function openTvInBrowser(url) {
+  if (process.env.PARTIJATEK_NO_OPEN === '1') return false;
+  if (process.env.PARTIJATEK_UPDATED === '1') return false;
+  let cmd;
+  let args;
+  if (process.platform === 'win32') {
+    cmd = 'cmd';
+    args = ['/c', 'start', '', url];
+  } else if (process.platform === 'darwin') {
+    cmd = 'open';
+    args = [url];
+  } else {
+    if (!process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) return false;
+    cmd = 'xdg-open';
+    args = [url];
+  }
+  let child;
+  try {
+    child = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true });
+  } catch (err) {
+    console.log(`  A TV oldal automatikus megnyitása nem sikerült (${err.message}); nyisd meg kézzel: ${url}`);
+    return false;
+  }
+  child.on('error', (err) => {
+    console.log(`  A TV oldal automatikus megnyitása nem sikerült (${err.message}); nyisd meg kézzel: ${url}`);
+  });
+  child.unref();
+  return true;
+}
+
+function shutdownForUpdate(info) {
+  if (restartingForUpdate) return;
+  restartingForUpdate = true;
+  if (updaterHandle) {
+    try {
+      updaterHandle.stop();
+    } catch (_) {
+      // ignore
+    }
+    updaterHandle = null;
+  }
+  console.log('');
+  console.log('  [frissítés] A szerver leállítása az újraindításhoz...');
+  try {
+    io.disconnectSockets(true);
+  } catch (_) {
+    // ignore
+  }
+  for (const room of rooms.values()) {
+    try {
+      room.destroy();
+    } catch (_) {
+      // ignore
+    }
+  }
+  rooms.clear();
+  const closeHttp = (srv) =>
+    new Promise((resolve) => {
+      if (!srv) {
+        resolve();
+        return;
+      }
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        resolve();
+      };
+      try {
+        srv.close(finish);
+      } catch (_) {
+        finish();
+        return;
+      }
+      try {
+        if (srv.closeAllConnections) srv.closeAllConnections();
+      } catch (_) {
+        // ignore
+      }
+      setTimeout(finish, 2000);
+    });
+  Promise.all([closeHttp(server), closeHttp(trustServer)]).then(() => {
+    spawnUpdatedServer({
+      appDir: __dirname,
+      fromVersion: info && info.fromVersion ? info.fromVersion : pkg.version,
+      toVersion: info && info.toVersion ? info.toVersion : pkg.version,
+    });
+  });
+}
+
 async function main() {
   const updateState = await runStartupUpdate({ appDir: __dirname, version: pkg.version });
   if (updateState === 'restarting') return;
@@ -870,14 +964,20 @@ async function main() {
       trustServer.listen(TRUST_PORT, '0.0.0.0');
     }
     const first = ips[0] || 'localhost';
+    const tvUrl = PUBLIC_URL ? `${PUBLIC_URL}/` : `https://${first}:${PORT}/`;
     console.log('');
+    if (process.env.PARTIJATEK_UPDATED === '1' && process.env.PARTIJATEK_UPDATE_TO) {
+      const fromVer = process.env.PARTIJATEK_UPDATE_FROM || '?';
+      console.log(`  [frissítés] Frissítés alkalmazva: v${fromVer} → v${process.env.PARTIJATEK_UPDATE_TO}.`);
+      console.log('  -------------------------------');
+    }
     console.log(`  PartiMánia szerver fut! (v${pkg.version})`);
     console.log('  -------------------------------');
     if (PUBLIC_URL) {
       console.log(`  TV (házigazda):   ${PUBLIC_URL}/`);
       console.log(`  Telefonok:        ${playUrl}`);
     } else {
-      console.log(`  TV (házigazda):   https://${first}:${PORT}/`);
+      console.log(`  TV (házigazda):   ${tvUrl}`);
       console.log(`  Telefonok:        https://${first}:${PORT}/play`);
       const others = ips.slice(1);
       if (others.length) {
@@ -897,6 +997,24 @@ async function main() {
       console.log('  utána a játék figyelmeztetés nélkül nyílik meg. A TV-s lobbyban QR-kód is van hozzá.');
     }
     console.log('');
+    if (openTvInBrowser(tvUrl)) {
+      console.log(`  TV oldal megnyitása a böngészőben: ${tvUrl}`);
+      console.log('');
+    }
+    updaterHandle = startBackgroundUpdater({
+      appDir: __dirname,
+      version: pkg.version,
+      getBusyReason: () => {
+        if (!rooms.size) return null;
+        let active = 0;
+        for (const room of rooms.values()) {
+          if (room.phase && room.phase !== 'lobby') active += 1;
+        }
+        if (active) return `${active} aktív játék/szoba van folyamatban`;
+        return `${rooms.size} nyitott szoba/lobby van még összekapcsolva`;
+      },
+      requestRestart: (info) => shutdownForUpdate(info),
+    });
   });
 }
 

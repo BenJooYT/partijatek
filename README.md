@@ -83,10 +83,19 @@ npm start
 
 ### Automatikus frissítés
 
-A szerver induláskor ellenőrzi a GitHub legfrissebb kiadását (`BenJooYT/partijatek`). Ha újabb verzió érhető el a rendszeredhez, letölti a megfelelő csomagot, kicseréli a fájlokat, majd automatikusan újraindul az új verzióval. Internet nélkül vagy ha már a legfrissebb verzió fut, azonnal indul.
+A szerver induláskor ellenőrzi a GitHub legfrissebb kiadását (`BenJooYT/partijatek`), és kiírja az eredményt (jelenlegi verzió, legújabb kiadás, kiadás címe). Ha újabb verzió érhető el a rendszeredhez, lépésről lépésre tájékoztat a konzolon: letöltés százalékban, letöltött/össz méret, sebesség és hátralévő idő, majd ellenőrző összeg, kicsomagolás és fájlmásolás előrehaladása. Végül automatikusan újraindul az új verzióval, és kiírja a frissítés összegzését (pl. `v1.17.2 → v1.17.3`). Internet nélkül vagy ha már a legfrissebb verzió fut, azonnal indul.
 
+A szerver **futás közben is** ellenőrzi a frissítéseket (alapból 5 percenként), így nem kell kézzel újraindítani: ha új verzió jelenik meg, háttérben letölti és telepíti a fájlokat, majd amint nincs aktív játék vagy nyitott szoba, automatikusan újraindul. Ha épp játék zajlik, a konzol jelzi, hogy az újraindítás vár a játék végére.
+
+- Ellenőrzési időköz: `PARTIJATEK_UPDATE_INTERVAL_MS` (ms, alap `300000` = 5 perc; `0` kikapcsolja a háttér-ellenőrzést).
 - Kikapcsolás: `PARTIJATEK_NO_UPDATE=1` környezeti változóval.
 - Fejlesztői git-példányból (`.git` mappa) indítva az automatikus frissítés nem fut.
+
+### A TV oldal automatikus megnyitása
+
+Indításkor a szerver az alapértelmezett böngészőben automatikusan megnyitja a TV (házigazda) oldalt (`https://<szerver-ip>:3000/` vagy a `PUBLIC_URL`, ha be van állítva), így nem kell kézzel beírni a címet. Windows, macOS és asztali Linux (grafikus környezet) alatt működik; fej nélküli szerveren és automatikus frissítés utáni újraindításnál nem nyit új lapot.
+
+- Kikapcsolás: `PARTIJATEK_NO_OPEN=1` környezeti változóval.
 
 ### Tanúsítvány (első alkalommal, egyszeri)
 
