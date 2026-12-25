@@ -1530,6 +1530,10 @@
   let heistData = null;
   let introSoundCount = null;
   let startSoundCount = null;
+  const snapBuf = window.PMInterp ? window.PMInterp.createBuffer({ delayMs: 110, maxExtrapMs: 140 }) : null;
+  const tugBuf = window.PMInterp ? window.PMInterp.createBuffer({ delayMs: 110, maxExtrapMs: 140 }) : null;
+  const raceBuf = window.PMInterp ? window.PMInterp.createBuffer({ delayMs: 110, maxExtrapMs: 140 }) : null;
+  const heistBuf = window.PMInterp ? window.PMInterp.createBuffer({ delayMs: 110, maxExtrapMs: 140 }) : null;
 
   function resetMgEvents() {
     mashCounts = {};
@@ -1552,6 +1556,10 @@
     heistData = null;
     introSoundCount = null;
     startSoundCount = null;
+    if (snapBuf) snapBuf.reset();
+    if (tugBuf) tugBuf.reset();
+    if (raceBuf) raceBuf.reset();
+    if (heistBuf) heistBuf.reset();
   }
 
   function clearArena() {
@@ -3382,7 +3390,8 @@
 
   socket.on('mg:snapshot', (d) => {
     syncClock(d.serverNow);
-    tiltSnap = { ...d, recvPerf: performance.now() };
+    if (snapBuf) snapBuf.push(d);
+    else tiltSnap = { ...d, recvPerf: performance.now() };
   });
 
   socket.on('mg:flagRound', (d) => {
@@ -3416,12 +3425,14 @@
 
   socket.on('mg:tug', (d) => {
     syncClock(d.serverNow);
-    tugData = d;
+    if (tugBuf) tugBuf.push(d);
+    else tugData = d;
   });
 
   socket.on('mg:race', (d) => {
     syncClock(d.serverNow);
-    raceData = d;
+    if (raceBuf) raceBuf.push(d);
+    else raceData = d;
   });
 
   socket.on('mg:ghostRound', (d) => {
@@ -3471,7 +3482,8 @@
 
   socket.on('mg:heist', (d) => {
     syncClock(d.serverNow);
-    heistData = d;
+    if (heistBuf) heistBuf.push(d);
+    else heistData = d;
   });
 
   socket.on('mg:bulb', (d) => {
@@ -3624,6 +3636,22 @@
           }
         } else if (introEl) {
           introEl.classList.add('hidden');
+        }
+        if (snapBuf) {
+          const s = snapBuf.sample(now);
+          if (s) tiltSnap = s;
+        }
+        if (tugBuf) {
+          const s = tugBuf.sample(now);
+          if (s) tugData = s;
+        }
+        if (raceBuf) {
+          const s = raceBuf.sample(now);
+          if (s) raceData = s;
+        }
+        if (heistBuf) {
+          const s = heistBuf.sample(now);
+          if (s) heistData = s;
         }
         arena.tick(now);
       }

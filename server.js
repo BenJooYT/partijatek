@@ -540,6 +540,7 @@ const PUBLIC_FILES = {
   '/host.css': ['host.css', 'text/css; charset=utf-8'],
   '/host.js': ['host.js', 'application/javascript; charset=utf-8'],
   '/sfx.js': ['sfx.js', 'application/javascript; charset=utf-8'],
+  '/interp.js': ['interp.js', 'application/javascript; charset=utf-8'],
   '/d10.js': ['d10.js', 'application/javascript; charset=utf-8'],
   '/board-scene.js': ['board-scene.js', 'application/javascript; charset=utf-8'],
   '/board-scene.css': ['board-scene.css', 'text/css; charset=utf-8'],

@@ -446,6 +446,7 @@ function startTilt(room) {
     },
   };
 
+  let obsSeq = 0;
   let lastTick = Date.now();
   let lastSnap = 0;
   let finished = false;
@@ -492,7 +493,7 @@ function startTilt(room) {
       l.x = Math.max(0.05, Math.min(0.95, l.x));
 
       if (t >= l.nextSpawn) {
-        l.obstacles.push({ x: 0.13 + Math.random() * 0.74, y: -0.1 });
+        l.obstacles.push({ id: ++obsSeq, x: 0.13 + Math.random() * 0.74, y: -0.1 });
         l.nextSpawn = t + spawnNow + Math.random() * 220;
       }
 
@@ -520,7 +521,7 @@ function startTilt(room) {
       l.obstacles = l.alive ? keep : [];
     }
 
-    if (t - lastSnap >= 100) {
+    if (t - lastSnap >= 45) {
       lastSnap = t;
       const snap = {};
       const invuln = {};
@@ -532,6 +533,7 @@ function startTilt(room) {
           dodged: l.dodged,
           alive: l.alive,
           obstacles: l.obstacles.map((o) => ({
+            id: o.id,
             x: Math.round(o.x * 1000) / 1000,
             y: Math.round(o.y * 1000) / 1000,
           })),
@@ -815,6 +817,7 @@ function startCatch(room) {
   const ITEM_SIZE = 0.075;
   const CATCH_HALF = 0.14;
   const BOMB_CHANCE = 0.22;
+  let itemSeq = 0;
   const lanes = {};
   for (const p of room.players) {
     lanes[p.id] = { x: 0.5, target: 0.5, caught: 0, items: [], nextSpawn: 0, flashUntil: 0, flashKind: null };
@@ -883,7 +886,7 @@ function startCatch(room) {
 
       if (t >= l.nextSpawn) {
         const isBomb = Math.random() < BOMB_CHANCE;
-        l.items.push({ x: 0.12 + Math.random() * 0.76, y: -0.1, kind: isBomb ? 'bomb' : 'star' });
+        l.items.push({ id: ++itemSeq, x: 0.12 + Math.random() * 0.76, y: -0.1, kind: isBomb ? 'bomb' : 'star' });
         l.nextSpawn = t + spawnNow + Math.random() * 260;
       }
 
@@ -910,7 +913,7 @@ function startCatch(room) {
       l.items = keep;
     }
 
-    if (t - lastSnap >= 100) {
+    if (t - lastSnap >= 45) {
       lastSnap = t;
       const snap = {};
       for (const p of room.players) {
@@ -920,6 +923,7 @@ function startCatch(room) {
           caught: l.caught,
           flash: t < l.flashUntil ? l.flashKind || 'good' : null,
           items: l.items.map((it) => ({
+            id: it.id,
             x: Math.round(it.x * 1000) / 1000,
             y: Math.round(it.y * 1000) / 1000,
             kind: it.kind,
@@ -1128,7 +1132,7 @@ function startBumperGame(room, type) {
         aliveCount += 1;
       }
     }
-    if (t - lastSnap >= 100) {
+    if (t - lastSnap >= 45) {
       lastSnap = t;
       snapshot(t, elapsed);
     }
@@ -1491,7 +1495,7 @@ function startBag(room) {
       }
     }
 
-    if (t - lastSnap >= 100) {
+    if (t - lastSnap >= 45) {
       lastSnap = t;
       const snap = {};
       for (const p of players) {
@@ -1985,7 +1989,7 @@ function startBulb(room) {
       }
     }
 
-    if (t - lastSnap >= 100) {
+    if (t - lastSnap >= 45) {
       lastSnap = t;
       const snap = {};
       for (const p of players) {
