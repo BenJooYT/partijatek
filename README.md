@@ -35,7 +35,7 @@ A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú z
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/phone-dice.jpg" width="210" alt="3D d10 dobás"><br><sub>3D d10 dobás pörgés közben</sub></td>
+    <td align="center"><img src="docs/screenshots/phone-dice.jpg" width="210" alt="3D d10 kocka"><br><sub>3D d10 kocka a telefonon – a számok a lapokon</sub></td>
     <td align="center"><img src="docs/screenshots/phone-ghost.jpg" width="210" alt="Kísértetjárás telefon"><br><sub>Kísértetjárás – Szellem</sub></td>
     <td align="center"><img src="docs/screenshots/phone-heist.jpg" width="210" alt="Bankrabló telefon"><br><sub>Bankrabló – Tolvaj</sub></td>
     <td align="center"><img src="docs/screenshots/tv-cards.jpg" width="360" alt="Eseménykártyák"><br><sub>Eseménykártya-választás a TV-n</sub></td>
@@ -48,12 +48,12 @@ A legfrissebb csomagok a GitHub **Releases** oldaláról tölthetők le. A platf
 
 | Csomag | Rendszer |
 | --- | --- |
-| `partijatek-host-v1.17.1-win-x64.zip` | Windows (64 bit) |
-| `partijatek-host-v1.17.1-linux-x64.zip` | Linux (x86_64) |
-| `partijatek-host-v1.17.1-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
-| `partijatek-host-v1.17.1-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
-| `partijatek-host-v1.17.1-macos-x64.zip` | macOS Intel |
-| `partijatek-host-v1.17.1.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
+| `partijatek-host-v1.17.2-win-x64.zip` | Windows (64 bit) |
+| `partijatek-host-v1.17.2-linux-x64.zip` | Linux (x86_64) |
+| `partijatek-host-v1.17.2-linux-arm64.zip` | Linux ARM (Raspberry Pi stb.) |
+| `partijatek-host-v1.17.2-macos-arm64.zip` | macOS Apple Silicon (M1/M2/M3…) |
+| `partijatek-host-v1.17.2-macos-x64.zip` | macOS Intel |
+| `partijatek-host-v1.17.2.zip` | Kisméretű csomag Node.js nélkül (ha már van Node.js 18+) |
 
 1. Töltsd le a rendszeredhez illő zip-et, és csomagold ki egy mappába.
 2. Indítás:

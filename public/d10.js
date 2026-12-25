@@ -163,6 +163,40 @@
     f.right = norm3(cross(n, up));
   }
 
+  function fitSquareOnFace(f) {
+    const right = norm3(cross(f.up, f.n));
+    const pts = f.idx.map((i) => {
+      const d = sub(verts[i], f.c);
+      return [dot(d, right), dot(d, f.up)];
+    });
+    let hMax = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      let nx = -(b[1] - a[1]);
+      let ny = b[0] - a[0];
+      const nl = Math.hypot(nx, ny) || 1;
+      nx /= nl;
+      ny /= nl;
+      if (nx * -a[0] + ny * -a[1] < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      const d = nx * a[0] + ny * a[1];
+      if (d < 0) {
+        const denom = Math.abs(nx) + Math.abs(ny);
+        if (denom > 1e-9) hMax = Math.min(hMax, -d / denom);
+      }
+    }
+    return { right, h: (isFinite(hMax) ? hMax : 0.25) * 0.88 };
+  }
+
+  for (const f of faces) {
+    const fit = fitSquareOnFace(f);
+    f.texRight = fit.right;
+    f.texHalf = fit.h;
+  }
+
   function targetQuatFor(value) {
     const f = faces.find((x) => x.value === value) || faces[0];
     const tUp = norm3(sub([0, 1, 0], scale(TILT, TILT[1])));
@@ -257,8 +291,85 @@
     return last.q;
   }
 
+  const TEX_SIZE = 256;
+  const TEX_GRID = 8;
+  const TEX_CELL = TEX_SIZE / TEX_GRID;
+  const FONT_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  let digitTextures = null;
+
+  function buildDigitTexture(value) {
+    if (typeof document === 'undefined') return null;
+    const size = TEX_SIZE;
+    const tex = document.createElement('canvas');
+    tex.width = size;
+    tex.height = size;
+    const g = tex.getContext('2d');
+    if (!g) return null;
+    const text = String(value);
+    let fontPx = size * 0.78;
+    const setFont = () => {
+      g.font = `900 ${fontPx.toFixed(1)}px ${FONT_STACK}`;
+    };
+    setFont();
+    let m = g.measureText(text);
+    const measureHeight = (mm) =>
+      typeof mm.actualBoundingBoxAscent === 'number'
+        ? mm.actualBoundingBoxAscent + mm.actualBoundingBoxDescent
+        : fontPx * 0.72;
+    let gw = Math.max(1, m.width);
+    let gh = Math.max(1, measureHeight(m));
+    const fit = Math.min(1, (size * 0.74) / gw, (size * 0.74) / gh);
+    if (fit < 1) {
+      fontPx *= fit;
+      setFont();
+      m = g.measureText(text);
+      gw = Math.max(1, m.width);
+      gh = Math.max(1, measureHeight(m));
+    }
+    const asc = typeof m.actualBoundingBoxAscent === 'number' ? m.actualBoundingBoxAscent : gh * 0.75;
+    const desc = typeof m.actualBoundingBoxDescent === 'number' ? m.actualBoundingBoxDescent : gh * 0.25;
+    const ty = size / 2 + (asc - desc) / 2;
+    g.textAlign = 'center';
+    g.textBaseline = 'alphabetic';
+    g.fillStyle = '#2a1709';
+    g.fillText(text, size / 2, ty);
+    const active = [];
+    const img = g.getImageData(0, 0, size, size).data;
+    for (let j = 0; j < TEX_GRID; j++) {
+      for (let i = 0; i < TEX_GRID; i++) {
+        const x0 = Math.floor(i * TEX_CELL);
+        const x1 = Math.ceil((i + 1) * TEX_CELL);
+        const y0 = Math.floor(j * TEX_CELL);
+        const y1 = Math.ceil((j + 1) * TEX_CELL);
+        let hit = false;
+        for (let y = y0; y < y1 && !hit; y += 2) {
+          for (let x = x0; x < x1; x += 2) {
+            if (img[(y * size + x) * 4 + 3] > 6) {
+              hit = true;
+              break;
+            }
+          }
+        }
+        if (hit) active.push([i, j]);
+      }
+    }
+    return { canvas: tex, active };
+  }
+
+  function getDigitTextures() {
+    if (!digitTextures) {
+      digitTextures = {};
+      for (let v = 1; v <= 10; v++) {
+        const tex = buildDigitTexture(v);
+        if (tex) digitTextures[v] = tex;
+      }
+    }
+    return digitTextures;
+  }
+
   function create(canvas) {
     const ctx = canvas.getContext('2d');
+    const textures = getDigitTextures();
     const renderer = {
       canvas,
       ctx,
@@ -327,40 +438,58 @@
           ctx.strokeStyle = 'rgba(42,28,16,.6)';
           ctx.stroke();
 
-          let cent = { x: 0, y: 0 };
-          for (const p of pts) {
-            cent.x += p.x;
-            cent.y += p.y;
+          const tex = textures[f.value];
+          if (!tex) continue;
+          const vx = -item.rc[0];
+          const vy = -item.rc[1];
+          const vz = camZ - item.rc[2];
+          const facing = dot(item.rn, [vx, vy, vz]) / (Math.hypot(vx, vy, vz) || 1);
+          if (facing < 0.06) continue;
+          let area = 0;
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i];
+            const b = pts[(i + 1) % pts.length];
+            area += a.x * b.y - b.x * a.y;
           }
-          cent.x /= pts.length;
-          cent.y /= pts.length;
-          const avgR = pts.reduce((s, p) => s + Math.hypot(p.x - cent.x, p.y - cent.y), 0) / pts.length;
-          if (avgR < minDim * 0.03) continue;
-          const ap = P[f.apex];
-          let ang = Math.atan2(ap.y - cent.y, ap.x - cent.x) + Math.PI / 2;
-          while (ang > Math.PI / 2) ang -= Math.PI;
-          while (ang < -Math.PI / 2) ang += Math.PI;
-          let fontPx = Math.max(7, avgR * 0.84);
+          if (Math.abs(area) * 0.5 < minDim * minDim * 0.006) continue;
+          const rRight = qRotate(q, f.texRight);
+          const rUp = qRotate(q, f.up);
+          const span = f.texHalf * 2;
+          const projectLocal = (u, v) => {
+            const rx = item.rc[0] + rRight[0] * u + rUp[0] * v;
+            const ry = item.rc[1] + rRight[1] * u + rUp[1] * v;
+            const rz = item.rc[2] + rRight[2] * u + rUp[2] * v;
+            const persp = camZ / (camZ - rz);
+            return [cx + rx * persp * sc, cy - ry * persp * sc];
+          };
           ctx.save();
-          ctx.translate(cent.x, cent.y);
-          ctx.rotate(ang);
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          const text = String(f.value);
-          ctx.font = `900 ${fontPx.toFixed(1)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-          const wid = ctx.measureText(text).width;
-          if (wid > avgR * 1.3) {
-            fontPx *= (avgR * 1.3) / wid;
-            ctx.font = `900 ${fontPx.toFixed(1)}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+          ctx.globalAlpha = opts.dim ? 0.5 : 0.94;
+          for (const cellIdx of tex.active) {
+            const gi = cellIdx[0];
+            const gj = cellIdx[1];
+            const s0 = gi / TEX_GRID;
+            const s1 = (gi + 1) / TEX_GRID;
+            const t0 = gj / TEX_GRID;
+            const t1 = (gj + 1) / TEX_GRID;
+            const u0 = (s0 - 0.5) * span;
+            const u1 = (s1 - 0.5) * span;
+            const v0 = (0.5 - t0) * span;
+            const v1 = (0.5 - t1) * span;
+            const A = projectLocal(u0, v0);
+            const B = projectLocal(u1, v0);
+            const C = projectLocal(u0, v1);
+            const sx0 = gi * TEX_CELL;
+            const sy0 = gj * TEX_CELL;
+            const ea = (B[0] - A[0]) / TEX_CELL;
+            const eb = (B[1] - A[1]) / TEX_CELL;
+            const ec = (C[0] - A[0]) / TEX_CELL;
+            const ed = (C[1] - A[1]) / TEX_CELL;
+            const ee = A[0] - ea * sx0 - ec * sy0;
+            const ef = A[1] - eb * sx0 - ed * sy0;
+            ctx.transform(ea, eb, ec, ed, ee, ef);
+            ctx.drawImage(tex.canvas, sx0, sy0, TEX_CELL, TEX_CELL, sx0, sy0, TEX_CELL, TEX_CELL);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           }
-          ctx.fillStyle = opts.dim ? 'rgba(38,22,6,.42)' : '#241407';
-          ctx.fillText(text, 0, 0);
-          ctx.restore();
-        }
-        if (opts.value) {
-          ctx.save();
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
           ctx.restore();
         }
       },
