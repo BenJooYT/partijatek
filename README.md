@@ -194,7 +194,7 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 | **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban – minden bomba véletlenszerűen 5–20 mp után robban, az életek elfogyásával kiestél, és addig megy, amíg csak egy játékos marad (2 fő: 3 élet, 3 fő: 2 élet, 4+ fő: 1 élet) | érintés (nagy TOVÁBB gomb) |
 | **Billegő bajnokság** | Döntsd a keretet, görgesd a teknőst, és fedd fel az 5×5-ös táblát 4 körben elsőként | virtuális joystick |
 | **Zsákmányfogó** | Vedd célba a többieket, lopj érmét, és rázd le, aki megfogott – 55 mp | joystick + MEGRAGAD / SZABADULJ |
-| **Kötélhúzás** | **Csapat vs csapat:** 5 kör × 12 mp – húzd át a kötelet a saját oldaladra a csapatoddal, a legtöbb kört nyerő csapat győz | érintés (HÚZD! gomb) |
+| **Kötélhúzás** | **Csapat vs csapat:** 5 kör × 5 mp (összesen 25 mp) – húzd át a kötelet a saját oldaladra a csapatoddal, a legtöbb kört nyerő csapat győz | érintés (HÚZD! gomb) |
 | **Rakétaroham** | **Csapat vs csapat:** nyomkodd a gombot, és töltsétek fel a csapatotok rakétáját elsőként 540 pontig (90 mp); a pontok a csapatlétszámmal normalizáltak | érintés (HAJTS! gomb) |
 | **Csapatstaféta** | **Csapat vs csapat:** váltott váltásban csak az aktív futó nyomhat – 45 nyomásos váltásokkal 540 pontért versenyeztek (90 mp) | érintés (FUTOK! gomb) |
 | **Kísértetjárás** | **1 mindenki ellen:** a Szellem 13 körön át szobát választ (2,6 mp választás + 2 mp felfedés), a Szellemvadászok közösen keresik – ki találja el többször? | érintés (szobagombok) |

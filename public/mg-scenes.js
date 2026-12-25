@@ -1037,7 +1037,7 @@
     tug: {
       accent: '#f43f5e',
       tag: 'CSAPAT • KOPPINTÁS',
-      steps: ['Csapat vs csapat: koppints gyorsan a HÚZD gombra.', 'Húzzátok át a kötelet a saját oldalatokra – 5 kör, 12 mp/kör!'],
+      steps: ['Csapat vs csapat: koppints gyorsan a HÚZD gombra.', 'Húzzátok át a kötelet a saját oldalatokra – 5 kör, 5 mp/kör!'],
       art: `<div class="mgt-art mgt-art--tug">
         <div class="mgt-tug-row"><span class="mgt-team red">PIROS</span><div class="mgt-rope"><i></i></div><span class="mgt-team blue">KÉK</span></div>
         <div class="mgt-smallbtn mgt-pulse">HÚZD!</div>

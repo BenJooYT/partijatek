@@ -1769,7 +1769,7 @@ function startTug(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
   const ROUNDS = 5;
-  const ROUND_MS = 12000;
+  const ROUND_MS = 5000;
   const duration = ROUNDS * ROUND_MS;
   const TAP_PULL = 0.12;
   const players = room.players;

@@ -1237,14 +1237,18 @@ body.player {
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  color: var(--tc, var(--cyan));
 }
 
-.tug-phone.team-left .tug-phone-team {
-  color: var(--cyan);
-}
-
-.tug-phone.team-right .tug-phone-team {
-  color: #ff7aa8;
+.tug-phone-sides {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.9;
 }
 
 .tug-phone-meter {

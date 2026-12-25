@@ -2474,9 +2474,11 @@
     const teamName = (mg.teamNames && mg.teamNames[team]) || (team === 0 ? 'Piros csapat' : 'Kék csapat');
     const teamColor = (mg.teamColors && mg.teamColors[team]) || (team === 0 ? '#b06a63' : '#4f78a8');
     const teamNames = mg.teamNames || ['Piros csapat', 'Kék csapat'];
+    const teamColors = mg.teamColors || ['#b06a63', '#4f78a8'];
     $('game-main').innerHTML = `
-      <div class="tug-phone ${team === 0 ? 'team-left' : 'team-right'}">
-        <div class="tug-phone-team" style="color:${teamColor}">${esc(teamName)}</div>
+      <div class="tug-phone ${team === 0 ? 'team-left' : 'team-right'}" style="--tc:${teamColor}">
+        <div class="tug-phone-team">${esc(teamName)}</div>
+        <div class="tug-phone-sides"><span style="color:${teamColors[0]}">${esc(teamNames[0])}</span><span style="color:${teamColors[1]}">${esc(teamNames[1])}</span></div>
         <div class="tug-phone-meter"><div class="tug-phone-center"></div><div id="tug-phone-knot" class="tug-phone-knot"></div></div>
         <div class="tug-phone-status" id="tug-phone-status">Készülj…</div>
         <button id="tug-btn" class="btn tug-btn">HÚZD!</button>

@@ -1925,14 +1925,10 @@ body.host {
   background: rgba(255, 255, 255, 0.04);
 }
 
-.tug-left {
-  border-color: rgba(53, 224, 255, 0.35);
-  background: linear-gradient(180deg, rgba(53, 224, 255, 0.12), rgba(53, 224, 255, 0.02));
-}
-
+.tug-left,
 .tug-right {
-  border-color: rgba(255, 122, 168, 0.35);
-  background: linear-gradient(180deg, rgba(255, 122, 168, 0.12), rgba(255, 122, 168, 0.02));
+  border-color: color-mix(in srgb, var(--tc) 55%, transparent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--tc) 22%, transparent), color-mix(in srgb, var(--tc) 5%, transparent));
 }
 
 .tug-team-title {
@@ -1940,15 +1936,7 @@ body.host {
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--muted);
-}
-
-.tug-left .tug-team-title {
-  color: var(--cyan);
-}
-
-.tug-right .tug-team-title {
-  color: #ff7aa8;
+  color: var(--tc);
 }
 
 .tug-members {
