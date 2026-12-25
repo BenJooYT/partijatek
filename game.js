@@ -698,6 +698,52 @@ class Room {
     this.continueMove();
   }
 
+  handleStarArrival(pm, p) {
+    p.pos = pm.pos;
+    const wasContinuation = !!pm.continued;
+    const stepsMoved = pm.path.length - 1;
+    this.lastMove = {
+      seq: ++this.moveSeq,
+      playerId: pm.playerId,
+      dice: pm.dice,
+      bonus: pm.bonus,
+      steps: stepsMoved,
+      from: pm.from,
+      to: p.pos,
+      path: pm.path.slice(),
+      continuation: wasContinuation,
+    };
+    pm.continued = true;
+    const cost = this.starCostFor(p);
+    const hasCoupon = (p.items || []).includes('discount');
+    if (p.connected && p.coins >= cost) {
+      this.step = 'starPrompt';
+      this.prompt = {
+        type: 'star',
+        playerId: pm.playerId,
+        cost,
+        discount: hasCoupon,
+        passed: pm.remaining > 0,
+      };
+      this.broadcast();
+      this.later(() => this.handleStarChoice(pm.playerId, false), STAR_PROMPT_MS);
+      return;
+    }
+    if (p.connected) {
+      if (pm.remaining > 0) {
+        this.logPush(`${p.name} elhaladt a csillagmezőn, de kevés az érméje (${cost} érme kell).`);
+      } else {
+        this.logPush(`${p.name} a csillagmezőn áll, de kevés az érméje (${cost} érme kell).`);
+      }
+    }
+    if (pm.remaining > 0) {
+      this.continueMove();
+    } else {
+      this.pendingMove = null;
+      this.afterResolve(3000);
+    }
+  }
+
   continueMove() {
     const pm = this.pendingMove;
     if (!pm) return;
@@ -708,6 +754,23 @@ class Room {
       return;
     }
     const seg = this.walkSegments(pm.pos, pm.remaining);
+    if (p.connected) {
+      let starAt = -1;
+      for (let i = 1; i < seg.path.length; i++) {
+        if (seg.path[i] === this.starIndex) {
+          starAt = i;
+          break;
+        }
+      }
+      if (starAt > 0) {
+        for (let i = 1; i <= starAt; i++) pm.path.push(seg.path[i]);
+        pm.pos = this.starIndex;
+        pm.remaining -= starAt;
+        this.handleStarArrival(pm, p);
+        return;
+      }
+    }
+    const beforePathLen = pm.path.length;
     for (let i = 1; i < seg.path.length; i++) pm.path.push(seg.path[i]);
     pm.pos = seg.path[seg.path.length - 1];
     pm.remaining = seg.remaining;
@@ -747,7 +810,9 @@ class Room {
     }
     p.pos = pm.pos;
     this.moveSeq += 1;
+    const wasContinuation = !!pm.continued;
     const stepsMoved = pm.path.length - 1;
+    const stepsThisLeg = pm.path.length - beforePathLen;
     this.lastMove = {
       seq: this.moveSeq,
       playerId: pm.playerId,
@@ -757,6 +822,7 @@ class Room {
       from: pm.from,
       to: p.pos,
       path: pm.path.slice(),
+      continuation: wasContinuation,
     };
     this.pendingMove = null;
     this.prompt = null;
@@ -765,7 +831,7 @@ class Room {
     this.broadcast();
     this.later(
       () => this.resolveLanding(pm.playerId),
-      DICE_ANIM_MS + 150 + stepsMoved * MOVE_STEP_MS + 300
+      (wasContinuation ? 350 : DICE_ANIM_MS + 150) + stepsThisLeg * MOVE_STEP_MS + 300
     );
   }
 
@@ -776,10 +842,15 @@ class Room {
     if (!pm || pm.playerId !== playerId) return;
     const opt = this.prompt.options.find((o) => o.tile === Number(tileId));
     if (!opt) return;
+    const p = this.getPlayer(playerId);
     this.prompt = null;
     pm.pos = opt.tile;
     pm.path.push(opt.tile);
     pm.remaining -= 1;
+    if (p && pm.pos === this.starIndex) {
+      this.handleStarArrival(pm, p);
+      return;
+    }
     this.continueMove();
   }
 
@@ -816,7 +887,7 @@ class Room {
       const hasCoupon = (p.items || []).includes('discount');
       if (p.coins >= cost) {
         this.step = 'starPrompt';
-        this.prompt = { type: 'star', playerId, cost, discount: hasCoupon };
+        this.prompt = { type: 'star', playerId, cost, discount: hasCoupon, passed: false };
         this.broadcast();
         this.later(() => this.handleStarChoice(playerId, false), STAR_PROMPT_MS);
         return;
@@ -989,6 +1060,7 @@ class Room {
     if (!p) return;
     const cost = this.prompt.cost;
     const usedDiscount = !!this.prompt.discount;
+    const pm = this.pendingMove && this.pendingMove.playerId === playerId ? this.pendingMove : null;
     this.prompt = null;
     if (buy && p.connected && p.coins >= cost) {
       p.coins -= cost;
@@ -1007,6 +1079,11 @@ class Room {
     } else {
       this.logPush(`${p.name} nem vette meg a csillagot.`);
     }
+    if (pm && pm.remaining > 0) {
+      this.continueMove();
+      return;
+    }
+    if (pm) this.pendingMove = null;
     this.afterResolve(3400);
   }
 

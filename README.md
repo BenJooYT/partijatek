@@ -2,7 +2,7 @@
 
 Helyi hálózatos partijáték Mario Party stílusban: a tévé (böngésző) a pálya, a telefonok a kontrollerek. 2–12 játékos, teljesen magyar felülettel.
 
-A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú zöld sziget központi tóval, tündérfényű csillaglámpás fával, vándorló szélmalommal, ősi romokkal, sátras-kempingezős pihenőhellyel, pislákoló mécsesekkel és sűrű, ringó fenyves-erdővel. A három elágazásból három hosszú, kifelé kanyarodó kalandút nyílik (+21–23 extra lépés a rövid úthoz képest), és **mindegyiknek saját témája van**: északnyugaton a **Fagyos csúcs** (hómező, jeges tó, fenyves, csillagvizsgáló, faház kéményfüsttel, hóemberek, hulló hó), északkeleten a **Sivatagi karaván** (homokdűnék, pálmák, kaktuszok, piramis, oázis, bazársátor, teve, szálló por), délen pedig a **Parázs szurdok** (sötét bazaltvidék, vulkáni kráter izzó lávatóval, elszenesedett fák, obszidiánkristályok, repkedő parazsak). Sok díszlet mozog is (ringó fák és pálmák, hulló hó, lebegő por és parázs, forgó szélmalom és távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok). A pálya réteges, kiemelt 3D-s megjelenést kapott: a szigetek és a három kalandút vastag, sziklás oldalfallal, vetett árnyékkal és fény-árnyék rétegekkel emelkedik ki, a mezők domború, fényes felszínű korongok, a játékosbábuk pedig árnyékos, színes 3D-s figurák (aktív körben enyhén lebegnek). Minden minigame saját témájú, animált, 3D-s TV-s színpadot kap a játéktér mögé (pl. neon arcade-terem, órásműhely, viharos labor, koncertszínpad, napos kert, dojo, csillagvizsgáló, buborékfürdő, kincsesbarlang, kísértetkastély, rakétapálya, stadion, banktrezor).
+A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú zöld sziget központi tóval, tündérfényű csillaglámpás fával, vándorló szélmalommal, ősi romokkal, sátras-kempingezős pihenőhellyel, pislákoló mécsesekkel és sűrű, ringó fenyves-erdővel. A három elágazásból három hosszú, kifelé kanyarodó kalandút nyílik (+21–23 extra lépés a rövid úthoz képest), és **mindegyiknek saját témája van**: északnyugaton a **Fagyos csúcs** (hómező, jeges tó, fenyves, csillagvizsgáló, faház kéményfüsttel, hóemberek, hulló hó), északkeleten a **Sivatagi karaván** (homokdűnék, pálmák, kaktuszok, piramis, oázis, bazársátor, teve, szálló por), délen pedig a **Parázs szurdok** (sötét bazaltvidék, vulkáni kráter izzó lávatóval, elszenesedett fák, obszidiánkristályok, repkedő parazsak). Sok díszlet mozog is (ringó fák és pálmák, hulló hó, lebegő por és parázs, forgó szélmalom és távcső, lebegő felhők, pislákoló lámpások, füstfelhők, csőportálok). A pálya réteges, kiemelt 3D-s megjelenést kapott: a szigetek és a három kalandút vastag, sziklás oldalfallal, vetett árnyékkal és fény-árnyék rétegekkel emelkedik ki, a mezők domború, fényes felszínű korongok, a játékosbábuk pedig árnyékos, színes 3D-s figurák (aktív körben enyhén lebegnek). Minden minigame saját témájú, animált, 3D-s TV-s színpadot kap a játéktér mögé (pl. neon arcade-terem, órásműhely, viharos labor, koncertszínpad, napos kert, dojo, csillagvizsgáló, buborékfürdő, kincsesbarlang, kísértetkastély, rakétapálya, stadion, banktrezor). A kör előtti visszaszámlálás alatt minden minigame saját rövid, animált tutorial-jelenetét mutatja a TV (hogyan kell játszani, milyen vezérlés kell), a minigame után pedig a TV teljes pályaképpel tér vissza, és látványosan felvillantja a csillagmezőt egy rövid hangjelzéssel.
 
 ## Képernyőképek
 
@@ -139,7 +139,7 @@ Ha nem akarsz helyi CA-t telepíteni (pl. iPhone Safarihoz), használhatsz nyilv
    - **☠ Balszerencse:** −4 érme
    - **BOLT:** a telefonon egy tárgyat vásárolhatsz (15 mp)
    - **VS:** Kő-Papír-Olló párbaj egy véletlen ellenféllel – 5 érme a tét, első a 2 győzelemig (max. 5 kör; 6 mp választás és 2,4 mp felfedés körönként, döntetlen esetén nincs éremcsere)
-   - **Csillagmező** (arany ragyogás): 20 érméért csillagot vehetsz (csillagkuponnal 10 érme); megvásárlás után a csillag új, szabad kék mezőre költözik
+   - **Csillagmező** (arany ragyogás): 20 érméért csillagot vehetsz (csillagkuponnal 10 érme); **rá is lépsz vagy csak áthaladsz rajta**, a vásárlási kérdés megjelenik (ha megvan az ára), és a maradék lépéseid ezután folytatódnak; megvásárlás után a csillag új, szabad kék mezőre költözik
    - **⚠ Csapda:** válassz a telefonon: fizetsz 5 érmét, vagy kimarad a következő dobásod (9 mp; időtúllépésnél fizetsz, ha tudsz, különben kimaradsz)
    - **⇄ Csere:** helyet cserélsz egy véletlen másik játékossal
    - **CSŐ:** átcsúszol a páros cső másik kijáratára (a főkörön 4 ↔ 18, a két hosszú kalandúton 72 ↔ 97)
@@ -179,14 +179,14 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 
 | Minijáték | Leírás | Vezérlés |
 | --- | --- | --- |
-| **Gombnyomás** | Nyomkodd a gombot, amilyen gyorsan csak tudod – 55 másodperc | érintés |
+| **Gombnyomás** | Nyomkodd a gombot, amilyen gyorsan csak tudod – 25 másodperc | érintés |
 | **Időzítés** | 12 kör: állítsd meg a csúszkát, amikor középen van – a pontosság a telefonon látott pozícióból számol (kliensoldali mérés) | érintés |
 | **Színválasztás** | 15 kör: válaszd ki a kijelzett színt a lehető leggyorsabban – az átlagos tippelési idő számít, rossz tipp = maximális idő | érintés |
 | **Akadálykerülés** | Döntsd a telefont balra-jobbra, és kerüld el a lehulló akadályokat – 55 mp, egyre gyorsuló akadályokkal | giroszkóp (vagy ujjal húzható sáv) |
 | **Villámreakció** | Amikor zöldre vált, koppints a leggyorsabban – 10 kör, átlagos reakcióidő (korai koppintás = büntetés) | érintés |
 | **Dobpergés** | Koppints a ritmusra – 120 ütés, átlagos eltérés ezredmásodpercben | érintés |
 | **Vakondütés** | Üsd meg a felbukkanó vakondokat 55 másodperc alatt | érintés |
-| **Ujjtorna** | Kövesd a nyilakat: húzd az ujjad a jelzett irányba, vagy koppints – 100 parancs, 90 mp-es időkeret, rossz mozdulat = +0,5 mp | érintés (húzás) |
+| **Ujjtorna** | Kövesd a nyilakat: húzd az ujjad a jelzett irányba, vagy koppints – 40 parancs, 90 mp-es időkeret, rossz mozdulat = +0,5 mp | érintés (húzás) |
 | **Csillagfogó** | Döntsd a telefont, és kapd el a hulló csillagokat – kerüld a bombákat, 55 mp | giroszkóp (vagy ujjal húzható sáv) |
 | **Buborékbunyó** | Lökd ki a többieket a ringből – a ring lassan szűkül, 52 mp-en át kell a porondon maradni | virtuális joystick |
 | **Pörgős bunyó** | Töltsd fel a lökést, és zúdítsd a többiekre – 48 mp-en át maradj a ringben | joystick + tölthető lökés gomb |

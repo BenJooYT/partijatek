@@ -712,7 +712,13 @@
   function renderBoardPhone(st, me) {
     const cur = st.players.find((p) => p.id === st.currentPlayerId);
     const logs = st.logs || [];
-    const lastLog = logs.length ? logs[logs.length - 1].text : '';
+    let lastLog = '';
+    for (let i = logs.length - 1; i >= 0; i--) {
+      const txt = String(logs[i].text || '');
+      if (/dobott \d+-t/.test(txt)) continue;
+      lastLog = txt;
+      break;
+    }
     const pr = st.prompt || null;
     const itemDefs = st.itemDefs || {};
     const isMyTurn = st.step === 'awaitRoll' && st.currentPlayerId === me.id;
@@ -733,7 +739,7 @@
       mainHtml = `
         <div class="prompt-card">
           <div class="prompt-star">★</div>
-          <h2>Csillag érkezett!</h2>
+          <h2>${pr.passed ? 'Elhaladtál a csillagmezőn!' : 'Csillag érkezett!'}</h2>
           ${pr.discount ? `<p>Csillagkuponnal csak <b>${pr.cost} érméért</b>!</p>` : `<p>Megveszed <b>${pr.cost} érméért</b>?</p>`}
           <div class="prompt-coins">Neked ${me.coins} érméd van</div>
           <button id="btn-star-yes" class="btn btn-gold btn-big">Megveszem!</button>
@@ -905,8 +911,7 @@
       const lm = st.lastMove;
       let rollHtml = '';
       if (lm) {
-        const mover = st.players.find((p) => p.id === lm.playerId);
-        rollHtml = `<div class="roll-result">${phoneDiceHtml()}<div>${esc(mover ? mover.name : '')} dobott${lm.bonus ? ` (+${lm.bonus})` : ''}</div></div>`;
+        rollHtml = `<div class="roll-result">${phoneDiceHtml()}</div>`;
       }
       mainHtml = `
         <div class="wait-card">

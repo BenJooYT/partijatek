@@ -19,6 +19,7 @@
       coinLoss: noop,
       chance: noop,
       star: noop,
+      starFlash: noop,
       diceRoll: noop,
       shakeStart: noop,
       shakeStop: noop,
@@ -169,6 +170,12 @@
     },
     star() {
       [523, 659, 784, 1047, 1319].forEach((f, i) => tone({ freq: f, dur: 0.16, type: 'triangle', vol: 0.22, delay: i * 0.09 }));
+    },
+    starFlash() {
+      tone({ freq: 988, dur: 0.08, type: 'triangle', vol: 0.2 });
+      tone({ freq: 1319, dur: 0.11, type: 'triangle', vol: 0.18, delay: 0.08 });
+      tone({ freq: 1568, dur: 0.15, type: 'sine', vol: 0.12, delay: 0.16 });
+      noise({ dur: 0.16, vol: 0.05, freq: 3400, q: 1.6, delay: 0.02 });
     },
     diceRoll(ms) {
       const sec = Math.max(0.4, (ms || 2400) / 1000);

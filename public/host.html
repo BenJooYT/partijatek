@@ -73,6 +73,12 @@
           <svg id="board-paths" class="board-paths" xmlns="http://www.w3.org/2000/svg"></svg>
           <div id="board-tiles"></div>
           <div id="board-tokens"></div>
+          <div id="star-reveal-fx" class="star-reveal-fx" aria-hidden="true">
+            <div class="srf-ring"></div>
+            <div class="srf-ring srf-ring2"></div>
+            <div class="srf-star">★</div>
+            <div class="srf-label">CSILLAG!</div>
+          </div>
           <svg id="board-fx" class="board-paths board-fx" xmlns="http://www.w3.org/2000/svg"></svg>
         </div>
         <div id="board-legend" class="board-legend"></div>
@@ -101,12 +107,17 @@
       </div>
     </header>
     <div id="mg-arena" class="mg-arena"></div>
-    <div id="mg-intro" class="mg-intro hidden">
-      <div id="mg-intro-label" class="mg-intro-label">Következik</div>
-      <div id="mg-intro-name" class="mg-intro-name"></div>
-      <div id="mg-intro-desc" class="mg-intro-desc"></div>
-      <div id="mg-intro-count" class="mg-intro-count"></div>
-      <div class="mg-intro-hint">Vedd kézbe a telefonod!</div>
+    <div id="mg-intro" class="mg-intro mg-intro--tutorial hidden">
+      <div class="mg-intro-head">
+        <div id="mg-intro-label" class="mg-intro-label">Következik</div>
+        <div id="mg-intro-name" class="mg-intro-name"></div>
+        <div id="mg-intro-desc" class="mg-intro-desc"></div>
+      </div>
+      <div id="mg-tutorial" class="mg-tutorial"></div>
+      <div class="mg-intro-foot">
+        <div id="mg-intro-count" class="mg-intro-count"></div>
+        <div class="mg-intro-hint">Vedd kézbe a telefonod!</div>
+      </div>
     </div>
   </section>
 

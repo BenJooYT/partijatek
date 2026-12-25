@@ -277,6 +277,11 @@
   let pathCurves = [];
   let camTile = -1;
   let camWalkPid = null;
+  const CAM_VIEW_SCALE = 1.25;
+  const camState = { x: 0, y: 0, zoom: 0.8, tx: 0, ty: 0, tz: 0.8, mode: 'tile', speed: 7, ready: false, last: 0 };
+  let boardRevealActive = false;
+  let boardRevealTimer = null;
+  let moveAnimId = 0;
   let lastBoardPromptSig = '';
   let lastModifierId = null;
   const SPACING = 128;
@@ -292,26 +297,21 @@
   let hostDiceStatic = null;
   let diceStream = { playerId: null, snaps: [], lastRecv: 0, phase: '' };
 
-  function hostMountDie(caption) {
+  function hostMountDie() {
     const el = $('center-dice');
     if (!el) return null;
     let canvas = el.querySelector('canvas.host-d10-canvas');
     if (!canvas) {
-      el.innerHTML = `<div class="d10-scene host-d10-scene"><canvas class="d10-canvas host-d10-canvas"></canvas></div><span class="dice-caption" id="host-dice-caption"></span>`;
+      el.innerHTML = `<div class="d10-scene host-d10-scene"><canvas class="d10-canvas host-d10-canvas"></canvas></div>`;
       el.dataset.html = '';
       canvas = el.querySelector('canvas.host-d10-canvas');
     }
-    const capEl = el.querySelector('#host-dice-caption');
     if (!hostDie || hostDie.canvas !== canvas) {
       hostDie = {
         canvas,
         renderer: window.D10 ? window.D10.create(canvas) : null,
-        caption: capEl,
       };
-    } else {
-      hostDie.caption = capEl;
     }
-    if (capEl && caption != null) capEl.textContent = caption;
     return hostDie;
   }
 
@@ -357,7 +357,7 @@
     };
     hostDieMode = 'roll';
     hostDiceStatic = null;
-    hostMountDie(`${moverName || ''} dob…`);
+    hostMountDie();
     if (diceStream.playerId !== lm.playerId) {
       diceStream = { playerId: lm.playerId, snaps: [], lastRecv: 0, phase: '' };
     }
@@ -369,11 +369,8 @@
     hostDiceRoll = null;
     diceAnimDone = true;
     hostDieMode = 'static';
-    hostDiceStatic = {
-      value: r.value,
-      caption: `${r.moverName} dobott${r.bonus ? ` (+${r.bonus} bónusz)` : ''}`,
-    };
-    hostMountDie(hostDiceStatic.caption);
+    hostDiceStatic = { value: r.value };
+    hostMountDie();
     if (hostDie && hostDie.renderer && window.D10) {
       hostDie.renderer.draw(window.D10.targetQuat(r.value), { value: r.value });
     }
@@ -409,7 +406,7 @@
       return;
     }
     if (hostDieMode === 'static' && hostDiceStatic) {
-      if (!hostDie || !hostDie.renderer) hostMountDie(hostDiceStatic.caption);
+      if (!hostDie || !hostDie.renderer) hostMountDie();
       if (hostDie && hostDie.renderer) hostDie.renderer.draw(window.D10.targetQuat(hostDiceStatic.value), { value: hostDiceStatic.value });
     }
   }
@@ -417,11 +414,9 @@
   function renderHostDiceForState(st, lm, diceRolling) {
     if (diceRolling) return;
     if (lm) {
-      const mover = st.players.find((p) => p.id === lm.playerId);
-      const caption = `${mover ? mover.name : ''} dobott${lm.bonus ? ` (+${lm.bonus} bónusz)` : ''}`;
       hostDieMode = 'static';
-      hostDiceStatic = { value: lm.dice, caption };
-      hostMountDie(caption);
+      hostDiceStatic = { value: lm.dice };
+      hostMountDie();
       if (hostDie && hostDie.renderer && window.D10) {
         hostDie.renderer.draw(window.D10.targetQuat(lm.dice), { value: lm.dice });
       }
@@ -535,6 +530,8 @@
     resetHostDice();
     camTile = -1;
     camWalkPid = null;
+    camState.ready = false;
+    clearBoardReveal();
     lastBoardPromptSig = '';
     lastModifierId = null;
     const badge = $('modifier-badge');
@@ -632,49 +629,159 @@
 
   function computeZoom() {
     const vp = $('board-viewport');
-    if (!vp) return 0.85;
+    if (!vp) return 0.68;
     const vw = vp.clientWidth;
     const vh = vp.clientHeight;
-    if (!vw || !vh) return 0.85;
-    const z = Math.min(vw / (SPACING * 8.8), vh / (SPACING * 6.0));
-    return Math.max(0.42, Math.min(1.5, z));
+    if (!vw || !vh) return 0.68;
+    const z = Math.min(vw / (SPACING * 8.8 * CAM_VIEW_SCALE), vh / (SPACING * 6.0 * CAM_VIEW_SCALE));
+    return Math.max(0.34, Math.min(1.2, z));
   }
 
-  function applyCamera(wx, wy, mode) {
+  function computeFullZoom() {
+    const vp = $('board-viewport');
+    if (!vp || !worldW || !worldH) return 0.5;
+    const vw = vp.clientWidth;
+    const vh = vp.clientHeight;
+    if (!vw || !vh) return 0.5;
+    const pad = 0.035;
+    return Math.max(0.12, Math.min(1.5, Math.min((vw * (1 - pad * 2)) / worldW, (vh * (1 - pad * 2)) / worldH)));
+  }
+
+  function paintCamera() {
     const vp = $('board-viewport');
     const world = $('board-world');
     if (!vp || !world) return;
     const vw = vp.clientWidth;
     const vh = vp.clientHeight;
     if (!vw || !vh) return;
-    const zoom = computeZoom();
-    const tx = vw / 2 - wx * zoom;
-    const ty = vh * 0.58 - wy * zoom;
-    world.classList.toggle('walking', mode === 'walk');
-    world.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${zoom.toFixed(4)})`;
+    const anchorY = camState.mode === 'full' ? 0.5 : 0.56;
+    const tx = vw / 2 - camState.x * camState.zoom;
+    const ty = vh * anchorY - camState.y * camState.zoom;
+    world.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${camState.zoom.toFixed(4)})`;
+  }
+
+  function setCameraTarget(wx, wy, zoom, opts) {
+    opts = opts || {};
+    camState.tx = wx;
+    camState.ty = wy;
+    camState.tz = zoom;
+    camState.mode = opts.mode || 'tile';
+    camState.speed = opts.speed || 7;
+    if (!camState.ready || opts.snap) {
+      camState.x = wx;
+      camState.y = wy;
+      camState.zoom = zoom;
+      camState.ready = true;
+      camState.last = 0;
+      paintCamera();
+    }
+  }
+
+  function updateCamera(now) {
+    if (!camState.ready) return;
+    const dt = camState.last ? Math.min(0.05, Math.max(0.001, (now - camState.last) / 1000)) : 0.016;
+    camState.last = now;
+    const kPos = 1 - Math.exp(-dt * camState.speed);
+    const kZoom = 1 - Math.exp(-dt * camState.speed * 0.82);
+    camState.x += (camState.tx - camState.x) * kPos;
+    camState.y += (camState.ty - camState.y) * kPos;
+    camState.zoom += (camState.tz - camState.zoom) * kZoom;
+    if (Math.abs(camState.x - camState.tx) < 0.05) camState.x = camState.tx;
+    if (Math.abs(camState.y - camState.ty) < 0.05) camState.y = camState.ty;
+    if (Math.abs(camState.zoom - camState.tz) < 0.0002) camState.zoom = camState.tz;
+    paintCamera();
   }
 
   function focusTile(tileId, mode) {
     const c = tileCenters[tileId];
     if (!c) return;
-    if (mode !== 'walk' && camTile === tileId) return;
+    if (mode !== 'walk' && camState.mode === 'tile' && camTile === tileId) return;
     const vp = $('board-viewport');
     if (!vp || !vp.clientWidth || !vp.clientHeight) return;
     camTile = tileId;
-    applyCamera(c.x, c.y, mode);
+    setCameraTarget(c.x, c.y, computeZoom(), {
+      mode: 'tile',
+      speed: mode === 'walk' ? 9 : 6.2,
+    });
   }
 
   function refreshCamera() {
-    if (!state || state.phase !== 'board' || camTile < 0) return;
+    if (!state || state.phase !== 'board') return;
+    if (boardRevealActive) {
+      setCameraTarget(worldW / 2, worldH / 2, computeFullZoom(), { mode: 'full', speed: 5, snap: true });
+      return;
+    }
+    if (camTile < 0) return;
     const c = tileCenters[camTile];
-    if (c) applyCamera(c.x, c.y, camWalkPid ? 'walk' : 'settle');
+    if (c) setCameraTarget(c.x, c.y, computeZoom(), { mode: 'tile', speed: camWalkPid ? 9 : 6.2 });
+  }
+
+  function clearBoardReveal() {
+    if (boardRevealTimer) {
+      clearTimeout(boardRevealTimer);
+      boardRevealTimer = null;
+    }
+    boardRevealActive = false;
+    const vp = $('board-viewport');
+    if (vp) vp.classList.remove('star-reveal-on');
+    const fx = $('star-reveal-fx');
+    if (fx) fx.classList.remove('show');
+    for (const [, tile] of tileEls) tile.classList.remove('star-flash');
+  }
+
+  function startBoardReveal(st) {
+    if (!boardBuilt || !tileCenters.length) return;
+    clearBoardReveal();
+    boardRevealActive = true;
+    camTile = -1;
+    setCameraTarget(worldW / 2, worldH / 2, computeFullZoom(), { mode: 'full', speed: 5.2, snap: true });
+    const vp = $('board-viewport');
+    if (vp) vp.classList.add('star-reveal-on');
+    const starIdx = st.starIndex;
+    const tile = tileEls.get(starIdx);
+    if (tile) {
+      tile.classList.remove('star-flash');
+      void tile.offsetWidth;
+      tile.classList.add('star-flash');
+    }
+    const fx = $('star-reveal-fx');
+    const c = tileCenters[starIdx];
+    if (fx && c) {
+      fx.style.left = `${c.x}px`;
+      fx.style.top = `${c.y}px`;
+      fx.classList.remove('show');
+      void fx.offsetWidth;
+      fx.classList.add('show');
+    }
+    sfx('starFlash');
+    boardRevealTimer = setTimeout(() => {
+      boardRevealTimer = null;
+      if (!boardRevealActive) return;
+      clearBoardReveal();
+      if (!state || state.phase !== 'board' || camWalkPid) return;
+      let focusId = null;
+      if (state.prompt && state.prompt.type === 'branch') focusId = state.prompt.tile;
+      else if (state.prompt && state.prompt.playerId) {
+        const pp = state.players.find((x) => x.id === state.prompt.playerId);
+        focusId = pp ? (localPos[pp.id] ?? pp.pos) : null;
+      } else if (state.currentPlayerId) {
+        const cp = state.players.find((x) => x.id === state.currentPlayerId);
+        focusId = cp ? (localPos[cp.id] ?? cp.pos) : null;
+      }
+      if (focusId !== null) focusTile(focusId, 'settle');
+    }, 3200);
   }
 
   function animateMove(lm) {
     const gen = boardGen;
+    const animId = ++moveAnimId;
     const pid = lm.playerId;
     const path = Array.isArray(lm.path) && lm.path.length ? lm.path : [lm.from, lm.to];
     if (localPos[pid] === undefined) localPos[pid] = lm.from;
+    if (lm.continuation && path.length && localPos[pid] !== path[0]) {
+      localPos[pid] = path[0];
+      renderTokens();
+    }
     let idx = path.indexOf(localPos[pid]);
     if (idx < 0) idx = 0;
     if (idx >= path.length - 1) {
@@ -683,11 +790,13 @@
       return;
     }
     camWalkPid = pid;
+    clearBoardReveal();
     focusTile(localPos[pid], 'settle');
     let guard = 0;
+    const alive = () => gen === boardGen && animId === moveAnimId;
     const step = () => {
-      if (gen !== boardGen) {
-        camWalkPid = null;
+      if (!alive()) {
+        if (animId === moveAnimId) camWalkPid = null;
         return;
       }
       if (idx >= path.length - 1 || guard++ > 40) {
@@ -704,7 +813,7 @@
       sfx('step');
       setTimeout(step, MOVE_STEP_MS);
     };
-    setTimeout(step, DICE_ANIM_MS + 150);
+    setTimeout(step, lm.continuation ? 350 : DICE_ANIM_MS + 150);
   }
 
   function clearBoardPrompt() {
@@ -826,7 +935,8 @@
         <div class="bp-timer">Választás a telefonon: <b data-until="${pr.endsAt}">12</b> mp</div>`;
     } else if (pr.type === 'star') {
       const who = st.players.find((p) => p.id === pr.playerId);
-      html = `<div class="bp-title">★ ${esc(who ? who.name : '?')} a csillagmezőn – ${pr.cost} érme${pr.discount ? ' (csillagkuponnal)' : ''}</div><div class="bp-timer">Választás a telefonon…</div>`;
+      const where = pr.passed ? 'elhaladt a csillagmezőn' : 'a csillagmezőn';
+      html = `<div class="bp-title">★ ${esc(who ? who.name : '?')} ${where} – ${pr.cost} érme${pr.discount ? ' (csillagkuponnal)' : ''}</div><div class="bp-timer">Választás a telefonon…</div>`;
     }
     if (!html) {
       el.classList.add('hidden');
@@ -900,7 +1010,7 @@
       active < 2 ? `Legalább 2 játékos kell (${active}/${st.maxPlayers || 12})` : `Indítás – ${active} játékos`;
   }
 
-  function renderBoard(st) {
+  function renderBoard(st, revealBoard) {
     showScreen('board');
     $('board-round').textContent = `${st.round} / ${st.roundsTotal}. kör`;
     $('board-code').textContent = st.code;
@@ -986,8 +1096,14 @@
     const diceRolling = lm && diceAnimSeq === lm.seq && !diceAnimDone;
     renderHostDiceForState(st, lm, diceRolling);
 
-    const lastLog = st.logs.length ? st.logs[st.logs.length - 1] : null;
-    setHTML($('center-log'), lastLog ? `<span>${esc(lastLog.text)}</span>` : '');
+    let shownLog = null;
+    for (let i = st.logs.length - 1; i >= 0; i--) {
+      const txt = String(st.logs[i].text || '');
+      if (/dobott \d+-t/.test(txt)) continue;
+      shownLog = st.logs[i];
+      break;
+    }
+    setHTML($('center-log'), shownLog ? `<span>${esc(shownLog.text)}</span>` : '');
 
     let focusId = null;
     if (st.prompt) {
@@ -1000,8 +1116,9 @@
       const cp = st.players.find((x) => x.id === st.currentPlayerId);
       focusId = cp ? (localPos[cp.id] ?? cp.pos) : null;
     }
-    if (focusId !== null && !camWalkPid) focusTile(focusId, 'settle');
+    if (!boardRevealActive && focusId !== null && !camWalkPid) focusTile(focusId, 'settle');
     renderBoardPrompt(st);
+    if (revealBoard) startBoardReveal(st);
   }
 
   function renderResults(st) {
@@ -1138,7 +1255,21 @@
       sceneEl.innerHTML = '';
       sceneEl.dataset.scene = '';
     }
+    const tutEl = $('mg-tutorial');
+    if (tutEl) {
+      tutEl.innerHTML = '';
+      tutEl.dataset.tut = '';
+    }
     $('mg-intro').classList.add('hidden');
+  }
+
+  function syncTutorial(mg) {
+    const el = $('mg-tutorial');
+    if (!el || !mg) return;
+    const type = mg.type || '';
+    if (el.dataset.tut === type && el.firstChild) return;
+    el.innerHTML = window.PMScenes && typeof window.PMScenes.tutorial === 'function' ? window.PMScenes.tutorial(type) : '';
+    el.dataset.tut = type;
   }
 
   function setMGTimer(now, startsAt, endsAt) {
@@ -2812,15 +2943,17 @@
     const mg = st.minigame;
     const sceneEl = $('mg-scene');
     if (sceneEl && window.PMScenes) window.PMScenes.mount(sceneEl, mg.type);
+    syncTutorial(mg);
     const fmt = mg.format && mg.format !== 'ffa' ? ` · ${mg.formatLabel || (mg.format === 'team' ? 'Csapat vs csapat' : '1 mindenki ellen')}` : '';
     $('mg-name').textContent = `${mg.name}${fmt}`;
+    const introEl = $('mg-intro');
     if (mg.intro) {
       if (mgKey !== null || arena || arenaEl.firstChild) {
         clearArena();
         mgKey = null;
         resetMgEvents();
       }
-      $('mg-intro').classList.remove('hidden');
+      introEl.classList.remove('hidden');
       const il = $('mg-intro-label');
       if (il) il.textContent = mg.formatLabel ? `Következik · ${mg.formatLabel}` : 'Következik';
       $('mg-intro-name').textContent = mg.name;
@@ -2829,13 +2962,21 @@
       $('mg-timer-fill').style.width = '0%';
       return;
     }
-    $('mg-intro').classList.add('hidden');
     const key = `${mg.type}:${mg.startsAt}`;
     if (mgKey === key) return;
     clearArena();
     resetMgEvents();
     mgKey = key;
     buildArenaFor(st, mg);
+    if (mg.startsAt && serverNow() < mg.startsAt) {
+      introEl.classList.remove('hidden');
+      const il = $('mg-intro-label');
+      if (il) il.textContent = mg.formatLabel ? `Készülj · ${mg.formatLabel}` : 'Készülj!';
+      $('mg-intro-name').textContent = mg.name;
+      $('mg-intro-desc').textContent = mg.desc;
+    } else {
+      introEl.classList.add('hidden');
+    }
   }
 
   /* ---------- socket events ---------- */
@@ -2998,7 +3139,7 @@
     if (state.step === 'awaitRoll' && d.playerId === state.currentPlayerId) {
       hostDieMode = 'live';
       const p = state.players.find((x) => x.id === d.playerId);
-      hostMountDie(`${p ? p.name : ''} ${d.phase === 'roll' ? 'dob…' : 'rázza a kockát…'}`);
+      hostMountDie();
     }
   });
 
@@ -3050,21 +3191,22 @@
       } else if (st.lastMove && st.lastMove.seq !== lastMoveSeq) {
         lastMoveSeq = st.lastMove.seq;
         const mover = st.players.find((p) => p.id === st.lastMove.playerId);
-        startDiceAnimation(st.lastMove, mover ? mover.name : '');
+        clearBoardReveal();
+        if (!st.lastMove.continuation) startDiceAnimation(st.lastMove, mover ? mover.name : '');
         animateMove(st.lastMove);
       }
     }
     state = st;
-    render(st);
+    render(st, prevPhase);
   });
 
-  function render(st) {
+  function render(st, prevPhase) {
     if (st.phase === 'lobby') {
       leaveMinigame();
       renderLobby(st);
     } else if (st.phase === 'board') {
       leaveMinigame();
-      renderBoard(st);
+      renderBoard(st, prevPhase === 'results' || prevPhase === 'minigame');
     } else if (st.phase === 'minigame') {
       showScreen('minigame');
       renderMinigame(st);
@@ -3081,6 +3223,7 @@
     requestAnimationFrame(frame);
     if (!state) return;
     if (state.phase === 'board') {
+      updateCamera(performance.now());
       updateHostDice(performance.now());
       const bp = $('board-prompt');
       if (bp && !bp.classList.contains('hidden')) {
@@ -3098,8 +3241,9 @@
     if (state.phase === 'minigame' && state.minigame) {
       const mg = state.minigame;
       const now = serverNow();
+      const el = $('mg-intro-count');
+      const introEl = $('mg-intro');
       if (mg.intro) {
-        const el = $('mg-intro-count');
         const n = Math.min(6, Math.max(1, Math.ceil((mg.introEndsAt - now) / 1000)));
         if (el) el.textContent = String(n);
         if (n !== introSoundCount) {
@@ -3110,15 +3254,22 @@
         if (mg.startsAt) {
           const left = mg.startsAt - now;
           if (left > 0) {
-            const n = Math.ceil(left / 1000);
+            if (introEl) introEl.classList.remove('hidden');
+            const n = Math.max(1, Math.ceil(left / 1000));
+            if (el && el.textContent !== String(n)) el.textContent = String(n);
             if (n !== startSoundCount) {
               startSoundCount = n;
               if (n <= 2) sfx('countdown');
             }
-          } else if (startSoundCount !== 0) {
-            startSoundCount = 0;
-            sfx('go');
+          } else {
+            if (introEl && !introEl.classList.contains('hidden')) introEl.classList.add('hidden');
+            if (startSoundCount !== 0) {
+              startSoundCount = 0;
+              sfx('go');
+            }
           }
+        } else if (introEl) {
+          introEl.classList.add('hidden');
         }
         arena.tick(now);
       }

@@ -153,7 +153,7 @@ function triPos(elapsed, period) {
 function startMash(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const duration = 55000;
+  const duration = 25000;
   const counts = {};
   for (const p of room.players) counts[p.id] = 0;
   let finished = false;
@@ -751,7 +751,7 @@ function startMole(room) {
 function startGesture(room) {
   const now = Date.now();
   const startsAt = now + COUNTDOWN_MS;
-  const commands = 100;
+  const commands = 40;
   const wrongPenalty = 500;
   const deadlineMs = 90000;
   const results = {};
