@@ -353,8 +353,15 @@ async function applyUpdate({ appDir, version, update }) {
       }
     });
     log(`Kicsomagolás kész: ${extractTotal} bejegyzés, ${formatDuration((Date.now() - extractStart) / 1000)}.`);
-    const payloadDir = path.join(stagingDir, 'partijatek');
-    if (!fs.existsSync(path.join(payloadDir, 'server.js'))) throw new Error('hiányzó server.js a csomagban');
+    let payloadDir = path.join(stagingDir, 'partijatek');
+    if (!fs.existsSync(path.join(payloadDir, 'server.js'))) {
+      if (fs.existsSync(path.join(stagingDir, 'server.js'))) {
+        payloadDir = stagingDir;
+        log('Figyelem: a csomag flat szerkezetű (nincs partijatek/ mappa) – kompatibilitási módban telepítve.');
+      } else {
+        throw new Error('hiányzó server.js a csomagban (partijatek/ mappa vagy flat gyökér szükséges)');
+      }
+    }
     const pkgPath = path.join(payloadDir, 'package.json');
     if (!fs.existsSync(pkgPath)) throw new Error('hiányzó package.json a csomagban');
     let newPkg;
