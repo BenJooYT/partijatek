@@ -304,6 +304,8 @@
   let state = null;
   let meId = null;
   let joined = false;
+  let turnFlashTimer = null;
+  let lastMyTurnKey = null;
   let clockOffset = 0;
   let clockBest = null;
   let selectedColor = 0;
@@ -938,6 +940,26 @@
       .join('');
   }
 
+  function triggerTurnFlash() {
+    const app = $('app');
+    if (!app) return;
+    if (turnFlashTimer) clearTimeout(turnFlashTimer);
+    app.classList.remove('turn-flash');
+    void app.offsetWidth;
+    app.classList.add('turn-flash');
+    if (navigator.vibrate) {
+      try {
+        navigator.vibrate([0, 45, 35, 65]);
+      } catch (_) {
+        // ignore
+      }
+    }
+    turnFlashTimer = setTimeout(() => {
+      app.classList.remove('turn-flash');
+      turnFlashTimer = null;
+    }, 1250);
+  }
+
   function renderBoardPhone(st, me) {
     const cur = st.players.find((p) => p.id === st.currentPlayerId);
     const logs = st.logs || [];
@@ -951,6 +973,9 @@
     const pr = st.prompt || null;
     const itemDefs = st.itemDefs || {};
     const isMyTurn = st.step === 'awaitRoll' && st.currentPlayerId === me.id;
+    const myTurnKey = isMyTurn ? `${st.round}:${st.currentPlayerId}` : null;
+    if (isMyTurn && myTurnKey !== lastMyTurnKey) triggerTurnFlash();
+    lastMyTurnKey = myTurnKey;
     const promptMine = (type) => !!(pr && pr.type === type && pr.playerId === me.id);
     const duelMe = !!(pr && pr.type === 'duel' && (pr.playerId === me.id || pr.opponentId === me.id));
     if (!pr || pr.type !== 'duel') duelLocalPick = null;
