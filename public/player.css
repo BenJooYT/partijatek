@@ -435,6 +435,24 @@ body.player {
   padding: 8px 16px;
 }
 
+.gyro-enable {
+  font-size: 13px;
+  padding: 7px 14px;
+}
+
+.insecure-banner {
+  position: sticky;
+  top: 0;
+  z-index: 9999;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.35;
+  padding: 7px 10px;
+  text-align: center;
+  font-weight: 600;
+}
+
 .dice-btn {
   width: min(60vw, 230px);
   aspect-ratio: 1;

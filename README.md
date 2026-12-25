@@ -93,9 +93,13 @@ A szerver **futás közben is** ellenőrzi a frissítéseket (alapból 5 percenk
 
 ### A TV oldal automatikus megnyitása
 
-Indításkor a szerver az alapértelmezett böngészőben automatikusan megnyitja a TV (házigazda) oldalt (`https://<szerver-ip>:3000/` vagy a `PUBLIC_URL`, ha be van állítva), így nem kell kézzel beírni a címet. Windows, macOS és asztali Linux (grafikus környezet) alatt működik; fej nélküli szerveren és automatikus frissítés utáni újraindításnál nem nyit új lapot.
+Indításkor a szerver az alapértelmezett böngészőben automatikusan megnyitja a TV (házigazda) oldalt (`https://<szerver-ip>:3000/` vagy a `PUBLIC_URL`, ha be van állítva), így nem kell kézzel beírni a címet. Windows, macOS és asztali Linux (grafikus környezet) alatt működik; fej nélküli szerveren nem. Automatikus frissítés utáni újraindításnál is friss lapot nyit, és a már megnyitott TV/telefon oldalak verzióváltáskor maguktól újratöltődnek, így a frissített pálya, háttér és színpadok azonnal megjelennek.
 
 - Kikapcsolás: `PARTIJATEK_NO_OPEN=1` környezeti változóval.
+
+### Giroszkóp és mozgásérzékelő
+
+A giroszkóp (dőléses minigame-ek) és a rázásos kockadobás csak **megbízható HTTPS** kapcsolaton működik. Ha az oldal nem megbízható kapcsolaton töltődik be, a telefon tetején piros figyelmeztető sáv jelenik meg, amely a tanúsítvány QR-kódjára irányít. iPhone/iPad esetén a giroszkóp engedélyét a minigame „Giroszkóp engedélyezése” gombjára koppintva (vagy a sáv megérintésével) kell megadni; a rázás engedélyét a „Rázás engedélyezése” gombbal. Ha az engedélyt elutasítod, a touch-es vezérlés (ujjhúzás a sávon) továbbra is működik.
 
 ### Tanúsítvány (első alkalommal, egyszeri)
 

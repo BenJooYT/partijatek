@@ -13,7 +13,21 @@
     return `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-100% + 18px + ${dy.toFixed(1)}px))`;
   }
 
+  const PAGE_VERSION = (document.querySelector('meta[name="pm-version"]') || {}).content || '';
   const socket = io();
+  let versionReloading = false;
+  socket.on('server:version', (data) => {
+    if (versionReloading || !data || !data.version || !PAGE_VERSION) return;
+    if (data.version === PAGE_VERSION) return;
+    versionReloading = true;
+    try {
+      const u = new URL(location.href);
+      u.searchParams.set('v', data.version);
+      location.replace(u.toString());
+    } catch (_) {
+      location.reload();
+    }
+  });
   let state = null;
   let clockOffset = 0;
   let serverPlayUrl = '';

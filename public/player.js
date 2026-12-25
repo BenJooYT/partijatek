@@ -14,6 +14,13 @@
   const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+  if (!window.isSecureContext) {
+    const warn = document.createElement('div');
+    warn.className = 'insecure-banner';
+    warn.textContent = 'Figyelem: nem megbízható kapcsolat! A giroszkóp és a rázás csak megbízható HTTPS-en működik – olvasd be a TV-n a tanúsítvány QR-kódját.';
+    document.body.insertBefore(warn, document.body.firstChild);
+  }
+
   function triPos(elapsed, period) {
     const ph = (((elapsed % period) + period) % period) / period;
     return ph < 0.5 ? ph * 2 : 2 - ph * 2;
@@ -183,7 +190,21 @@
     };
   }
 
+  const PAGE_VERSION = (document.querySelector('meta[name="pm-version"]') || {}).content || '';
   const socket = io();
+  let versionReloading = false;
+  socket.on('server:version', (data) => {
+    if (versionReloading || !data || !data.version || !PAGE_VERSION) return;
+    if (data.version === PAGE_VERSION) return;
+    versionReloading = true;
+    try {
+      const u = new URL(location.href);
+      u.searchParams.set('v', data.version);
+      location.replace(u.toString());
+    } catch (_) {
+      location.reload();
+    }
+  });
   let state = null;
   let meId = null;
   let joined = false;
@@ -219,6 +240,53 @@
     asked: false,
   };
   let shakeSubmit = null;
+  let orientationPerm = 'unknown';
+  let orientationPermPromise = null;
+
+  function orientationNeedsPermission() {
+    return typeof window.DeviceOrientationEvent !== 'undefined' && typeof window.DeviceOrientationEvent.requestPermission === 'function' && orientationPerm !== 'granted';
+  }
+
+  function requestOrientationPermission() {
+    return new Promise((resolve) => {
+      if (typeof window.DeviceOrientationEvent === 'undefined') {
+        orientationPerm = 'unsupported';
+        resolve(false);
+        return;
+      }
+      if (typeof window.DeviceOrientationEvent.requestPermission !== 'function') {
+        orientationPerm = 'granted';
+        resolve(true);
+        return;
+      }
+      if (orientationPerm === 'granted') {
+        resolve(true);
+        return;
+      }
+      if (orientationPerm === 'denied') {
+        resolve(false);
+        return;
+      }
+      if (orientationPermPromise) {
+        orientationPermPromise.then(resolve);
+        return;
+      }
+      orientationPerm = 'asking';
+      orientationPermPromise = window.DeviceOrientationEvent.requestPermission()
+        .then((s) => {
+          orientationPerm = s === 'granted' ? 'granted' : 'denied';
+          return orientationPerm === 'granted';
+        })
+        .catch(() => {
+          orientationPerm = 'denied';
+          return false;
+        })
+        .finally(() => {
+          orientationPermPromise = null;
+        });
+      orientationPermPromise.then(resolve);
+    });
+  }
 
   function phoneSfx(name) {
     try {
@@ -1375,6 +1443,7 @@
         <div class="tilt-meter"><div class="tilt-meter-center"></div><div class="tilt-dot" id="tilt-dot"></div></div>
         <div class="tilt-pad" id="tilt-pad"><span class="tilt-pad-label">Húzd ide az ujjad</span><div class="tilt-knob" id="tilt-knob"></div></div>
         <div class="tilt-hint" id="tilt-hint">Tartsd a telefont magad elé, és döntsd balra-jobbra! Vagy húzd az ujjad a sávon.</div>
+        <button type="button" class="btn btn-ghost gyro-enable hidden" id="tilt-gyro-btn">Giroszkóp engedélyezése</button>
       </div>`;
 
     const pad = $('tilt-pad');
@@ -1384,6 +1453,19 @@
     const livesEl = $('tilt-lives');
     const dodgedEl = $('tilt-dodged');
     const wrap = $('tilt-wrap');
+    const gyroBtn = $('tilt-gyro-btn');
+    const updateGyroBtn = () => {
+      if (!gyroBtn) return;
+      const needs = orientationNeedsPermission() && orientationPerm !== 'denied';
+      gyroBtn.classList.toggle('hidden', !needs);
+      gyroBtn.disabled = orientationPerm === 'asking';
+    };
+    if (gyroBtn) {
+      gyroBtn.addEventListener('click', () => {
+        requestOrientationPermission().then(updateGyroBtn);
+      });
+    }
+    updateGyroBtn();
 
     let baseline = null;
     let baseSum = 0;
@@ -1408,13 +1490,6 @@
     };
     window.addEventListener('deviceorientation', onOrient);
     addCleanup(() => window.removeEventListener('deviceorientation', onOrient));
-    if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-      try {
-        window.DeviceOrientationEvent.requestPermission().catch(() => {});
-      } catch (_) {
-        // ignore
-      }
-    }
 
     const setFromPointer = (e) => {
       const rect = pad.getBoundingClientRect();
@@ -1427,6 +1502,9 @@
         pad.setPointerCapture(e.pointerId);
       } catch (_) {
         // ignore
+      }
+      if (orientationNeedsPermission() && orientationPerm !== 'denied') {
+        requestOrientationPermission().then(updateGyroBtn);
       }
       setFromPointer(e);
       e.preventDefault();
@@ -1466,7 +1544,19 @@
         hint.textContent = 'Készülj… tartsd egyenesen a telefont!';
       } else if (now <= mg.startsAt + mg.duration) {
         if (!tiltSnapPhone) {
-          hint.textContent = gyroSeen ? 'Döntsd a telefont balra-jobbra!' : 'Döntsd a telefont, vagy húzd az ujjad a sávon!';
+          if (!window.isSecureContext) {
+            hint.textContent = 'A giroszkóp csak megbízható HTTPS-en működik – olvasd be a tanúsítvány QR-t!';
+          } else if (gyroSeen) {
+            hint.textContent = 'Döntsd a telefont balra-jobbra!';
+          } else if (orientationPerm === 'denied') {
+            hint.textContent = 'Giroszkóp engedély nélkül – húzd az ujjad a sávon!';
+          } else if (orientationNeedsPermission()) {
+            hint.textContent = 'Nyomd meg a „Giroszkóp engedélyezése” gombot, vagy húzd az ujjad a sávon!';
+          } else if (now > mg.startsAt + 1200) {
+            hint.textContent = 'Nincs giroszkóp jel – engedélyezd a mozgásérzékelőt a böngészőben, vagy húzd az ujjad a sávon!';
+          } else {
+            hint.textContent = 'Döntsd a telefont, vagy húzd az ujjad a sávon!';
+          }
         }
         if (now - lastSent >= 50) {
           lastSent = now;
@@ -1843,6 +1933,7 @@
         <div class="tilt-meter"><div class="tilt-meter-center"></div><div class="tilt-dot" id="catch-dot"></div></div>
         <div class="tilt-pad" id="catch-pad"><span class="tilt-pad-label">Húzd ide az ujjad</span><div class="tilt-knob" id="catch-knob"></div></div>
         <div class="tilt-hint" id="catch-hint">Döntsd a telefont balra-jobbra, hogy elkaphassd a csillagokat! Kerüld a bombákat!</div>
+        <button type="button" class="btn btn-ghost gyro-enable hidden" id="catch-gyro-btn">Giroszkóp engedélyezése</button>
       </div>`;
     const pad = $('catch-pad');
     const knob = $('catch-knob');
@@ -1850,6 +1941,19 @@
     const hint = $('catch-hint');
     const caughtEl = $('catch-caught');
     const flashEl = $('catch-flash');
+    const gyroBtn = $('catch-gyro-btn');
+    const updateGyroBtn = () => {
+      if (!gyroBtn) return;
+      const needs = orientationNeedsPermission() && orientationPerm !== 'denied';
+      gyroBtn.classList.toggle('hidden', !needs);
+      gyroBtn.disabled = orientationPerm === 'asking';
+    };
+    if (gyroBtn) {
+      gyroBtn.addEventListener('click', () => {
+        requestOrientationPermission().then(updateGyroBtn);
+      });
+    }
+    updateGyroBtn();
     let baseline = null;
     let baseSum = 0;
     let baseN = 0;
@@ -1873,13 +1977,6 @@
     };
     window.addEventListener('deviceorientation', onOrient);
     addCleanup(() => window.removeEventListener('deviceorientation', onOrient));
-    if (window.DeviceOrientationEvent && typeof window.DeviceOrientationEvent.requestPermission === 'function') {
-      try {
-        window.DeviceOrientationEvent.requestPermission().catch(() => {});
-      } catch (_) {
-        // ignore
-      }
-    }
 
     const setFromPointer = (e) => {
       const rect = pad.getBoundingClientRect();
@@ -1892,6 +1989,9 @@
         pad.setPointerCapture(e.pointerId);
       } catch (_) {
         // ignore
+      }
+      if (orientationNeedsPermission() && orientationPerm !== 'denied') {
+        requestOrientationPermission().then(updateGyroBtn);
       }
       setFromPointer(e);
       e.preventDefault();
@@ -1929,6 +2029,17 @@
       }
       if (now < mg.startsAt) hint.textContent = 'Készülj… tartsd egyenesen a telefont!';
       else if (now <= mg.startsAt + mg.duration) {
+        if (!window.isSecureContext) {
+          hint.textContent = 'A giroszkóp csak megbízható HTTPS-en működik – olvasd be a tanúsítvány QR-t!';
+        } else if (gyroSeen) {
+          hint.textContent = 'Döntsd a telefont balra-jobbra!';
+        } else if (orientationPerm === 'denied') {
+          hint.textContent = 'Giroszkóp engedély nélkül – húzd az ujjad a sávon!';
+        } else if (orientationNeedsPermission()) {
+          hint.textContent = 'Nyomd meg a „Giroszkóp engedélyezése” gombot, vagy húzd az ujjad a sávon!';
+        } else if (now > mg.startsAt + 1200) {
+          hint.textContent = 'Nincs giroszkóp jel – engedélyezd a mozgásérzékelőt a böngészőben, vagy húzd az ujjad a sávon!';
+        }
         if (now - lastSent >= 50) {
           lastSent = now;
           socket.emit('mg:tilt', { value: tilt });

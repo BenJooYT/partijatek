@@ -578,6 +578,13 @@ async function handleQrRequest(req, res, url) {
   res.end(svg);
 }
 
+function renderHtmlPage(html) {
+  const ver = encodeURIComponent(pkg.version);
+  return html
+    .replace(/__PM_VERSION__/g, pkg.version)
+    .replace(/(<(?:script|link)\b[^>]*?(?:src|href)=")(\/(?:[a-z0-9-]+\.(?:js|css)))(?:\?[^"]*)?"/gi, (m, pre, asset) => `${pre}${asset}?v=${ver}"`);
+}
+
 function handleRequest(req, res) {
   try {
     const url = new URL(req.url, 'https://localhost');
@@ -622,10 +629,14 @@ function handleRequest(req, res) {
       res.end('Nincs ilyen oldal.');
       return;
     }
-    const data = fs.readFileSync(path.join(PUBLIC_DIR, entry[0]));
+    const isHtml = entry[0].endsWith('.html');
+    let data = fs.readFileSync(path.join(PUBLIC_DIR, entry[0]));
+    if (isHtml) data = Buffer.from(renderHtmlPage(data.toString('utf8')), 'utf8');
     res.writeHead(200, {
       'Content-Type': entry[1],
       'Cache-Control': 'no-store',
+      'X-Partijatek-Version': pkg.version,
+      'Permissions-Policy': 'accelerometer=(self), gyroscope=(self), magnetometer=(self)',
     });
     if (req.method === 'HEAD') res.end();
     else res.end(data);
@@ -685,6 +696,7 @@ function playerContext(socket) {
 }
 
 io.on('connection', (socket) => {
+  socket.emit('server:version', { version: pkg.version });
   socket.on('host:create', (data = {}, ack) => {
     const code = makeCode();
     const hostToken = crypto.randomBytes(12).toString('hex');
@@ -865,7 +877,6 @@ let restartingForUpdate = false;
 
 function openTvInBrowser(url) {
   if (process.env.PARTIJATEK_NO_OPEN === '1') return false;
-  if (process.env.PARTIJATEK_UPDATED === '1') return false;
   let cmd;
   let args;
   if (process.platform === 'win32') {
