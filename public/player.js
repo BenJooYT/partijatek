@@ -949,7 +949,7 @@
     app.classList.add('turn-flash');
     if (navigator.vibrate) {
       try {
-        navigator.vibrate([0, 45, 35, 65]);
+        navigator.vibrate(25);
       } catch (_) {
         // ignore
       }
