@@ -23,7 +23,7 @@ const MINIGAMES = {
   },
   beat: {
     name: 'Dobpergés',
-    desc: 'Koppints a ritmusra – minden ütésnél a pulzáló kör közepén!',
+    desc: 'Koppints a ritmusra, minden ütésnél a pulzáló kör közepén!',
   },
   mole: {
     name: 'Vakondütés',
@@ -35,19 +35,19 @@ const MINIGAMES = {
   },
   catch: {
     name: 'Csillagfogó',
-    desc: 'Döntsd a telefont, és kapd el a hulló csillagokat – kerüld a bombákat!',
+    desc: 'Döntsd a telefont, és kapd el a hulló csillagokat, kerüld a bombákat!',
   },
   bumper: {
     name: 'Buborékbunyó',
-    desc: 'Lökd ki a többieket a ringből – maradj utolsóként a porondon!',
+    desc: 'Lökd ki a többieket a ringből, maradj utolsóként a porondon!',
   },
   brawl: {
     name: 'Pörgős bunyó',
-    desc: 'Töltsd fel a lökést, és zúdítsd a többiekre – maradj a ringben!',
+    desc: 'Töltsd fel a lökést, és zúdítsd a többiekre, maradj a ringben!',
   },
   flag: {
     name: 'Zászlóparancs',
-    desc: 'Figyeld a tévét, és nyomd meg a zászló színét – aki hibázik vagy elkésik, életet veszít!',
+    desc: 'Figyeld a tévét, és nyomd meg a zászló színét, aki hibázik vagy elkésik, életet veszít!',
   },
   potato: {
     name: 'Forró krumpli',
@@ -68,11 +68,11 @@ const MINIGAMES = {
   },
   bulb: {
     name: 'Izzófutás',
-    desc: 'Fuss az izzóval a szellemek elől a foglalatig – üss, ha Boo támad!',
+    desc: 'Fuss az izzóval a szellemek elől a foglalatig, üss, ha Boo támad!',
   },
   rocket: {
     name: 'Rakétaroham',
-    desc: 'Nyomkodd a gombot a csapatodért – töltsétek fel a rakétát elsőként!',
+    desc: 'Nyomkodd a gombot a csapatodért, töltsétek fel a rakétát elsőként!',
     format: 'team',
   },
   relay: {
@@ -82,7 +82,7 @@ const MINIGAMES = {
   },
   heist: {
     name: 'Bankrabló',
-    desc: 'A Tolvaj a zsákmányt tölti, az Őrök a riasztót – ki ér előbb a végére?',
+    desc: 'A Tolvaj a zsákmányt tölti, az Őrök a riasztót, ki ér előbb a végére?',
     format: 'solo',
   },
 };
@@ -343,7 +343,7 @@ function startColor(room) {
         if (r + 1 < totalRounds) startRound(r + 1);
         else finishColor();
       }, revealMs);
-    }, roundMs);
+    }, roundMs + 220);
   }
 
   function finishColor() {
@@ -364,7 +364,7 @@ function startColor(room) {
     colorChoice(playerId, colorId) {
       if (!current || finished) return;
       const t = Date.now();
-      if (t < current.roundStart || t > current.endsAt) return;
+      if (t < current.roundStart || t > current.endsAt + 220) return;
       if (current.answered[playerId]) return;
       const s = stats[playerId];
       if (!s) return;
@@ -587,7 +587,7 @@ function startReaction(room) {
     room.later(() => {
       if (finished) return;
       const t = Date.now();
-      const delay = 1800 + Math.floor(Math.random() * 1800);
+      const delay = 2000 + Math.floor(Math.random() * 2001);
       const signalAt = t + delay;
       const windowEnd = signalAt + roundWindow;
       current = { index, signalAt, windowEnd, answers: {} };

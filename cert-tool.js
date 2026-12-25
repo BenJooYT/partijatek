@@ -421,10 +421,10 @@ async function main() {
   if (flag('renew-if-due')) {
     const days = certDaysLeft();
     if (days > RENEW_DAYS) {
-      console.log(`A tanúsítvány még ${days} napig érvényes – nincs megújítás.`);
+      console.log(`A tanúsítvány még ${days} napig érvényes, nincs megújítás.`);
       return;
     }
-    console.log(`A tanúsítvány ${days < 0 ? 'hiányzik' : `még csak ${days} napig érvényes`} – megújítás...`);
+    console.log(`A tanúsítvány ${days < 0 ? 'hiányzik' : `még csak ${days} napig érvényes`}, megújítás...`);
     await issueAuto();
     return;
   }

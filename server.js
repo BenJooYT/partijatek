@@ -333,7 +333,7 @@ function iosProfileXml() {
     </dict>
   </array>
   <key>PayloadDescription</key>
-  <string>PartiMania helyi tanúsítvány – a játék HTTPS oldalaihoz (csak a helyi hálózaton).</string>
+  <string>PartiMania helyi tanúsítvány, a játék HTTPS oldalaihoz (csak a helyi hálózaton).</string>
   <key>PayloadDisplayName</key>
   <string>PartiMania Local CA</string>
   <key>PayloadIdentifier</key>
@@ -375,7 +375,7 @@ function trustPageHtml(host, caFingerprint) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PartiMánia – Tanúsítvány telepítése</title>
+<title>PartiMánia, Tanúsítvány telepítése</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -403,7 +403,7 @@ function trustPageHtml(host, caFingerprint) {
 <body>
 <main>
   <h1>PartiMánia</h1>
-  <p class="sub">A játék HTTPS-t használ, hogy a telefonok giroszkópja és mozgásérzékelője működjön. Telepítsd egyszer ezt a helyi tanúsítványt az eszközön – utána a játék <b>figyelmeztetés nélkül</b> nyílik meg.</p>
+  <p class="sub">A játék HTTPS-t használ, hogy a telefonok giroszkópja és mozgásérzékelője működjön. Telepítsd egyszer ezt a helyi tanúsítványt az eszközön, utána a játék <b>figyelmeztetés nélkül</b> nyílik meg.</p>
   <div class="card">
     <a id="dl-btn" class="btn btn-primary" href="/ca.crt" download="partijatek-ca.crt">1. Tanúsítvány letöltése</a>
     <a class="btn btn-secondary" href="${escHtml(playUrl)}">2. Játék megnyitása</a>
@@ -418,7 +418,7 @@ function trustPageHtml(host, caFingerprint) {
       <button class="tab" data-os="linux">Linux / TV</button>
     </div>
     <ol class="steps" data-os="android">
-      <li>Nyomd meg az <b>1. Tanúsítvány letöltése</b> gombot – a Chrome letölti a <code>partijatek-ca.crt</code> fájlt.</li>
+      <li>Nyomd meg az <b>1. Tanúsítvány letöltése</b> gombot, a Chrome letölti a <code>partijatek-ca.crt</code> fájlt.</li>
       <li>Nyisd meg a Beállításokat: <b>Biztonság → Titkosítás és hitelesítő adatok → Tanúsítvány telepítése → CA-tanúsítvány</b> (gyártónként kicsit más a menü neve, pl. „CA certificate” / „Telepítés a tárolóból”).</li>
       <li>Válaszd ki a letöltött <code>partijatek-ca.crt</code> fájlt, és erősítsd meg a telepítést.</li>
       <li>Indítsd újra a Chrome-ot, majd nyomd meg a <b>2. Játék megnyitása</b> gombot.</li>

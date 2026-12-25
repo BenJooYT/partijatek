@@ -8,14 +8,14 @@ const STAR_COST = 20;
 const START_COINS = 10;
 const ITEM_MAX = 3;
 const DUEL_STAKE = 5;
-const DUEL_PICK_MS = 6000;
+const DUEL_PICK_MS = 18000;
 const DUEL_REVEAL_MS = 2400;
 const DUEL_MAX_ROUNDS = 5;
-const BRANCH_PROMPT_MS = 9000;
-const SHOP_PROMPT_MS = 15000;
+const BRANCH_PROMPT_MS = 18000;
+const SHOP_PROMPT_MS = 45000;
 const TRAP_COST = 5;
-const TRAP_PROMPT_MS = 9000;
-const MODIFIER_PROMPT_MS = 12000;
+const TRAP_PROMPT_MS = 27000;
+const MODIFIER_PROMPT_MS = 36000;
 
 const MODIFIER_CARDS = [
   { id: 'gold', name: 'Aranyóra', short: 'Kék mezők +5', desc: 'A kék mezők mostantól +5 érmét adnak.', color: '#d9b26f', icon: '☀' },
@@ -28,14 +28,14 @@ const MODIFIER_CARDS = [
 const ROUND_OPTIONS = [5, 8, 10, 15];
 const INTRO_MS = 6400;
 const RESULTS_MS = 14000;
-const STAR_PROMPT_MS = 12000;
+const STAR_PROMPT_MS = 36000;
 const DICE_ANIM_MS = 2400;
 const MOVE_STEP_MS = 140;
 
 const ITEMS = {
   boost: { id: 'boost', name: 'Szélfúvó', short: 'Szél', desc: '+2 lépés a következő dobásnál', price: 5, usable: true },
   glove: { id: 'glove', name: 'Tolvajkesztyű', short: 'Kesztyű', desc: 'Ellopsz 3 érmét a leggazdagabb ellenféltől', price: 7, usable: true },
-  discount: { id: 'discount', name: 'Csillagkupon', short: 'Kupon', desc: 'A következő csillag csak 10 érme', price: 10, usable: false },
+  discount: { id: 'discount', name: 'Csillagkupon', short: 'Kupon', desc: 'A következő csillag csak 10 érme', price: 5, usable: false },
 };
 const ITEM_IDS = Object.keys(ITEMS);
 
@@ -468,7 +468,7 @@ class Room {
       if (usedColors.has(wants)) {
         return {
           ok: false,
-          error: 'Ez a szín már foglalt – válassz másikat!',
+          error: 'Ez a szín már foglalt, válassz másikat!',
           code: 'COLOR_TAKEN',
           takenColors: [...usedColors],
         };
@@ -542,7 +542,7 @@ class Room {
         }
       } else if (this.step === 'awaitRoll' && this.currentPlayerId === playerId) {
         p.bonusSteps = 0;
-        this.logPush(`${p.name} kiesett – a köre kimarad.`);
+        this.logPush(`${p.name} kiesett, a köre kimarad.`);
         this.step = 'resolve';
         this.broadcast();
         this.later(() => this.nextTurn(), 1200);
@@ -635,7 +635,7 @@ class Room {
           this.prompt = null;
           this.pendingMove = null;
           this.lastMove = null;
-          this.logPush(`${p.name} a csapdában ragadt – kimarad a köre.`);
+          this.logPush(`${p.name} a csapdában ragadt, kimarad a köre.`);
           this.broadcast();
           this.later(() => this.nextTurn(), 2200);
           return;
@@ -973,7 +973,7 @@ class Room {
       this.logPush(`${p.name} fizetett ${cost} érmét és kiszabadult a csapdából.`);
     } else {
       p.skipTurn = true;
-      this.logPush(`${p.name} csapdába esett – kimarad a következő köre!`);
+      this.logPush(`${p.name} csapdába esett, kimarad a következő köre!`);
     }
     this.afterResolve(3000);
   }
@@ -1033,7 +1033,7 @@ class Room {
     if (!card) return;
     this.prompt = null;
     this.modifier = { ...card, chosenBy: p.name };
-    this.logPush(`${p.name} eseménykártyát húzott: ${card.name} – ${card.desc}`);
+    this.logPush(`${p.name} eseménykártyát húzott: ${card.name}, ${card.desc}`);
     this.afterResolve(4200);
   }
 
@@ -1060,7 +1060,7 @@ class Room {
       p.coins -= cost;
       if (usedDiscount) this.removeItem(p, 'discount');
       p.stars += 1;
-      this.logPush(`${p.name} megvette a csillagot! (+1 csillag)${usedDiscount ? ' – csillagkuponnal' : ''}`);
+      this.logPush(`${p.name} megvette a csillagot! (+1 csillag)${usedDiscount ? ', csillagkuponnal' : ''}`);
       let options = BOARD_TILES
         .map((t, i) => (t.type === 'blue' && i !== this.starIndex && !this.players.some((pl) => pl.pos === i) ? i : -1))
         .filter((i) => i >= 0);
@@ -1295,7 +1295,7 @@ class Room {
       target.coins -= take;
       p.coins += take;
       this.removeItem(p, 'glove');
-      this.logPush(`${p.name} használta: ${def.name} – ${take} érmét lopott ${target.name}-től.`);
+      this.logPush(`${p.name} használta: ${def.name}, ${take} érmét lopott ${target.name}-től.`);
       this.broadcast();
     }
   }

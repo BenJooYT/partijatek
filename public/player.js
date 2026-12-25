@@ -17,7 +17,7 @@
   if (!window.isSecureContext) {
     const warn = document.createElement('div');
     warn.className = 'insecure-banner';
-    warn.textContent = 'Figyelem: nem megbízható kapcsolat! A giroszkóp és a rázás csak megbízható HTTPS-en működik – olvasd be a TV-n a tanúsítvány QR-kódját.';
+    warn.textContent = 'A giroszkóphoz és a rázáshoz megbízható HTTPS kell. Olvasd be a tanúsítvány QR-kódját a TV-n.';
     document.body.insertBefore(warn, document.body.firstChild);
   }
 
@@ -494,14 +494,12 @@
     const p = Math.max(0, Math.min(1, shake.progress / SHAKE_NEED_MS));
     fill.style.width = `${Math.round(p * 100)}%`;
     const secs = (shake.progress / 1000).toFixed(1);
-    if (typeof window.DeviceMotionEvent === 'undefined') {
-      lbl.textContent = 'A rázás nem támogatott – húzd fel a kockát a dobáshoz!';
-    } else if (needsPermission && shake.denied) {
-      lbl.textContent = 'Rázás nincs engedélyezve – húzd fel a kockát a dobáshoz!';
+    if (typeof window.DeviceMotionEvent === 'undefined' || (needsPermission && shake.denied)) {
+      lbl.textContent = 'Húzd fel a kockát a dobáshoz.';
     } else if (shake.progress > 40) {
-      lbl.textContent = shake.progress > 1500 ? `Majdnem kész! ${secs} / 2.0 mp` : `Rázd tovább! ${secs} / 2.0 mp`;
+      lbl.textContent = `Rázd tovább… ${secs} / 2 mp`;
     } else {
-      lbl.textContent = 'Rázd a telefont 2 mp-ig a dobáshoz!';
+      lbl.textContent = 'Rázd a telefont, vagy húzd fel a kockát';
     }
   }
 
@@ -610,11 +608,11 @@
     const err = $('join-error');
     err.textContent = '';
     if (code.length !== 4) {
-      err.textContent = 'Írd be a 4 betűs szobakódot!';
+      err.textContent = 'Adj meg egy 4 betűs szobakódot.';
       return;
     }
     if (!name) {
-      err.textContent = 'Adj meg egy nevet!';
+      err.textContent = 'Adj meg egy nevet.';
       return;
     }
     const btn = $('join-btn');
@@ -674,7 +672,7 @@
         if (state) render();
       } else {
         bailToJoin();
-        $('join-error').textContent = 'A kapcsolat megszakadt. Csatlakozz újra!';
+        $('join-error').textContent = 'Megszakadt a kapcsolat. Csatlakozz újra.';
       }
     });
   });
@@ -833,7 +831,7 @@
     const av = $('lob-avatar');
     av.textContent = (me.name[0] || '?').toUpperCase();
     av.style.background = COLORS[me.colorIndex] || '#888';
-    $('lob-rounds').textContent = `${st.roundsTotal} kör · 2–12 játékos`;
+    $('lob-rounds').textContent = `${st.roundsTotal} kör`;
     $('lob-players').innerHTML = st.players
       .map(
         (p) => `<div class="lob-player ${p.id === meId ? 'me' : ''}">
@@ -866,7 +864,6 @@
         <div class="wait-card">
           <div class="wait-who">${text}</div>
           ${extra || ''}
-          <div class="wait-log">${esc(lastLog)}</div>
         </div>`;
 
     let mainHtml = '';
@@ -874,18 +871,15 @@
       mainHtml = `
         <div class="prompt-card">
           <div class="prompt-star">★</div>
-          <h2>${pr.passed ? 'Elhaladtál a csillagmezőn!' : 'Csillag érkezett!'}</h2>
-          ${pr.discount ? `<p>Csillagkuponnal csak <b>${pr.cost} érméért</b>!</p>` : `<p>Megveszed <b>${pr.cost} érméért</b>?</p>`}
-          <div class="prompt-coins">Neked ${me.coins} érméd van</div>
-          <button id="btn-star-yes" class="btn btn-gold btn-big">Megveszem!</button>
-          <button id="btn-star-no" class="btn btn-ghost btn-big">Nem kérem</button>
+          <h2>${pr.passed ? 'Elhaladtál a csillagmezőn' : 'Csillagmező'}</h2>
+          <p>${pr.discount ? `Csillagkuponnal <b>${pr.cost} érme</b>.` : `Megveszed <b>${pr.cost} érméért</b>?`}</p>
+          <button id="btn-star-yes" class="btn btn-gold btn-big">Megveszem</button>
+          <button id="btn-star-no" class="btn btn-ghost btn-big">Nem</button>
         </div>`;
     } else if (promptMine('branch')) {
       mainHtml = `
         <div class="prompt-card branch-card">
-          <div class="prompt-dice">Dobtál: <b>${pr.dice}</b>${pr.bonus ? ` <span>(+${pr.bonus} bónusz)</span>` : ''}</div>
           <h2>Merre tovább?</h2>
-          <p>Válassz irányt a tévén látott útvonalak közül!</p>
           <div class="branch-opts">
             ${(pr.options || [])
               .map(
@@ -894,15 +888,14 @@
               )
               .join('')}
           </div>
-          <div class="prompt-count">Választás: <b data-until="${pr.endsAt}">9</b> mp</div>
+          <div class="prompt-count"><b data-until="${pr.endsAt}">18</b> mp</div>
         </div>`;
     } else if (promptMine('shop')) {
       const full = (me.items || []).length >= 3;
       mainHtml = `
         <div class="prompt-card shop-card">
           <h2>Bolt</h2>
-          <p>Egy tárgyat vehetsz ebben a körben.</p>
-          <div class="prompt-coins">Neked ${me.coins} érméd van${full ? ' · tarsoly tele' : ''}</div>
+          ${full ? '<p>Teli a tarsoly.</p>' : ''}
           <div class="shop-list">
             ${(pr.offers || [])
               .map(
@@ -913,26 +906,25 @@
               )
               .join('')}
           </div>
-          <div class="prompt-count">Bolt zár: <b data-until="${pr.endsAt}">15</b> mp</div>
+          <div class="prompt-count"><b data-until="${pr.endsAt}">45</b> mp</div>
           <button id="btn-shop-skip" class="btn btn-ghost btn-big">Tovább</button>
         </div>`;
     } else if (promptMine('trap')) {
+      const cost = pr.cost || 5;
       mainHtml = `
         <div class="prompt-card trap-card">
           <div class="prompt-star">⚠</div>
-          <h2>Csapda!</h2>
-          <p>Fizetsz <b>${pr.cost || 5} érmét</b>, vagy kimarad a következő dobásod?</p>
-          <div class="prompt-coins">Neked ${me.coins} érméd van</div>
-          <button id="btn-trap-pay" class="btn btn-gold btn-big" ${me.coins < (pr.cost || 5) ? 'disabled' : ''}>Fizetek ${pr.cost || 5} érmét</button>
-          <button id="btn-trap-skip" class="btn btn-ghost btn-big">Kihagyom a kört</button>
-          <div class="prompt-count">Választás: <b data-until="${pr.endsAt}">9</b> mp</div>
+          <h2>Csapda</h2>
+          <p>Fizetsz <b>${cost} érmét</b>, vagy kimarad a köröd?</p>
+          <button id="btn-trap-pay" class="btn btn-gold btn-big" ${me.coins < cost ? 'disabled' : ''}>Fizetek (${cost})</button>
+          <button id="btn-trap-skip" class="btn btn-ghost btn-big">Kihagyom</button>
+          <div class="prompt-count"><b data-until="${pr.endsAt}">27</b> mp</div>
         </div>`;
     } else if (promptMine('modifier')) {
       mainHtml = `
         <div class="prompt-card modifier-card">
           <div class="prompt-star">✦</div>
           <h2>Eseménykártya</h2>
-          <p>Válassz egyet – az egész társaságra érvényes!</p>
           <div class="mod-card-list">
             ${(pr.cards || [])
               .map(
@@ -944,7 +936,7 @@
               )
               .join('')}
           </div>
-          <div class="prompt-count">Választás: <b data-until="${pr.endsAt}">12</b> mp</div>
+          <div class="prompt-count"><b data-until="${pr.endsAt}">36</b> mp</div>
         </div>`;
     } else if (duelMe) {
       const myWins = pr.wins[me.id] || 0;
@@ -953,15 +945,15 @@
       if (reveal) {
         const myChoice = reveal.choices[me.id];
         const oppChoice = duelOpp ? reveal.choices[duelOpp.id] : null;
-        let res = 'Döntetlen!';
-        if (reveal.winner === 'player') res = pr.playerId === me.id ? 'Megnyerted a kört!' : 'Ellenfeled nyerte a kört!';
-        else if (reveal.winner === 'opponent') res = pr.playerId === me.id ? 'Ellenfeled nyerte a kört!' : 'Megnyerted a kört!';
+        let res = 'Döntetlen';
+        if (reveal.winner === 'player') res = pr.playerId === me.id ? 'Megnyerted a kört' : 'Ellenfeled nyerte a kört';
+        else if (reveal.winner === 'opponent') res = pr.playerId === me.id ? 'Ellenfeled nyerte a kört' : 'Megnyerted a kört';
         mainHtml = `
           <div class="prompt-card duel-card">
-            <div class="duel-round">Párbaj · ${pr.round} / ${pr.maxRounds}. kör</div>
+            <div class="duel-round">Párbaj · ${pr.round}/${pr.maxRounds}. kör</div>
             <h2>${esc(duelOpp ? duelOpp.name : 'Ellenfél')}</h2>
             <div class="duel-score">${myWins} : ${oppWins}</div>
-            <div class="duel-reveal-row"><span>Te: <b>${DUEL_LABELS[myChoice] || '–'}</b></span><span>Ellenfél: <b>${DUEL_LABELS[oppChoice] || '–'}</b></span></div>
+            <div class="duel-reveal-row"><span>Te: <b>${DUEL_LABELS[myChoice] || '-'}</b></span><span>Ellenfél: <b>${DUEL_LABELS[oppChoice] || '-'}</b></span></div>
             <div class="duel-result">${res}</div>
           </div>`;
       } else {
@@ -969,63 +961,63 @@
         const localLabel = picked && duelLocalPick && duelLocalPick.round === pr.round ? DUEL_LABELS[duelLocalPick.choice] : null;
         mainHtml = `
           <div class="prompt-card duel-card">
-            <div class="duel-round">Párbaj · Kő-Papír-Olló · ${pr.round} / ${pr.maxRounds}. kör</div>
-            <h2>${esc(duelOpp ? duelOpp.name : 'Ellenfél')} ellen</h2>
+            <div class="duel-round">Párbaj · ${pr.round}/${pr.maxRounds}. kör</div>
+            <h2>${esc(duelOpp ? duelOpp.name : 'Ellenfél')}</h2>
             <div class="duel-score">${myWins} : ${oppWins}</div>
             <p class="duel-stake">Tét: ${pr.stake} érme</p>
             ${
               picked
-                ? `<div class="duel-wait">Választottál${localLabel ? `: <b>${localLabel}</b>` : ''} – várj az ellenfélre…</div>`
+                ? `<div class="duel-wait">Választottál${localLabel ? `: <b>${localLabel}</b>` : ''}</div>`
                 : `<div class="duel-choices">
                     <button class="btn btn-primary duel-btn" data-choice="rock">KŐ</button>
                     <button class="btn btn-primary duel-btn" data-choice="paper">PAPÍR</button>
                     <button class="btn btn-primary duel-btn" data-choice="scissors">OLLÓ</button>
                   </div>`
             }
-            <div class="prompt-count">Választás: <b data-until="${pr.deadline}">6</b> mp</div>
+            <div class="prompt-count"><b data-until="${pr.deadline}">18</b> mp</div>
           </div>`;
       }
     } else if (pr && pr.type === 'duel') {
       const p1 = st.players.find((x) => x.id === pr.playerId);
       const p2 = st.players.find((x) => x.id === pr.opponentId);
       const reveal = pr.phase === 'reveal' ? pr.reveal : null;
-      let info = 'Választanak a telefonjaikon…';
+      let info = 'Választás…';
       if (reveal) {
         const w = reveal.winner === 'player' ? (p1 ? p1.name : '?') : reveal.winner === 'opponent' ? (p2 ? p2.name : '?') : null;
-        info = `${DUEL_LABELS[reveal.choices[pr.playerId]] || '–'} vs ${DUEL_LABELS[reveal.choices[pr.opponentId]] || '–'} · ${w ? `${w} nyerte a kört` : 'Döntetlen'}`;
+        info = `${DUEL_LABELS[reveal.choices[pr.playerId]] || '-'} vs ${DUEL_LABELS[reveal.choices[pr.opponentId]] || '-'}${w ? ` · ${w}` : ''}`;
       }
       mainHtml = waitPrompt(
         `Párbaj: ${esc(p1 ? p1.name : '?')} vs ${esc(p2 ? p2.name : '?')}`,
-        `<div class="duel-score">${pr.wins[pr.playerId] || 0} : ${pr.wins[pr.opponentId] || 0}</div><div class="wait-log">${esc(info)}</div>${reveal ? '' : `<div class="prompt-count">Kör ${pr.round} / ${pr.maxRounds} · <b data-until="${pr.deadline}">6</b> mp</div>`}`
+        `<div class="duel-score">${pr.wins[pr.playerId] || 0} : ${pr.wins[pr.opponentId] || 0}</div><div class="wait-log">${esc(info)}</div>${reveal ? '' : `<div class="prompt-count"><b data-until="${pr.deadline}">18</b> mp</div>`}`
       );
     } else if (pr && pr.type === 'star') {
       const who = st.players.find((p) => p.id === pr.playerId);
       mainHtml = waitPrompt(
-        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} a csillagon gondolkodik…`
+        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} dönt…`
       );
     } else if (pr && pr.type === 'branch') {
       const who = st.players.find((p) => p.id === pr.playerId);
       mainHtml = waitPrompt(
-        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} irányt választ a telefonján…`,
-        `<div class="prompt-count">Dobott: <b>${pr.dice}</b>${pr.bonus ? ` (+${pr.bonus})` : ''} · <b data-until="${pr.endsAt}">9</b> mp</div>`
+        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} választ…`,
+        `<div class="prompt-count"><b data-until="${pr.endsAt}">18</b> mp</div>`
       );
     } else if (pr && pr.type === 'shop') {
       const who = st.players.find((p) => p.id === pr.playerId);
       mainHtml = waitPrompt(
-        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} a boltban vásárol…`,
-        `<div class="prompt-count">Bolt zár: <b data-until="${pr.endsAt}">15</b> mp</div>`
+        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} vásárol…`,
+        `<div class="prompt-count"><b data-until="${pr.endsAt}">45</b> mp</div>`
       );
     } else if (pr && pr.type === 'trap') {
       const who = st.players.find((p) => p.id === pr.playerId);
       mainHtml = waitPrompt(
-        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} a csapdával küzd…`,
-        `<div class="prompt-count">Választás: <b data-until="${pr.endsAt}">9</b> mp</div>`
+        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} dönt…`,
+        `<div class="prompt-count"><b data-until="${pr.endsAt}">27</b> mp</div>`
       );
     } else if (pr && pr.type === 'modifier') {
       const who = st.players.find((p) => p.id === pr.playerId);
       mainHtml = waitPrompt(
-        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} eseménykártyát választ…`,
-        `<div class="prompt-count">Választás: <b data-until="${pr.endsAt}">12</b> mp</div>`
+        `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} választ…`,
+        `<div class="prompt-count"><b data-until="${pr.endsAt}">36</b> mp</div>`
       );
     } else if (isMyTurn) {
       mainHtml = `
@@ -1037,9 +1029,9 @@
           <div class="shake-meter">
             <div class="shake-meter-fill" id="shake-fill"></div>
           </div>
-          <div class="shake-label" id="shake-label">Rázd a telefont 2 mp-ig a dobáshoz!</div>
-          <div class="swipe-hint" id="swipe-hint"><span class="swipe-arrow">↑</span> Húzd fel a kockát a dobáshoz</div>
-          <div class="turn-hint">${me.bonusSteps ? `Bónusz: +${me.bonusSteps} lépés a dobáshoz! ` : ''}Vagy rázd a telefont 2 mp-ig.</div>
+          <div class="shake-label" id="shake-label">Rázd a telefont, vagy húzd fel a kockát</div>
+          <div class="swipe-hint" id="swipe-hint"><span class="swipe-arrow">↑</span></div>
+          ${me.bonusSteps ? `<div class="turn-hint">Bónusz: +${me.bonusSteps} lépés</div>` : ''}
           <button id="shake-enable" class="btn btn-ghost shake-enable hidden" type="button">Rázás engedélyezése</button>
         </div>`;
     } else {
@@ -1052,7 +1044,6 @@
         <div class="wait-card">
           <div class="wait-who">${cur ? `<span class="dot" style="background:${COLORS[cur.colorIndex] || '#888'}"></span>${esc(cur.name)} következik` : 'Következik…'}</div>
           ${rollHtml}
-          <div class="wait-log">${esc(lastLog)}</div>
         </div>`;
     }
 
@@ -1328,10 +1319,8 @@
         <div class="mg-intro-phone">
           <div class="mg-intro-kicker">Minijáték${mg.formatLabel && mg.format !== 'ffa' ? ` · ${esc(mg.formatLabel)}` : ''}</div>
           <h2 class="mg-p-name">${esc(mg.name)}</h2>
-          <p class="mg-p-desc">${esc(mg.desc)}</p>
           ${fmtNote}
           <div class="mg-big-count" data-until="${mg.introEndsAt}">6</div>
-          <div class="mg-intro-note">Nézz a tévére!</div>
         </div>`;
       return;
     }
@@ -1389,12 +1378,12 @@
       } else if (t <= mg.startsAt + mg.duration) {
         if (btn.disabled) {
           btn.disabled = false;
-          sub.textContent = 'Hajrá, nyomkodd!';
+          sub.textContent = 'Nyomd!';
         }
       } else if (!ended) {
         ended = true;
         btn.disabled = true;
-        sub.textContent = 'Vége! Várd az eredményt…';
+        sub.textContent = 'Vége';
       }
     };
   }
@@ -1434,7 +1423,7 @@
       result.textContent = '';
       result.className = 'pt-result';
       marker.style.left = '0%';
-      headline.textContent = `${d.round} / ${d.totalRounds}. kör · Állítsd meg középen!`;
+      headline.textContent = `${d.round}/${d.totalRounds}. kör`;
     };
     const applyReveal = (d) => {
       stopped = true;
@@ -1459,7 +1448,7 @@
       stopBtn.textContent = 'Megállítva';
       const pos = triPos(Math.max(0, elapsed), currentRound.period || mg.period);
       marker.style.left = `${pos * 100}%`;
-      headline.textContent = 'Várj az eredményre…';
+      headline.textContent = 'Következő kör…';
       socket.emit('mg:stop', { pos });
     };
     stopBtn.addEventListener('pointerdown', stop);
@@ -1499,7 +1488,7 @@
         if (!stopped) {
           const pos = triPos(elapsed, currentRound.period || mg.period);
           marker.style.left = `${pos * 100}%`;
-          headline.textContent = `${currentRound.round} / ${currentRound.totalRounds}. kör · Állítsd meg középen!`;
+          headline.textContent = `${currentRound.round}/${currentRound.totalRounds}. kör`;
         }
       } else if (!roundDone) {
         stopBtn.disabled = true;
@@ -1511,7 +1500,7 @@
   function buildColorPhone(mg, me) {
     $('game-main').innerHTML = `
       <div class="play-wrap color-wrap">
-        <div class="pc-prompt">Válaszd ki:<b id="pc-target">Készülj…</b></div>
+        <div class="pc-prompt"><b id="pc-target">Készülj…</b></div>
         <div id="pc-grid" class="pc-grid"></div>
         <div id="pc-status" class="pc-status">Készülj…</div>
         <div id="pc-score" class="pc-score">Találat: 0</div>
@@ -1533,10 +1522,9 @@
       .map((c) => `<button class="pc-btn" data-id="${c.id}" style="background:${c.hex}" aria-label="${esc(c.name)}"></button>`)
       .join('');
     grid.querySelectorAll('.pc-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        if (colorUi.answered) return;
-        const t = serverNow();
-        if (t < d.startsAt || t > d.endsAt) return;
+      const choose = (ev) => {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        if (!colorUi || colorUi.answered) return;
         colorUi.answered = true;
         colorUi.chosen = btn.dataset.id;
         btn.classList.add('chosen');
@@ -1544,6 +1532,10 @@
           if (b !== btn) b.classList.add('dim');
         });
         socket.emit('mg:color', { colorId: btn.dataset.id });
+      };
+      btn.addEventListener('pointerdown', choose);
+      btn.addEventListener('click', (ev) => {
+        if (ev.detail === 0) choose(ev);
       });
     });
     if (status) {
@@ -1568,10 +1560,10 @@
       status.textContent = 'Helyes!';
       status.className = 'pc-status good';
     } else if (colorUi.chosen) {
-      status.textContent = `Nem talált! A helyes: ${d.target.name}`;
+      status.textContent = `Nem talált, helyes: ${d.target.name}`;
       status.className = 'pc-status bad';
     } else {
-      status.textContent = `Lejárt az idő! A helyes: ${d.target.name}`;
+      status.textContent = `Elkéstél, helyes: ${d.target.name}`;
       status.className = 'pc-status bad';
     }
     const sc = $('pc-score');
@@ -1585,8 +1577,8 @@
         <div class="play-title">${esc(mg.name)}</div>
         <div class="tilt-info"><span>Élet: <b id="tilt-lives">3</b></span><span>Elkerülve: <b id="tilt-dodged">0</b></span></div>
         <div class="tilt-meter"><div class="tilt-meter-center"></div><div class="tilt-dot" id="tilt-dot"></div></div>
-        <div class="tilt-pad" id="tilt-pad"><span class="tilt-pad-label">Húzd ide az ujjad</span><div class="tilt-knob" id="tilt-knob"></div></div>
-        <div class="tilt-hint" id="tilt-hint">Tartsd a telefont magad elé, és döntsd balra-jobbra! Vagy húzd az ujjad a sávon.</div>
+        <div class="tilt-pad" id="tilt-pad"><div class="tilt-knob" id="tilt-knob"></div></div>
+        <div class="tilt-hint" id="tilt-hint">Döntsd a telefont, vagy használd az ujjad.</div>
         <button type="button" class="btn btn-ghost gyro-enable hidden" id="tilt-gyro-btn">Giroszkóp engedélyezése</button>
       </div>`;
 
@@ -1684,27 +1676,27 @@
           dodgedEl.textContent = String(lane.dodged);
           if (!lane.alive) {
             wrap.classList.add('out');
-            hint.textContent = 'Kiestél! Várd meg a kör végét.';
+            hint.textContent = 'Kiestél.';
           }
         }
       }
 
       if (now < mg.startsAt) {
-        hint.textContent = 'Készülj… tartsd egyenesen a telefont!';
+        hint.textContent = 'Tartsd egyenesen a telefont…';
       } else if (now <= mg.startsAt + mg.duration) {
         if (!tiltSnapPhone) {
           if (!window.isSecureContext) {
-            hint.textContent = 'A giroszkóp csak megbízható HTTPS-en működik – olvasd be a tanúsítvány QR-t!';
+            hint.textContent = 'HTTPS nélkül nincs giroszkóp, olvasd be a tanúsítvány QR-t.';
           } else if (gyroSeen) {
-            hint.textContent = 'Döntsd a telefont balra-jobbra!';
+            hint.textContent = 'Döntsd a telefont!';
           } else if (orientationPerm === 'denied') {
-            hint.textContent = 'Giroszkóp engedély nélkül – húzd az ujjad a sávon!';
+            hint.textContent = 'Giroszkóp nélkül használd az ujjad.';
           } else if (orientationNeedsPermission()) {
-            hint.textContent = 'Nyomd meg a „Giroszkóp engedélyezése” gombot, vagy húzd az ujjad a sávon!';
+            hint.textContent = 'Engedélyezd a giroszkópot, vagy használd az ujjad.';
           } else if (now > mg.startsAt + 1200) {
-            hint.textContent = 'Nincs giroszkóp jel – engedélyezd a mozgásérzékelőt a böngészőben, vagy húzd az ujjad a sávon!';
+            hint.textContent = 'Nincs giroszkópjel, használd az ujjad.';
           } else {
-            hint.textContent = 'Döntsd a telefont, vagy húzd az ujjad a sávon!';
+            hint.textContent = 'Döntsd a telefont, vagy használd az ujjad.';
           }
         }
         if (now - lastSent >= 50) {
@@ -1721,7 +1713,7 @@
         <div class="react-round" id="react-round">1 / ${mg.totalRounds}</div>
         <div class="react-circle" id="react-circle"><span id="react-text">Készülj…</span></div>
         <div class="react-result" id="react-result"></div>
-        <div class="react-hint" id="react-hint">Várj a zöldre, és koppints a leggyorsabban!</div>
+        <div class="react-hint" id="react-hint">Várj a zöldre.</div>
       </div>`;
     const root = $('reaction-phone');
     const circle = $('react-circle');
@@ -1731,6 +1723,7 @@
     const roundEl = $('react-round');
     let roundNum = 0;
     let localSignalPerf = 0;
+    let actualSignalPerf = 0;
     let armed = false;
     let answered = false;
     let green = false;
@@ -1738,14 +1731,15 @@
     const onRound = (d) => {
       roundNum = d.round;
       localSignalPerf = performance.now() + Math.max(0, d.signalAt - serverNow());
+      actualSignalPerf = 0;
       armed = true;
       answered = false;
       green = false;
-      roundEl.textContent = `${d.round} / ${d.total}`;
+      roundEl.textContent = `${d.round}/${d.total}`;
       circle.className = 'react-circle arm';
       text.textContent = 'VÁRJ…';
-      resultEl.textContent = `Kör ${d.round}`;
-      hint.textContent = 'Ne koppints, amíg piros! Zöldnél azonnal!';
+      resultEl.textContent = '';
+      hint.textContent = 'Várj a zöldre.';
     };
     const onReveal = (d) => {
       const mine = d.results.find((r) => r.playerId === meId);
@@ -1754,10 +1748,11 @@
       if (!answered) {
         circle.className = 'react-circle done';
         text.textContent = 'Kör vége';
+        resultEl.textContent = 'Nem koppintottál';
+      } else if (!mine.early) {
+        resultEl.textContent = `${mine.ms} ms`;
       }
-      if (mine.early) resultEl.textContent = 'Korai koppintás – büntetés!';
-      else if (answered) resultEl.textContent = `${mine.ms} ms`;
-      else resultEl.textContent = `Nem koppintottál (${mine.ms} ms)`;
+      hint.textContent = '';
     };
     reactionUi = { onRound, onReveal };
 
@@ -1766,29 +1761,30 @@
       if (!armed || answered) return;
       const perf = performance.now();
       answered = true;
-      if (perf < localSignalPerf) {
+      if (perf < localSignalPerf || !green) {
         socket.emit('mg:event', { kind: 'react', round: roundNum, early: true });
         circle.className = 'react-circle early';
         text.textContent = 'KORÁN!';
-        resultEl.textContent = 'Büntetés (max idő)';
-        hint.textContent = 'Várd meg a zöldet!';
+        resultEl.textContent = 'Korai koppintás';
+        hint.textContent = '';
         return;
       }
-      const ms = Math.round(perf - localSignalPerf);
+      const ms = Math.max(0, Math.round(perf - (actualSignalPerf || localSignalPerf)));
       socket.emit('mg:event', { kind: 'react', round: roundNum, ms });
       circle.className = 'react-circle go hit';
       text.textContent = `${ms} ms`;
-      resultEl.textContent = `${ms} ms`;
-      hint.textContent = 'Várd a következő kört…';
+      resultEl.textContent = '';
+      hint.textContent = '';
     });
 
     tickFn = () => {
       if (!armed || answered || green) return;
       if (performance.now() >= localSignalPerf) {
         green = true;
+        actualSignalPerf = performance.now();
         circle.className = 'react-circle go';
         text.textContent = 'MOST!';
-        hint.textContent = 'KOPPINTS MOST!';
+        hint.textContent = '';
         if (navigator.vibrate) {
           try {
             navigator.vibrate(25);
@@ -2007,7 +2003,7 @@
       arrowEl.textContent = '✓';
       wordEl.textContent = 'KÉSZ';
       progress.textContent = `${mg.commands} / ${mg.commands}`;
-      hint.textContent = `${(total / 1000).toFixed(1)} mp – várd az eredményt…`;
+      hint.textContent = `${(total / 1000).toFixed(1)} mp, várd az eredményt…`;
     };
 
     pad.addEventListener('pointerdown', (e) => {
@@ -2080,8 +2076,8 @@
         <div class="play-title">${esc(mg.name)}</div>
         <div class="tilt-info"><span>Csillagok: <b id="catch-caught">0</b></span><span id="catch-flash" class="catch-flash"></span></div>
         <div class="tilt-meter"><div class="tilt-meter-center"></div><div class="tilt-dot" id="catch-dot"></div></div>
-        <div class="tilt-pad" id="catch-pad"><span class="tilt-pad-label">Húzd ide az ujjad</span><div class="tilt-knob" id="catch-knob"></div></div>
-        <div class="tilt-hint" id="catch-hint">Döntsd a telefont balra-jobbra, hogy elkaphassd a csillagokat! Kerüld a bombákat!</div>
+        <div class="tilt-pad" id="catch-pad"><div class="tilt-knob" id="catch-knob"></div></div>
+        <div class="tilt-hint" id="catch-hint">Döntsd a telefont, vagy használd az ujjad.</div>
         <button type="button" class="btn btn-ghost gyro-enable hidden" id="catch-gyro-btn">Giroszkóp engedélyezése</button>
       </div>`;
     const pad = $('catch-pad');
@@ -2181,18 +2177,18 @@
           }
         }
       }
-      if (now < mg.startsAt) hint.textContent = 'Készülj… tartsd egyenesen a telefont!';
+      if (now < mg.startsAt) hint.textContent = 'Tartsd egyenesen a telefont…';
       else if (now <= mg.startsAt + mg.duration) {
         if (!window.isSecureContext) {
-          hint.textContent = 'A giroszkóp csak megbízható HTTPS-en működik – olvasd be a tanúsítvány QR-t!';
+          hint.textContent = 'HTTPS nélkül nincs giroszkóp, olvasd be a tanúsítvány QR-t.';
         } else if (gyroSeen) {
-          hint.textContent = 'Döntsd a telefont balra-jobbra!';
+          hint.textContent = 'Döntsd a telefont!';
         } else if (orientationPerm === 'denied') {
-          hint.textContent = 'Giroszkóp engedély nélkül – húzd az ujjad a sávon!';
+          hint.textContent = 'Giroszkóp nélkül használd az ujjad.';
         } else if (orientationNeedsPermission()) {
-          hint.textContent = 'Nyomd meg a „Giroszkóp engedélyezése” gombot, vagy húzd az ujjad a sávon!';
+          hint.textContent = 'Engedélyezd a giroszkópot, vagy használd az ujjad.';
         } else if (now > mg.startsAt + 1200) {
-          hint.textContent = 'Nincs giroszkóp jel – engedélyezd a mozgásérzékelőt a böngészőben, vagy húzd az ujjad a sávon!';
+          hint.textContent = 'Nincs giroszkópjel, használd az ujjad.';
         }
         if (now - lastSent >= 50) {
           lastSent = now;
@@ -2280,9 +2276,8 @@
         ${isBrawl ? `
         <div class="charge-wrap">
           <div class="charge-bar"><div class="charge-fill" id="charge-fill"></div></div>
-          <button id="charge-btn" class="btn btn-red charge-btn">TÖLTÉS + LÖKÉS</button>
+          <button id="charge-btn" class="btn btn-red charge-btn">TÖLTÉS</button>
         </div>` : ''}
-        <div class="arena-hint">${isBrawl ? 'Tölts, majd engedd el a lökést a korong irányába!' : 'Húzd az ujjad a korongon – lökd ki a többieket a ringből!'}</div>
       </div>`;
     const status = $('arena-status');
     const joy = createJoystick($('joy-pad'), $('joy-knob'));
@@ -2326,7 +2321,7 @@
         if (lane) {
           if (!lane.alive && !eliminated) {
             eliminated = true;
-            status.textContent = 'Kiestél! Szurkolj a többieknek…';
+            status.textContent = 'Kiestél.';
             if (chargeBtn) chargeBtn.disabled = true;
           } else if (lane.alive && now >= mg.startsAt) {
             status.textContent = lane.boost ? 'LÖKÉS!' : 'Maradj a ringben!';
@@ -2352,7 +2347,6 @@
         <div class="arena-title">${esc(mg.name)}</div>
         <div class="arena-status" id="arena-status">Készülj…</div>
         <div class="joy-wrap"><div class="joy-pad" id="joy-pad"><div class="joy-knob" id="joy-knob"></div></div></div>
-        <div class="arena-hint">Döntsd a keretet a koronggal – fedd fel a táblát ${mg.laps || 4} körben!</div>
       </div>`;
     const status = $('arena-status');
     const joy = createJoystick($('joy-pad'), $('joy-knob'));
@@ -2388,14 +2382,12 @@
         <div class="bag-stats"><span>Érméd: <b id="bag-coins">10</b></span><span id="bag-state" class="bag-state">Készülj…</span></div>
         <div class="joy-wrap"><div class="joy-pad" id="joy-pad"><div class="joy-knob" id="joy-knob"></div></div></div>
         <button id="bag-action" class="btn btn-red bag-action">MEGRAGAD!</button>
-        <div class="arena-hint" id="bag-hint">Menj oda valakihez, és ragadd meg – lopd az érméit!</div>
       </div>`;
     const joy = createJoystick($('joy-pad'), $('joy-knob'));
     const sendMove = makeMoveSender(mg, joy);
     const coinsEl = $('bag-coins');
     const stateEl = $('bag-state');
     const actionBtn = $('bag-action');
-    const hint = $('bag-hint');
     const escapeNeed = (mg.constants && mg.constants.escapeNeed) || 3;
     let grabbedBy = null;
     let nearTarget = false;
@@ -2447,13 +2439,9 @@
       }
       nearTarget = near;
       if (grabbedBy) {
-        stateEl.textContent = `FOGVA! Szabadulj (${myLane.escape || 0}/${escapeNeed})`;
-        hint.textContent = 'Nyomkodd gyorsan a SZABADULJ-t!';
+        stateEl.textContent = `Fogva vagy! Szabadulj (${myLane.escape || 0}/${escapeNeed})`;
       } else {
-        stateEl.textContent = near ? 'Valaki a közelben!' : 'Keresd az áldozatot…';
-        hint.textContent = near
-          ? 'Nyomd meg a MEGRAGAD-ot!'
-          : 'Menj oda valakihez, és ragadd meg – lopd az érméit!';
+        stateEl.textContent = near ? 'Valaki a közelben!' : 'Keresd a többieket…';
       }
       if (prevGrabbed !== grabbedBy || actionBtn.classList.contains('ready') !== (near || !!grabbedBy)) {
         refreshAction();
@@ -2531,7 +2519,6 @@
         <div class="race-phone-val" id="rocket-phone-val">0 / ${target}</div>
         <button id="rocket-btn" class="btn race-tap-btn" disabled>HAJTS!</button>
         <div class="race-phone-count" id="rocket-phone-count">0 nyomás</div>
-        <div class="arena-hint">Nyomd amilyen gyorsan csak tudod – a csapatotok rakétáját töltöd!</div>
       </div>`;
     const btn = $('rocket-btn');
     const fill = $('rocket-phone-fill');
@@ -2577,7 +2564,6 @@
         <div class="race-phone-bar"><div class="race-phone-fill" id="relay-phone-fill"></div></div>
         <div class="race-phone-val" id="relay-phone-val">0 / ${target}</div>
         <button id="relay-btn" class="btn race-tap-btn" disabled>FUTOK!</button>
-        <div class="arena-hint" id="relay-phone-hint">Csak az aktív futó nyomhat! Figyeld, mikor te jössz.</div>
       </div>`;
     const btn = $('relay-btn');
     const fill = $('relay-phone-fill');
@@ -2601,18 +2587,18 @@
         statusEl.textContent = 'Készülj…';
         btn.disabled = true;
       } else if (prog >= tgt) {
-        statusEl.textContent = 'CÉLBA ÉRTETEK!';
+        statusEl.textContent = 'Célba értetek!';
         btn.disabled = true;
       } else if (now > mg.startsAt + mg.duration || ended) {
-        statusEl.textContent = 'Vége!';
+        statusEl.textContent = 'Vége';
         btn.disabled = true;
         ended = ended || now > mg.startsAt + mg.duration;
       } else if (activeId === me.id) {
         btn.disabled = false;
-        statusEl.textContent = 'TE FUTSZ! NYOMD!';
+        statusEl.textContent = 'Te futsz, nyomd!';
       } else {
         btn.disabled = true;
-        statusEl.textContent = activeP ? `${activeP.name} fut… várd a váltást!` : 'Várd a váltást…';
+        statusEl.textContent = activeP ? `${activeP.name} fut…` : 'Várd a váltást…';
       }
     };
   }
@@ -2623,7 +2609,7 @@
     const target = mg.target || 560;
     $('game-main').innerHTML = `
       <div class="heist-phone ${solo ? 'solo' : 'hunter'}" style="--tc:${color}">
-        <div class="heist-phone-role">${solo ? 'TE VAGY A TOLVAJ' : 'TE VAGY ŐR'}</div>
+        <div class="heist-phone-role">${solo ? 'Tolvaj vagy' : 'Őr vagy'}</div>
         <div class="heist-phone-bars">
           <div class="heist-phone-bar-row">
             <span>Zsákmány</span>
@@ -2637,8 +2623,7 @@
           </div>
         </div>
         <button id="heist-btn" class="btn race-tap-btn" disabled>${solo ? 'LOPAKODJ!' : 'RIASZTÁS!'}</button>
-        <div class="race-phone-count" id="heist-phone-count">0 akció</div>
-        <div class="arena-hint">${solo ? 'Nyomd, hogy tele legyen a zsák – az őrök a riasztót töltik!' : 'Nyomjátok együtt, hogy megszólaljon a riasztó – a tolvaj lop!'}</div>
+        <div class="race-phone-count" id="heist-phone-count">0 nyomás</div>
       </div>`;
     const btn = $('heist-btn');
     const soloFill = $('heist-phone-solo');
@@ -2673,14 +2658,13 @@
     $('game-main').innerHTML = `
       <div class="flag-phone">
         <div class="flag-phone-top"><span id="flag-lives-phone"></span><span id="flag-phone-status">Készülj…</span></div>
-        <div class="flag-phone-title">Figyeld a tévét!</div>
         <div class="flag-phone-timer"><div id="flag-phone-timer-fill"></div></div>
         <div class="flag-grid" id="flag-grid">
           ${FLAG_COLORS_PHONE.map(
             (c) => `<button class="flag-color-btn" data-color="${c.id}" style="background:${c.hex}" aria-label="${esc(c.name)}"></button>`
           ).join('')}
         </div>
-        <div class="flag-phone-feedback" id="flag-phone-feedback">Nyomd meg a zászló színét!</div>
+        <div class="flag-phone-feedback" id="flag-phone-feedback"></div>
       </div>`;
     const grid = $('flag-grid');
     const statusEl = $('flag-phone-status');
@@ -2708,8 +2692,8 @@
         myLives = d.lives && d.lives[meId] !== undefined ? d.lives[meId] : myLives;
         renderLives();
         if (myLives <= 0) {
-          statusEl.textContent = 'Kiestél!';
-          fb.textContent = 'Vége a számodra – szurkolj!';
+          statusEl.textContent = 'Kiestél.';
+          fb.textContent = '';
           fb.className = 'flag-phone-feedback bad';
           btns.forEach((b) => { b.disabled = true; });
           return;
@@ -2718,8 +2702,8 @@
           b.disabled = false;
           b.classList.remove('chosen');
         });
-        statusEl.textContent = `${d.round} / ${d.total}. kör`;
-        fb.textContent = 'Nyomd meg a tévén látható szín gombját!';
+        statusEl.textContent = `${d.round}/${d.total}. kör`;
+        fb.textContent = '';
         fb.className = 'flag-phone-feedback';
         if (navigator.vibrate) {
           try { navigator.vibrate(10); } catch (_) {}
@@ -2781,7 +2765,6 @@
         <div class="potato-fuse"><div id="potato-fuse-fill"></div></div>
         <button id="potato-pass" class="btn btn-red potato-pass hidden">TOVÁBB!</button>
         <div class="potato-msg" id="potato-msg"></div>
-        <div class="arena-hint">Ha nálad van a bomba, add tovább gyorsan!</div>
       </div>`;
     const livesEl = $('potato-lives');
     const statusEl = $('potato-status');
@@ -2801,16 +2784,16 @@
         statusEl.textContent = 'Kiestél!';
         passBtn.classList.add('hidden');
       } else if (d.holderId === meId) {
-        statusEl.textContent = 'NÁLAD VAN A BOMBA!';
+        statusEl.textContent = 'Nálad a bomba!';
         passBtn.classList.remove('hidden');
       } else {
         passBtn.classList.add('hidden');
-        statusEl.textContent = holder ? `${holder.name} tartja a bombát…` : 'Új bomba készül…';
+        statusEl.textContent = holder ? `${holder.name} tartja a bombát…` : 'Bomba készül…';
       }
       if (d.explosion) {
         boomShownAt = performance.now();
         const victim = state.players.find((p) => p.id === d.explosion.playerId);
-        msgEl.textContent = `BUMM! ${victim ? victim.name : ''} kapott egy találatot`;
+        msgEl.textContent = `BUMM! ${victim ? victim.name : ''}`;
       }
     };
     passBtn.addEventListener('pointerdown', (e) => {
@@ -2832,12 +2815,16 @@
         return;
       }
       if (!data) return;
+      const fuseWrap = fuseFill.parentElement;
       if (data.holderId) {
         const total = Math.max(1, data.fuseEndsAt - data.fuseStartAt);
         const left = Math.max(0, data.fuseEndsAt - now);
-        fuseFill.style.width = `${Math.max(0, Math.min(100, (left / total) * 100))}%`;
+        const frac = left / total;
+        if (fuseWrap) fuseWrap.classList.toggle('hidden', frac <= 0.5);
+        fuseFill.style.width = frac > 0.5 ? `${Math.min(100, frac * 100)}%` : '0%';
         fuseFill.style.background = left < 800 ? '#ff5b6e' : '#ffb347';
       } else {
+        if (fuseWrap) fuseWrap.classList.add('hidden');
         fuseFill.style.width = '0%';
       }
     };
@@ -2859,7 +2846,7 @@
           <button id="bulb-run" class="btn btn-primary bulb-run-btn">FUTÁS!</button>
           <button id="bulb-punch" class="btn btn-red bulb-punch-btn">ÜTÉS!</button>
         </div>
-        <div class="bulb-hint" id="bulb-hint">Koppints a FUTÁS-ra az előrehaladáshoz – és üss, ha Boo támad!</div>
+        <div class="bulb-hint" id="bulb-hint">Koppints a FUTÁS-ra az előrehaladáshoz, és üss, ha Boo támad!</div>
       </div>`;
     const progressEl = $('bulb-progress-text');
     const punchCountEl = $('bulb-punch-count');
@@ -2886,7 +2873,7 @@
       };
       alertEl.classList.remove('hidden');
       punchBtn.classList.add('ready');
-      hint.textContent = 'BOO közeledik – nyomd meg az ÜTÉS-t időben!';
+      hint.textContent = 'BOO közeledik, nyomd meg az ÜTÉS-t időben!';
       if (navigator.vibrate) {
         try { navigator.vibrate([30, 40, 30]); } catch (_) {}
       }
@@ -2948,7 +2935,7 @@
           } else if (lane.stunned) {
             hint.textContent = 'Kábult vagy! Várj egy kicsit…';
           } else if (!currentAttack && now >= mg.startsAt) {
-            hint.textContent = 'Koppints a FUTÁS-ra az előrehaladáshoz – és üss, ha Boo támad!';
+            hint.textContent = 'Koppints a FUTÁS-ra az előrehaladáshoz, és üss, ha Boo támad!';
           }
         }
       }
@@ -2984,13 +2971,12 @@
       : `${myRow.place}. hely`;
     $('game-main').innerHTML = `
       <div class="res-wrap">
-        <div class="res-kicker">${esc(r.name)} – vége${r.formatLabel ? ` · ${esc(r.formatLabel)}` : ''}</div>
+        <div class="res-kicker">${esc(r.name)}, vége${r.formatLabel ? ` · ${esc(r.formatLabel)}` : ''}</div>
         <div class="res-place-big ${fmt ? (myRow.won ? 'win' : myRow.placeLabel === 'Döntetlen' ? 'tie' : 'lose') : ''}">${big}</div>
         <div class="res-detail-big">${esc(myRow.detail)}</div>
         ${r.outcomeText ? `<div class="res-outcome">${esc(r.outcomeText)}</div>` : ''}
         <div class="res-coins-big">+${myRow.coinsAwarded} érme</div>
         <div class="res-list">${items}</div>
-        <div class="res-next">Következő kör hamarosan…</div>
       </div>`;
   }
 
@@ -3011,7 +2997,7 @@
       <div class="res-wrap">
         <div class="over-kicker">Játék vége!</div>
         <div class="over-winner-label">A győztes</div>
-        <div class="over-winner">${esc(winner ? winner.name : '–')}</div>
+        <div class="over-winner">${esc(winner ? winner.name : '-')}</div>
         <div class="over-you">Te: ${myPlace}. hely · ★ ${me.stars} · ${me.coins} érme</div>
         <div class="res-list">${items}</div>
         <div class="res-next">Várj a házigazdára…</div>

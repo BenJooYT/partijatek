@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="pm-version" content="__PM_VERSION__">
-<title>PartiMánia – TV</title>
+<title>PartiMánia TV</title>
 <link rel="stylesheet" href="/common.css">
 <link rel="stylesheet" href="/board-scene.css">
 <link rel="stylesheet" href="/host.css">
@@ -16,13 +16,12 @@
   <section id="screen-lobby" class="screen hidden">
     <header class="lobby-head">
       <h1 class="logo">Parti<span>Mánia</span></h1>
-      <p class="tagline">A tévé a pálya, a telefonod a kontroller!</p>
     </header>
     <div class="lobby-grid">
       <div class="card code-card">
         <div class="label">Szobakód</div>
         <div id="room-code" class="code">----</div>
-        <div class="join-url-label">Telefonos csatlakozás:</div>
+        <div class="join-url-label">Játék linkje:</div>
         <div id="join-url" class="join-url">https://…/play</div>
         <div class="qr-row">
           <div id="trust-block" class="qr-block">
@@ -36,7 +35,6 @@
             <div class="qr-step">2. Játék</div>
             <div class="qr-wrap">
               <img id="qr-img" class="qr-img" alt="QR kód a telefonos csatlakozáshoz">
-              <div class="qr-caption">Szkenneld be a telefonoddal!</div>
             </div>
           </div>
         </div>
@@ -47,7 +45,7 @@
         <div id="lobby-players" class="lobby-players"></div>
         <div class="lobby-controls">
           <div class="rounds-row">
-            <span class="rounds-label">Körök száma:</span>
+            <span class="rounds-label">Körök:</span>
             <div id="rounds-buttons" class="rounds-buttons"></div>
           </div>
           <button id="start-btn" class="btn btn-primary btn-xl" disabled>Indítás</button>
@@ -55,9 +53,7 @@
       </div>
     </div>
     <div class="howto">
-      <div><b>1.</b> Telefonon először (csak egyszer): szkenneld be a bal oldali QR-t, és telepítsd a tanúsítványt</div>
-      <div><b>2.</b> Utána a jobb oldali QR-rel nyisd meg a játékot – már figyelmeztetés nélkül</div>
-      <div><b>3.</b> Írd be a szobakódot, válassz színt és nevet</div>
+      <div>Első alkalommal szkenneld be a tanúsítvány QR-t, utána elég a játék QR.</div>
     </div>
   </section>
 
@@ -77,7 +73,7 @@
             <div class="srf-ring"></div>
             <div class="srf-ring srf-ring2"></div>
             <div class="srf-star">★</div>
-            <div class="srf-label">CSILLAG!</div>
+            <div class="srf-label">CSILLAG</div>
           </div>
           <svg id="board-fx" class="board-paths board-fx" xmlns="http://www.w3.org/2000/svg"></svg>
         </div>
@@ -111,12 +107,10 @@
       <div class="mg-intro-head">
         <div id="mg-intro-label" class="mg-intro-label">Következik</div>
         <div id="mg-intro-name" class="mg-intro-name"></div>
-        <div id="mg-intro-desc" class="mg-intro-desc"></div>
       </div>
       <div id="mg-tutorial" class="mg-tutorial"></div>
       <div class="mg-intro-foot">
         <div id="mg-intro-count" class="mg-intro-count"></div>
-        <div class="mg-intro-hint">Vedd kézbe a telefonod!</div>
       </div>
     </div>
   </section>
@@ -125,7 +119,6 @@
     <h2 id="results-title" class="results-title"></h2>
     <div id="results-sub" class="results-sub hidden"></div>
     <div id="results-list" class="results-list"></div>
-    <div class="results-next">Következő kör hamarosan…</div>
   </section>
 
   <section id="screen-gameover" class="screen hidden">

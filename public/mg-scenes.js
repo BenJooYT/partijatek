@@ -842,7 +842,7 @@
     mash: {
       accent: '#ff6b7a',
       tag: 'KOPPINTÁS',
-      steps: ['Nyomkodd a nagy piros gombot, amilyen gyorsan csak tudod!', '25 másodpercig tart – a legtöbb nyomás nyeri a játékot.'],
+      steps: ['Nyomkodd a nagy piros gombot, amilyen gyorsan csak tudod!', '25 másodpercig tart, a legtöbb nyomás nyeri a játékot.'],
       art: `<div class="mgt-art mgt-art--mash">
         <div class="mgt-phone"><div class="mgt-art-label">NYOMD!</div><div class="mgt-tapbtn">NYOMD!</div><div class="mgt-art-sub">25 mp • legtöbb nyomás</div></div>
         <span class="mgt-float f1">+1</span><span class="mgt-float f2">+1</span><span class="mgt-float f3">+1</span>
@@ -851,7 +851,7 @@
     timing: {
       accent: '#facc15',
       tag: 'IDŐZÍTÉS',
-      steps: ['A jelző ide-oda csúszkál a sávon.', 'A zöld középső zónában koppints a megállításhoz – minél közelebb, annál több pont!'],
+      steps: ['A jelző ide-oda csúszkál a sávon.', 'A zöld középső zónában koppints a megállításhoz, minél közelebb, annál több pont!'],
       art: `<div class="mgt-art mgt-art--timing">
         <div class="mgt-art-label">Állítsd meg középen!</div>
         <div class="mgt-slider"><div class="mgt-slider-zone"></div><div class="mgt-slider-marker"></div></div>
@@ -861,7 +861,7 @@
     color: {
       accent: '#f472b6',
       tag: 'SZÍN',
-      steps: ['A TV mutat egy színt.', 'Koppints a telefonon a hozzá tartozó színre – a gyors és pontos válasz nyer!'],
+      steps: ['A TV mutat egy színt.', 'Koppints a telefonon a hozzá tartozó színre, a gyors és pontos válasz nyer!'],
       art: `<div class="mgt-art mgt-art--color">
         <div class="mgt-color-prompt">PIROS</div>
         <div class="mgt-color-grid"><span class="cg c-red mgt-ring-pulse"></span><span class="cg c-blue"></span><span class="cg c-green"></span><span class="cg c-yellow"></span></div>
@@ -871,18 +871,18 @@
     tilt: {
       accent: '#38bdf8',
       tag: 'DŐLÉS / HÚZÁS',
-      steps: ['Döntsd a telefont balra-jobbra – vagy húzd az ujjad a sávon.', 'Kerüld el a lehulló akadályokat, ameddig csak tudod!'],
+      steps: ['Döntsd a telefont balra-jobbra, vagy használd az ujjad.', 'Kerüld el a lehulló akadályokat, ameddig csak tudod!'],
       art: `<div class="mgt-art mgt-art--tilt">
         <div class="mgt-tilt-phone"><span>TELEFON</span><i></i></div>
         <div class="mgt-fall-col"><b class="fb1"></b><b class="fb2"></b><b class="fb3"></b></div>
         <div class="mgt-dodge-runner"></div>
-        <div class="mgt-art-sub">Döntsd balra-jobbra – kerüld az akadályokat!</div>
+        <div class="mgt-art-sub">Döntsd balra-jobbra, kerüld az akadályokat!</div>
       </div>`,
     },
     reaction: {
       accent: '#22c55e',
       tag: 'REAKCIÓ',
-      steps: ['Várd meg, amíg a kör zöldre vált.', 'Akkor koppints a leggyorsabban – a korai koppintás büntetést ad!'],
+      steps: ['Várd meg, amíg a kör zöldre vált.', 'Akkor koppints a leggyorsabban, a korai koppintás büntetést ad!'],
       art: `<div class="mgt-art mgt-art--reaction">
         <div class="mgt-react-circle"><span>KOPP!</span></div>
         <div class="mgt-art-sub">Várd meg a zöldet, aztán koppints!</div>
@@ -891,7 +891,7 @@
     beat: {
       accent: '#a78bfa',
       tag: 'RITMUS',
-      steps: ['Koppints minden ütésre, amikor a kör összehúzódik.', 'A pontosság számít – 120 ütem vár rád!'],
+      steps: ['Koppints minden ütésre, amikor a kör összehúzódik.', 'A pontosság számít, 120 ütem vár rád!'],
       art: `<div class="mgt-art mgt-art--beat">
         <div class="mgt-beat-ring"><div class="mgt-beat-core">ÜSS!</div></div>
         <div class="mgt-beat-dots"><i></i><i></i><i></i><i></i><i></i></div>
@@ -914,7 +914,7 @@
     gesture: {
       accent: '#34d399',
       tag: 'HÚZÁS / KOPPINTÁS',
-      steps: ['Kövesd a nyilakat: húzd az ujjad a jelzett irányba.', 'A ● jel koppintást jelent. 40 mozdulat – a hibaidő büntet!'],
+      steps: ['Kövesd a nyilakat: húzd az ujjad a jelzett irányba.', 'A ● jel koppintást jelent. 40 mozdulat, a hibaidő büntet!'],
       art: `<div class="mgt-art mgt-art--gesture">
         <div class="mgt-gesture-arrows"><span class="ga1">↑</span><span class="ga2">→</span><span class="ga3">●</span><span class="ga4">↓</span></div>
         <div class="mgt-swipe-line"></div>
@@ -924,7 +924,7 @@
     catch: {
       accent: '#fbbf24',
       tag: 'DŐLÉS / HÚZÁS',
-      steps: ['Döntsd a telefont balra-jobbra – vagy húzd az ujjad a sávon.', 'Kapd el a hulló csillagokat, és kerüld el a bombákat!'],
+      steps: ['Döntsd a telefont balra-jobbra, vagy használd az ujjad.', 'Kapd el a hulló csillagokat, és kerüld el a bombákat!'],
       art: `<div class="mgt-art mgt-art--catch">
         <div class="mgt-falling-items"><span class="fi1">★</span><span class="fi2">💣</span><span class="fi3">★</span></div>
         <div class="mgt-catch-basket"></div>
@@ -934,7 +934,7 @@
     bumper: {
       accent: '#60a5fa',
       tag: 'JOYSTICK',
-      steps: ['Húzd az ujjad a joystickon, és lökd ki a többieket a ringből.', 'A ring folyamatosan szűkül – maradj utolsóként a porondon!'],
+      steps: ['Húzd az ujjad a joystickon, és lökd ki a többieket a ringből.', 'A ring folyamatosan szűkül, maradj utolsóként a porondon!'],
       art: `<div class="mgt-art mgt-art--bumper">
         <div class="mgt-arena-ring"><span class="mb1">●</span><span class="mb2">●</span><span class="mb3">●</span><span class="mgt-you">TE</span></div>
         <div class="mgt-joystick"><i></i></div>
@@ -944,7 +944,7 @@
     brawl: {
       accent: '#f97316',
       tag: 'JOYSTICK + TÖLTÉS',
-      steps: ['Tartsd nyomva a TÖLTÉS gombot, célozz a joystickkal.', 'Engedd el a lökést – a teli töltés nagyobbat lök!'],
+      steps: ['Tartsd nyomva a TÖLTÉS gombot, célozz a joystickkal.', 'Engedd el a lökést, a teli töltés nagyobbat lök!'],
       art: `<div class="mgt-art mgt-art--brawl">
         <div class="mgt-charge"><i></i><span>TÖLTÉS</span></div>
         <div class="mgt-dash-arrow">➜</div>
@@ -955,7 +955,7 @@
     flag: {
       accent: '#eab308',
       tag: 'REAKCIÓ',
-      steps: ['Figyeld a TV-t: egy szín jelenik meg a zászlón.', 'Koppints a telefonon a megfelelő színre – aki hibázik, életet veszít!'],
+      steps: ['Figyeld a TV-t: egy szín jelenik meg a zászlón.', 'Koppints a telefonon a megfelelő színre, aki hibázik, életet veszít!'],
       art: `<div class="mgt-art mgt-art--flag">
         <div class="mgt-flag-screen"><span>⚑</span><b>KÉK</b></div>
         <div class="mgt-color-grid"><span class="cg c-red"></span><span class="cg c-blue mgt-ring-pulse"></span><span class="cg c-green"></span><span class="cg c-yellow"></span></div>
@@ -965,7 +965,7 @@
     potato: {
       accent: '#ef4444',
       tag: 'KOPPINTÁS',
-      steps: ['Akinél a bomba van, koppintson a TOVÁBB gombra.', 'Add gyorsan tovább, mielőtt felrobban – aki felrobban, életet veszít!'],
+      steps: ['Akinél a bomba van, koppintson a TOVÁBB gombra.', 'Add gyorsan tovább, mielőtt felrobban, aki felrobban, életet veszít!'],
       art: `<div class="mgt-art mgt-art--potato">
         <div class="mgt-phone mgt-phone--mini"><div class="mgt-bomb">💣</div><div class="mgt-smallbtn mgt-pulse">TOVÁBB!</div></div>
         <div class="mgt-pass-arrow">➜</div>
@@ -978,7 +978,7 @@
       steps: ['Döntsd a telefont (vagy a joystickot), hogy gurítsd a teknőst.', 'Fedj fel minden lapot a 5×5-ös labirintusban, és kerüld a lyukakat!'],
       art: `<div class="mgt-art mgt-art--tipsy">
         <div class="mgt-maze"><div class="mgt-maze-path"></div><span class="mgt-maze-ball"></span><i class="hole h1"></i><i class="hole h2"></i><i class="hole h3"></i></div>
-        <div class="mgt-art-sub">Döntsd a telefont – gurítsd végig a teknőst!</div>
+        <div class="mgt-art-sub">Döntsd a telefont, gurítsd végig a teknőst!</div>
       </div>`,
     },
     bag: {
@@ -995,11 +995,11 @@
     tug: {
       accent: '#f43f5e',
       tag: 'CSAPAT • KOPPINTÁS',
-      steps: ['Csapat vs csapat: koppints gyorsan a HÚZD gombra.', 'Húzzátok át a kötelet a saját oldalatokra – 5 kör, 5 mp/kör!'],
+      steps: ['Csapat vs csapat: koppints gyorsan a HÚZD gombra.', 'Húzzátok át a kötelet a saját oldalatokra, 5 kör, 5 mp/kör!'],
       art: `<div class="mgt-art mgt-art--tug">
         <div class="mgt-tug-row"><span class="mgt-team red">PIROS</span><div class="mgt-rope"><i></i></div><span class="mgt-team blue">KÉK</span></div>
         <div class="mgt-smallbtn mgt-pulse">HÚZD!</div>
-        <div class="mgt-art-sub">Koppints gyorsan – húzd a saját oldaladra!</div>
+        <div class="mgt-art-sub">Koppints gyorsan, húzd a saját oldaladra!</div>
       </div>`,
     },
     bulb: {
@@ -1016,29 +1016,29 @@
     rocket: {
       accent: '#fb7185',
       tag: 'CSAPAT • KOPPINTÁS',
-      steps: ['Csapat vs csapat: nyomkodd a HAJTS gombot amilyen gyorsan tudod.', 'Töltsétek fel a rakétát 540-ig elsőként – a csapat minden tagja számít!'],
+      steps: ['Csapat vs csapat: nyomkodd a HAJTS gombot amilyen gyorsan tudod.', 'Töltsétek fel a rakétát 540-ig elsőként, a csapat minden tagja számít!'],
       art: `<div class="mgt-art mgt-art--rocket">
         <div class="mgt-rocket-wrap"><span class="mgt-rocket">🚀</span><i class="mgt-flame"></i></div>
         <div class="mgt-progress"><i></i></div>
         <div class="mgt-smallbtn mgt-pulse">HAJTS!</div>
-        <div class="mgt-art-sub">Koppints gyorsan – töltsétek fel a rakétát!</div>
+        <div class="mgt-art-sub">Koppints gyorsan, töltsétek fel a rakétát!</div>
       </div>`,
     },
     relay: {
       accent: '#22d3ee',
       tag: 'CSAPAT • KOPPINTÁS',
-      steps: ['Csak az aktív futó nyomhat a FUTOK gombra – 45 nyomás után vált a staféta.', 'Érjétek el elsőként az 540 nyomást a 90 másodperc alatt!'],
+      steps: ['Csak az aktív futó nyomhat a FUTOK gombra, 45 nyomás után vált a staféta.', 'Érjétek el elsőként az 540 nyomást a 90 másodperc alatt!'],
       art: `<div class="mgt-art mgt-art--relay">
         <div class="mgt-runners"><span>1</span><span class="active">2</span><span>3</span><span>4</span></div>
         <div class="mgt-relay-baton">🏃</div>
         <div class="mgt-smallbtn mgt-pulse">FUTOK!</div>
-        <div class="mgt-art-sub">Csak az aktív futó nyomhat – gyorsan vált a staféta!</div>
+        <div class="mgt-art-sub">Csak az aktív futó nyomhat, gyorsan vált a staféta!</div>
       </div>`,
     },
     heist: {
       accent: '#38bdf8',
       tag: 'KOPPINTÁS • 1 MINDENKI ELLEN',
-      steps: ['Tolvaj: koppints a LOPAKODJ gombra, hogy megteljen a zsák.', 'Őrök: koppintsatok a RIASZTÁS gombra – aki előbb eléri az 560-at, nyer!'],
+      steps: ['Tolvaj: koppints a LOPAKODJ gombra, hogy megteljen a zsák.', 'Őrök: koppintsatok a RIASZTÁS gombra, aki előbb eléri az 560-at, nyer!'],
       art: `<div class="mgt-art mgt-art--heist">
         <div class="mgt-heist-vault">🏦</div>
         <div class="mgt-heist-bars"><div class="hb gold"><span>ZSÁKMÁNY</span><i></i></div><div class="hb red"><span>RIASZTÁS</span><i></i></div></div>
@@ -1054,9 +1054,8 @@
     return `<div class="mgt mgt--${type}" style="--ta:${t.accent || '#ffcb3d'}">
       <div class="mgt-visual"><div class="mgt-screen">${t.art || ''}</div></div>
       <div class="mgt-side">
-        <div class="mgt-kicker"><span>Hogyan játssz?</span><span class="mgt-tag">${t.tag || ''}</span></div>
+        <div class="mgt-kicker"><span>Így játssz</span><span class="mgt-tag">${t.tag || ''}</span></div>
         <ol class="mgt-steps">${steps}</ol>
-        <div class="mgt-cta">Vedd kézbe a telefonod, és készülj!</div>
       </div>
     </div>`;
   }

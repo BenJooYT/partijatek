@@ -244,9 +244,9 @@ async function downloadFile(url, dest) {
     if (total > 0) {
       const pct = Math.min(100, (received / total) * 100);
       const eta = received > 0 ? Math.max(0, (total - received) / speed) : 0;
-      log(`Letöltés: ${pct.toFixed(0)}% (${formatBytes(received)} / ${formatBytes(total)}) – ${formatBytes(speed)}/mp, még kb. ${formatDuration(eta)}`);
+      log(`Letöltés: ${pct.toFixed(0)}% (${formatBytes(received)} / ${formatBytes(total)}), ${formatBytes(speed)}/mp, még kb. ${formatDuration(eta)}`);
     } else {
-      log(`Letöltés: ${formatBytes(received)} letöltve – ${formatBytes(speed)}/mp`);
+      log(`Letöltés: ${formatBytes(received)} letöltve, ${formatBytes(speed)}/mp`);
     }
   };
   try {
@@ -300,10 +300,10 @@ async function checkForUpdate({ version, apiUrl = DEFAULT_API_URL, platformTag =
   const tag = String((release && release.tag_name) || '').trim();
   const remote = parseVersion(tag);
   if (!remote) {
-    if (logCheck) log('A legfrissebb kiadás verziószáma nem olvasható – ellenőrzés kihagyva.');
+    if (logCheck) log('A legfrissebb kiadás verziószáma nem olvasható, ellenőrzés kihagyva.');
     return { status: 'skip', reason: 'nincs verzió' };
   }
-  const releaseName = release.name ? ` – ${release.name}` : '';
+  const releaseName = release.name ? `, ${release.name}` : '';
   if (compareVersions(remote, local) <= 0) {
     if (!quietUpToDate) log(`Már a legfrissebb verzió fut (v${version}); legújabb kiadás: ${tag}.`);
     return { status: 'uptodate', tag, remote };
@@ -314,7 +314,7 @@ async function checkForUpdate({ version, apiUrl = DEFAULT_API_URL, platformTag =
   const assets = Array.isArray(release.assets) ? release.assets : [];
   const asset = assets.find((a) => a && a.name === assetName);
   if (!asset || !asset.browser_download_url) {
-    log(`Ehhez a rendszerhez (${platformTag}) nincs letölthető csomag (${assetName}) – kihagyva.`);
+    log(`Ehhez a rendszerhez (${platformTag}) nincs letölthető csomag (${assetName}), kihagyva.`);
     return { status: 'skip', reason: 'nincs csomag', tag };
   }
   return { status: 'update', tag, remote, release, asset, assetName };
@@ -335,7 +335,7 @@ async function applyUpdate({ appDir, version, update }) {
       }
       log(`Ellenőrző összeg: OK (sha256 ${dl.sha256.slice(0, 16)}…).`);
     } else {
-      log('Ellenőrző összeg: a kiadás nem tartalmaz sha256 digestet – kihagyva.');
+      log('Ellenőrző összeg: a kiadás nem tartalmaz sha256 digestet, kihagyva.');
     }
     const stagingDir = path.join(workDir, 'stage');
     fs.mkdirSync(stagingDir, { recursive: true });
@@ -357,7 +357,7 @@ async function applyUpdate({ appDir, version, update }) {
     if (!fs.existsSync(path.join(payloadDir, 'server.js'))) {
       if (fs.existsSync(path.join(stagingDir, 'server.js'))) {
         payloadDir = stagingDir;
-        log('Figyelem: a csomag flat szerkezetű (nincs partijatek/ mappa) – kompatibilitási módban telepítve.');
+        log('Figyelem: a csomag flat szerkezetű (nincs partijatek/ mappa), kompatibilitási módban telepítve.');
       } else {
         throw new Error('hiányzó server.js a csomagban (partijatek/ mappa vagy flat gyökér szükséges)');
       }
@@ -491,7 +491,7 @@ function startBackgroundUpdater({ appDir, version, apiUrl, intervalMs, getBusyRe
       return;
     }
     stopped = true;
-    log('Nincs aktív játék vagy nyitott szoba – újraindítás most.');
+    log('Nincs aktív játék vagy nyitott szoba, újraindítás most.');
     try {
       requestRestart(pendingRestart);
     } catch (err) {

@@ -1792,7 +1792,6 @@ body.player {
   justify-content: center;
   background: radial-gradient(circle at 40% 35%, #3c4a7a, #1a2142 75%);
   border: 8px solid rgba(255, 255, 255, 0.14);
-  transition: background 0.1s, box-shadow 0.1s, border-color 0.1s;
 }
 
 .react-circle span {
