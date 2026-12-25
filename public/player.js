@@ -131,6 +131,7 @@
           if (impact > 130) {
             phys.vz = impact * 0.5;
             phoneSfx('diceBounce', Math.min(1, 0.62 + impact / 1400));
+            phoneVibrate(Math.max(12, Math.min(40, Math.round(impact / 14))));
           } else {
             phys.vz = 0;
           }
@@ -399,6 +400,26 @@
     }
   }
 
+  let vibrationPrimed = false;
+
+  function phoneVibrate(pattern) {
+    if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') return false;
+    if (typeof window.isSecureContext === 'boolean' && !window.isSecureContext) return false;
+    try {
+      const ok = navigator.vibrate(pattern);
+      if (ok) vibrationPrimed = true;
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function primeVibration() {
+    if (vibrationPrimed) return;
+    vibrationPrimed = true;
+    phoneVibrate(8);
+  }
+
   function spawnTapRipple(x, y, color) {
     const el = document.createElement('span');
     el.className = 'tap-ripple';
@@ -443,28 +464,36 @@
       const cls = String(t.className || '');
       let colors = ['#93c5fd', '#ffffff'];
       let sfxName = 'uiTap';
+      let vib = 10;
       if (id === 'btn-star-yes') {
         colors = ['#ffd75e', '#fff3b0', '#ffb62e'];
         sfxName = 'coinBurst';
+        vib = [12, 20, 18];
       } else if (id === 'btn-star-no' || id === 'btn-shop-skip') {
         colors = ['#94a3b8', '#e2e8f0'];
         sfxName = 'click';
+        vib = 8;
       } else if (id === 'mash-btn') {
         colors = ['#ff6b81', '#fecdd3', '#ffffff'];
         sfxName = 'pop';
+        vib = 0;
       } else if (/color|flag-color|heist|race|tug|rocket|relay|potato|mole|beat|reaction|timing|gesture/.test(cls) || /color|flag-btn|heist|race|tug|rocket|relay|potato|mole|beat|reaction|timing|gesture/.test(id)) {
         colors = ['#facc15', '#7dd3fc', '#ffffff'];
         sfxName = 'beep';
+        vib = 14;
       } else if (/branch-btn|shop-item|my-item-use/.test(cls)) {
         colors = ['#a78bfa', '#34d399'];
         sfxName = 'whoosh';
+        vib = 16;
       } else if (/bag-action|bulb|punch/.test(cls) || /bulb|punch/.test(id)) {
         colors = ['#f97316', '#fde047'];
         sfxName = 'pop';
+        vib = 14;
       }
       spawnTapRipple(x, y, colors[0]);
       spawnPhoneFx(x, y, colors, id === 'btn-star-yes' ? 18 : 7);
       phoneSfx(sfxName);
+      if (vib) phoneVibrate(vib);
     },
     { passive: true, capture: true }
   );
@@ -565,6 +594,7 @@
     'pointerdown',
     () => {
       phoneSfx('unlock');
+      primeVibration();
       if (!shake.asked && typeof window.DeviceMotionEvent !== 'undefined' && typeof window.DeviceMotionEvent.requestPermission === 'function') {
         shake.asked = true;
         requestMotionPermission();
