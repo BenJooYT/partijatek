@@ -838,6 +838,43 @@
     </div>`;
   };
 
+  scenes.tower = function () {
+    let blocks = '';
+    const cols = ['#facc15', '#38bdf8', '#fb7185', '#4ade80', '#c084fc', '#fb923c'];
+    for (let i = 0; i < 9; i++) {
+      const x = 392 + (i % 3) * 42;
+      const y = 572 - Math.floor(i / 3) * 40;
+      blocks += `<rect x="${x}" y="${y}" width="36" height="36" rx="7" fill="${cols[i % cols.length]}" opacity=".92"/>`;
+    }
+    return `<div class="mgs mgs--tower">
+      <div class="mgs-bg"></div>
+      ${svg(
+        '0 0 1280 800',
+        'mgs-svg-far',
+        `<defs><linearGradient id="towSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1a54"/><stop offset=".55" stop-color="#b34d6d"/><stop offset="1" stop-color="#ffb45e"/></linearGradient><radialGradient id="towGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd48a" stop-opacity=".6"/><stop offset="1" stop-color="#ffd48a" stop-opacity="0"/></radialGradient></defs>
+        <rect width="1280" height="800" fill="url(#towSky)"/>
+        <circle cx="980" cy="300" r="330" fill="url(#towGlow)"/>
+        <circle cx="980" cy="300" r="92" fill="#ffe2a1" opacity=".85"/>
+        <path d="M0 560 L0 520 L140 470 L240 520 L360 480 L470 540 L620 500 L760 548 L900 505 L1060 545 L1180 510 L1280 540 L1280 800 L0 800Z" fill="#241a3f"/>
+        <rect x="0" y="600" width="1280" height="200" fill="#17122c"/>
+        <path d="M0 640 H1280 M0 702 H1280 M0 770 H1280" stroke="#6c5ca8" stroke-width="2" opacity=".4"/>
+        <g class="mgs-tower-crane">
+          <rect x="262" y="270" width="20" height="340" fill="#3a2f66"/>
+          <rect x="262" y="270" width="360" height="16" fill="#3a2f66"/>
+          <path d="M262 286 L622 286 M380 270 L520 286" stroke="#8b7bd8" stroke-width="4"/>
+          <rect x="500" y="286" width="3" height="150" fill="#ffd48a" opacity=".7"/>
+          <rect x="474" y="436" width="56" height="30" rx="6" fill="#38bdf8"/>
+        </g>
+        <rect x="370" y="650" width="180" height="18" rx="7" fill="#3a2f66"/>
+        ${blocks}
+        <g class="mgs-tower-cloud"><ellipse cx="180" cy="170" rx="110" ry="30" fill="#ffe2c4" opacity=".18"/><ellipse cx="1090" cy="140" rx="140" ry="34" fill="#ffe2c4" opacity=".14"/></g>
+        ${starField(30, 9, '#ffe9a8', 2)}`
+      )}
+      <div class="mgs-fx">${particles('twinkle', 16, ['#ffd48a', '#38bdf8', '#fb7185'], 12, { ymin: 10, ymax: 80 })}</div>
+      <div class="mgs-shade"></div>
+    </div>`;
+  };
+
   const tutorials = {
     mash: {
       accent: '#ff6b7a',
@@ -1043,6 +1080,17 @@
         <div class="mgt-heist-vault">🏦</div>
         <div class="mgt-heist-bars"><div class="hb gold"><span>ZSÁKMÁNY</span><i></i></div><div class="hb red"><span>RIASZTÁS</span><i></i></div></div>
         <div class="mgt-heist-btns"><span class="thief">LOPAKODJ!</span><span class="guard">RIASZTÁS!</span></div>
+      </div>`,
+    },
+    tower: {
+      accent: '#fbbf24',
+      tag: 'KOPPINTÁS • TÚLÉLŐ',
+      steps: ['A soron lévő játékos balra-jobbra mozgatja, majd lerakja a következő tetrisz blokkot.', 'Aki ledönti a tornyot, veszít. Mindenki más 3 érmét kap.'],
+      art: `<div class="mgt-art mgt-art--tower">
+        <div class="mgt-tower-stack"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="mgt-tower-crane">🏗️</div>
+        <div class="mgt-tower-fall"><i></i><i></i><i></i><i></i></div>
+        <div class="mgt-art-sub">Mozgasd balra-jobbra, és rakd le!</div>
       </div>`,
     },
   };

@@ -280,6 +280,7 @@ const FORMAT_LABELS = {
   ffa: 'Mindenki mindenki ellen',
   team: 'Csapat vs csapat',
   solo: '1 mindenki ellen',
+  tower: 'Túlélőjáték',
 };
 
 const AWARDS = {};
@@ -1385,7 +1386,35 @@ class Room {
     let outcomeText = '';
     let teamResults = null;
 
-    if (format === 'team' && outcome && outcome.teams) {
+    if (format === 'tower') {
+      const loser = outcome && outcome.loserId ? this.getPlayer(outcome.loserId) : null;
+      const ordered = [...this.players].sort((a, b) => {
+        const la = loser && a.id === loser.id ? 1 : 0;
+        const lb = loser && b.id === loser.id ? 1 : 0;
+        return la - lb || a.joinIndex - b.joinIndex;
+      });
+      ordered.forEach((p) => {
+        const won = !loser || p.id !== loser.id;
+        const coinsAwarded = won ? 3 : 0;
+        p.coins += coinsAwarded;
+        rows.push({
+          playerId: p.id,
+          place: won ? 1 : 2,
+          placeLabel: won ? 'Győztes' : 'Vesztes',
+          resultLabel: won ? 'Győzelem' : 'Vereség',
+          won,
+          teamLabel: null,
+          teamColor: null,
+          score: scores[p.id] || 0,
+          detail: details[p.id] || '',
+          coinsAwarded,
+        });
+      });
+      outcomeText = loser
+        ? `${loser.name} ledöntötte a tornyot! Mindenki más +3 érme.`
+        : 'A torony állt! Mindenki +3 érme.';
+      teamResults = null;
+    } else if (format === 'team' && outcome && outcome.teams) {
       const teams = outcome.teams;
       const teamNames = outcome.teamNames || ['Piros csapat', 'Kék csapat'];
       const teamColors = outcome.teamColors || ['#b06a63', '#4f78a8'];

@@ -197,6 +197,7 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 | **Kötélhúzás** | **Csapat vs csapat:** 5 kör × 5 mp (összesen 25 mp). Húzd át a kötelet a saját oldaladra a csapatoddal; a legtöbb kört nyerő csapat győz | érintés (HÚZD! gomb) |
 | **Rakétaroham** | **Csapat vs csapat:** nyomkodd a gombot, és töltsétek fel a rakétát elsőként 540 pontig (90 mp); a pontok a csapatlétszámmal vannak normalizálva | érintés (HAJTS! gomb) |
 | **Csapatstaféta** | **Csapat vs csapat:** váltva csak az aktív futó nyomhat, 45 nyomásos váltásokkal 540 pontért versenyeztek (90 mp) | érintés (FUTOK! gomb) |
+| **Toronyépítő** | Hosszabb túlélőjáték: a játékosok felváltva raknak tetrisz blokkokat a toronyra (balra-jobbra mozgatás, lerakás). Aki ledönti, veszít; mindenki más +3 érme (60 mp) | érintés (◀ ▶ / LERAK!) |
 | **Bankrabló** | **1 mindenki ellen:** a Tolvaj a zsákmányt, az Őrök a riasztást töltik; ki ér előbb 560 pontig? (90 mp) | érintés (LOPAKODJ! / RIASZTÁS!) |
 | **Izzófutás** | Fuss az izzóval a foglalatig, és üss, ha Boo támad (90 mp) | érintés (FUTÁS! / ÜTÉS!) |
 
@@ -210,7 +211,7 @@ A giroszkóp a kör elején kalibrálódik: tartsd egyenesen a telefont a vissza
 - `trust-ca.sh`, `trust-ca.bat`: a PartiMania Local CA megbízhatóvá tétele a host gépen (macOS / Linux, illetve Windows)
 - `game.js`: szoba- és körlogika, 107 mezős elágazó pálya három hosszú kalandúttal, mezőgimmickek (csapda, csere, cső, eseménykártyák), szerencsekártyák, tárgyak, bolt, párbaj, pontozás
 - `public/board-scene.js`, `board-scene.css`: a pálya világa (Csillagfény-erdő fő sziget, valamint a Fagyos csúcs, Sivatagi karaván és Parázs szurdok; görbe ösvények, tavak, épületek, díszletek és animációk)
-- `minigames.js`: a húsz minijáték szerveroldali logikája (mindenki mindenki ellen, csapat vs csapat és 1 mindenki ellen formátumok; a reakcióidős játékok mérése kliensoldali; a közös TV-s játékok szerveroldali fizikával és 20 Hz-es, interpolált snapshotokkal futnak)
+- `minigames.js`: a huszonegy minijáték szerveroldali logikája (mindenki mindenki ellen, csapat vs csapat és 1 mindenki ellen formátumok; a reakcióidős játékok mérése kliensoldali; a közös TV-s játékok szerveroldali fizikával és 20 Hz-es, interpolált snapshotokkal futnak)
 - `public/interp.js`: snapshot-interpoláció a sima mozgásért a TV-n
 - `public/host.html`, `host.js`, `host.css`: TV oldal
 - `public/d10.js`: a 10 oldalú 3D kocka canvas-modellje és pörgés-animációja

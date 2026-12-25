@@ -85,6 +85,11 @@ const MINIGAMES = {
     desc: 'A Tolvaj a zsákmányt tölti, az Őrök a riasztót, ki ér előbb a végére?',
     format: 'solo',
   },
+  tower: {
+    name: 'Toronyépítő',
+    desc: 'Rakjátok egymásra a blokkokat. Aki ledönti a tornyot, veszít, a többiek nyernek!',
+    format: 'tower',
+  },
 };
 
 const TEAM_DEFS = [
@@ -2331,6 +2336,378 @@ function startHeist(room) {
   room.broadcast();
 }
 
+const TOWER_SHAPE_DEFS = [
+  { name: 'I', color: '#38bdf8', cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
+  { name: 'O', color: '#facc15', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
+  { name: 'T', color: '#c084fc', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
+  { name: 'S', color: '#4ade80', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
+  { name: 'Z', color: '#fb7185', cells: [[0, 0], [1, 0], [1, 1], [2, 1]] },
+  { name: 'J', color: '#60a5fa', cells: [[0, 0], [0, 1], [1, 1], [2, 1]] },
+  { name: 'L', color: '#fb923c', cells: [[2, 0], [0, 1], [1, 1], [2, 1]] },
+];
+
+function towerRotations(cells) {
+  const key = (arr) => arr.map(([x, y]) => `${x},${y}`).sort().join(';');
+  const out = [];
+  const seen = new Set();
+  let cur = cells.map(([x, y]) => [x, y]);
+  for (let r = 0; r < 4; r++) {
+    const minX = Math.min(...cur.map(([x]) => x));
+    const minY = Math.min(...cur.map(([, y]) => y));
+    const norm = cur.map(([x, y]) => [x - minX, y - minY]);
+    const k = key(norm);
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(norm);
+    }
+    cur = cur.map(([x, y]) => [-y, x]);
+  }
+  return out;
+}
+
+const TOWER_SHAPES = TOWER_SHAPE_DEFS.map((s) => {
+  const rots = towerRotations(s.cells);
+  let startRot = 0;
+  for (let i = 0; i < rots.length; i++) {
+    const cells = rots[i];
+    const bottom = cells.filter(([, y]) => y === 0);
+    if (!bottom.length) continue;
+    const minX = Math.min(...bottom.map(([x]) => x));
+    const maxX = Math.max(...bottom.map(([x]) => x + 1));
+    const com = cells.reduce((sum, [x]) => sum + x + 0.5, 0) / cells.length;
+    if (com >= minX - 0.01 && com <= maxX + 0.01) {
+      startRot = i;
+      break;
+    }
+  }
+  return { ...s, rots, startRot };
+});
+
+function startTower(room) {
+  const now = Date.now();
+  const startsAt = now + COUNTDOWN_MS;
+  const duration = 60000;
+  const endsAt = startsAt + duration;
+  const MIN_COL = -6;
+  const MAX_COL = 6;
+  const TURN_MS = 5000;
+  const DROP_MS = 460;
+  const SETTLE_MS = 420;
+  const TOPPLE_MS = 1500;
+  const order = shuffle(room.players).map((p) => p.id);
+  let turnIdx = -1;
+  let turnSeq = 0;
+  let nextTurnAt = startsAt;
+  let active = null;
+  let placed = [];
+  let pieceSeq = 0;
+  let finished = false;
+  let toppling = false;
+  let toppledAt = 0;
+  let loserId = null;
+  let toppleDir = 1;
+  let lastSnap = 0;
+  const colTops = new Map();
+
+  room.publicMinigame = {
+    type: 'tower',
+    name: MINIGAMES.tower.name,
+    desc: MINIGAMES.tower.desc,
+    format: MINIGAMES.tower.format,
+    formatLabel: 'Túlélőjáték',
+    startsAt,
+    duration,
+    turnMs: TURN_MS,
+    pool: 3,
+    serverNow: now,
+  };
+
+  const towerTop = () => {
+    let h = 0;
+    for (const v of colTops.values()) if (v > h) h = v;
+    return h;
+  };
+
+  const clampX = (x, cells) => {
+    let minCx = 0;
+    let maxCx = 0;
+    for (const [cx] of cells) {
+      if (cx < minCx) minCx = cx;
+      if (cx > maxCx) maxCx = cx;
+    }
+    return Math.max(MIN_COL - minCx, Math.min(MAX_COL - maxCx, Math.round(x)));
+  };
+
+  const computeLandY = (x, cells) => {
+    let y = 0;
+    for (const [cx, cy] of cells) {
+      const top = colTops.get(x + cx) || 0;
+      if (top - cy > y) y = top - cy;
+    }
+    return Math.max(0, y);
+  };
+
+  const activeAbsCells = () => {
+    if (!active) return [];
+    return active.cells.map(([cx, cy]) => [active.x + cx, active.y + cy]);
+  };
+
+  const snapshot = (t) => {
+    let comX = 0;
+    let cellCount = 0;
+    let maxY = 0;
+    let gMin = Infinity;
+    let gMax = -Infinity;
+    for (const pc of placed) {
+      for (const c of pc.cells) {
+        comX += c.x + 0.5;
+        cellCount += 1;
+        if (c.y + 1 > maxY) maxY = c.y + 1;
+        if (c.y === 0) {
+          if (c.x < gMin) gMin = c.x;
+          if (c.x + 1 > gMax) gMax = c.x + 1;
+        }
+      }
+    }
+    if (!Number.isFinite(gMin)) {
+      gMin = 0;
+      gMax = 0;
+    }
+    return {
+      serverNow: t,
+      tower: placed.map((pc) => ({
+        id: pc.id,
+        playerId: pc.playerId,
+        color: pc.color,
+        shape: pc.shape,
+        cells: pc.cells.map((c) => [c.x, c.y]),
+      })),
+      active: active
+        ? {
+            turnId: active.turnId,
+            playerId: active.playerId,
+            shape: active.shape,
+            color: active.color,
+            rot: active.rotIndex,
+            x: active.x,
+            y: active.y,
+            localCells: active.cells.map(([cx, cy]) => [cx, cy]),
+            cells: activeAbsCells(),
+            landY: active.landY,
+            falling: !!active.falling,
+            turnEndsAt: active.turnEndsAt,
+          }
+        : null,
+      comX: cellCount ? comX / cellCount : 0,
+      support: [gMin, gMax],
+      maxY,
+      toppling,
+      toppledAt,
+      loserId,
+      toppleDir,
+      timeLeftMs: Math.max(0, endsAt - t),
+    };
+  };
+
+  const emitSnap = (t) => room.emit('mg:snapshot', snapshot(t));
+
+  const finishTower = () => {
+    if (finished) return;
+    finished = true;
+    const scores = {};
+    const details = {};
+    for (const p of room.players) {
+      if (p.id === loserId) {
+        scores[p.id] = 0;
+        details[p.id] = 'Ledöntötte a tornyot';
+      } else {
+        scores[p.id] = 3;
+        details[p.id] = loserId ? 'Túlélte' : 'A torony állt';
+      }
+    }
+    room.finishMinigame('tower', scores, details, { tower: true, loserId: loserId || null, pool: 3 });
+  };
+
+  const startTurn = (t) => {
+    const pid = order[turnIdx];
+    const shapeIndex = Math.floor(Math.random() * TOWER_SHAPES.length);
+    const shape = TOWER_SHAPES[shapeIndex];
+    const cells = shape.rots[shape.startRot];
+    const x = clampX(0, cells);
+    active = {
+      turnId: ++turnSeq,
+      playerId: pid,
+      shape: shape.name,
+      shapeIndex,
+      rotIndex: shape.startRot,
+      color: shape.color,
+      cells,
+      x,
+      y: Math.max(towerTop() + 4, computeLandY(x, cells) + 4),
+      landY: computeLandY(x, cells),
+      turnStartedAt: t,
+      turnEndsAt: t + TURN_MS,
+      falling: null,
+    };
+    emitSnap(t);
+  };
+
+  const dropActive = (t) => {
+    if (!active || active.falling || toppling) return;
+    const toY = computeLandY(active.x, active.cells);
+    const fromY = Math.max(toY, active.y);
+    active.falling = { startAt: t, fromY, toY, duration: DROP_MS };
+    active.y = fromY;
+    emitSnap(t);
+  };
+
+  const isStable = (absCells) => {
+    const support = [];
+    for (const c of absCells) {
+      if (c.y === 0) {
+        support.push(c.x, c.x + 1);
+      } else {
+        for (const p of placed) {
+          if (p.cells.some((pc) => pc.x === c.x && pc.y === c.y - 1)) {
+            support.push(c.x, c.x + 1);
+            break;
+          }
+        }
+      }
+    }
+    const pieceCom = absCells.reduce((s, c) => s + c.x + 0.5, 0) / absCells.length;
+    if (!support.length) return { ok: false, dir: pieceCom < 0 ? -1 : 1 };
+    const sMin = Math.min(...support);
+    const sMax = Math.max(...support);
+    if (pieceCom < sMin - 0.08 || pieceCom > sMax + 0.08) {
+      return { ok: false, dir: pieceCom < (sMin + sMax) / 2 ? -1 : 1 };
+    }
+    let com = 0;
+    let n = 0;
+    let gMin = Infinity;
+    let gMax = -Infinity;
+    for (const p of placed) {
+      for (const c of p.cells) {
+        com += c.x + 0.5;
+        n += 1;
+        if (c.y === 0) {
+          if (c.x < gMin) gMin = c.x;
+          if (c.x + 1 > gMax) gMax = c.x + 1;
+        }
+      }
+    }
+    for (const c of absCells) {
+      com += c.x + 0.5;
+      n += 1;
+      if (c.y === 0) {
+        if (c.x < gMin) gMin = c.x;
+        if (c.x + 1 > gMax) gMax = c.x + 1;
+      }
+    }
+    com /= Math.max(1, n);
+    if (!Number.isFinite(gMin)) return { ok: false, dir: com < 0 ? -1 : 1 };
+    if (com < gMin + 0.04 || com > gMax - 0.04) {
+      return { ok: false, dir: com < (gMin + gMax) / 2 ? -1 : 1 };
+    }
+    return { ok: true };
+  };
+
+  const landActive = (t) => {
+    if (!active) return;
+    const pc = active;
+    const abs = pc.cells.map(([cx, cy]) => ({ x: pc.x + cx, y: Math.round(pc.landY) + cy }));
+    const piece = {
+      id: ++pieceSeq,
+      playerId: pc.playerId,
+      color: pc.color,
+      shape: pc.shape,
+      cells: abs,
+    };
+    const stability = isStable(abs);
+    placed.push(piece);
+    for (const c of abs) {
+      const prev = colTops.get(c.x) || 0;
+      if (c.y + 1 > prev) colTops.set(c.x, c.y + 1);
+    }
+    active = null;
+    if (!stability.ok) {
+      toppling = true;
+      toppledAt = t;
+      loserId = pc.playerId;
+      toppleDir = stability.dir || (comXFallback(piece) < 0 ? -1 : 1);
+      room.emit('mg:snapshot', snapshot(t));
+      return;
+    }
+    nextTurnAt = t + SETTLE_MS;
+    room.emit('mg:snapshot', snapshot(t));
+  };
+
+  const comXFallback = (piece) => piece.cells.reduce((s, c) => s + c.x + 0.5, 0) / Math.max(1, piece.cells.length);
+
+  room.mgHandler = {
+    event(playerId, kind, payload) {
+      const t = Date.now();
+      if (finished || toppling) return;
+      if (t < startsAt || t > endsAt) return;
+      if (!active || active.playerId !== playerId || active.falling) return;
+      if (t > active.turnEndsAt + 300) return;
+      if (kind === 'towerMove') {
+        const dir = Number(payload && payload.dir) < 0 ? -1 : 1;
+        active.x = clampX(active.x + dir, active.cells);
+        active.landY = computeLandY(active.x, active.cells);
+        emitSnap(t);
+      } else if (kind === 'towerDrop') {
+        const claimedX = Number(payload && payload.x);
+        if (Number.isFinite(claimedX)) {
+          active.x = clampX(Math.round(claimedX), active.cells);
+          active.landY = computeLandY(active.x, active.cells);
+        }
+        dropActive(t);
+      }
+    },
+  };
+
+  room.every(() => {
+    if (finished) return;
+    const t = Date.now();
+    if (t < startsAt) return;
+    if (toppling) {
+      if (t - toppledAt >= TOPPLE_MS) finishTower();
+      else emitSnap(t);
+      return;
+    }
+    if (t >= endsAt) {
+      finishTower();
+      return;
+    }
+    if (active && active.falling) {
+      const f = active.falling;
+      const p = Math.min(1, Math.max(0, (t - f.startAt) / f.duration));
+      active.y = f.fromY + (f.toY - f.fromY) * p * p;
+      if (p >= 1) {
+        active.y = f.toY;
+        active.landY = f.toY;
+        landActive(t);
+      }
+    } else if (active && t >= active.turnEndsAt) {
+      dropActive(t);
+    } else if (!active && nextTurnAt && t >= nextTurnAt) {
+      nextTurnAt = 0;
+      turnIdx = (turnIdx + 1) % order.length;
+      startTurn(t);
+    }
+    if (t - lastSnap >= 45) {
+      lastSnap = t;
+      emitSnap(t);
+    }
+  }, 50);
+
+  room.later(() => {
+    if (!toppling) finishTower();
+  }, startsAt - now + duration + 80);
+  room.broadcast();
+}
+
 const MINIGAME_START = {
   mash: startMash,
   timing: startTiming,
@@ -2352,6 +2729,7 @@ const MINIGAME_START = {
   rocket: startRocket,
   relay: startRelay,
   heist: startHeist,
+  tower: startTower,
 };
 
 module.exports = { MINIGAMES, MINIGAME_START, COLOR_PALETTE };

@@ -1502,6 +1502,7 @@
     else if (mg.type === 'rocket') buildRocketPhone(mg, me);
     else if (mg.type === 'relay') buildRelayPhone(mg, me);
     else if (mg.type === 'heist') buildHeistPhone(mg, me);
+    else if (mg.type === 'tower') buildTowerPhone(mg, me);
   }
 
   function buildMashPhone(mg, me) {
@@ -2804,6 +2805,267 @@
       soloVal.textContent = String(Math.floor(s));
       gangVal.textContent = String(Math.floor(g));
       btn.disabled = now < mg.startsAt || now > mg.startsAt + mg.duration || s >= tgt || g >= tgt;
+    };
+  }
+
+  function buildTowerPhone(mg, me) {
+    $('game-main').innerHTML = `
+      <div class="tower-phone" id="tower-phone">
+        <div class="tower-phone-top"><span class="tower-turn" id="tower-turn">Készülj…</span><span class="tower-time" id="tower-time"></span></div>
+        <canvas class="tower-phone-canvas" id="tower-phone-canvas"></canvas>
+        <div class="tower-controls">
+          <button id="tower-left" class="tower-ctrl" type="button">◀</button>
+          <button id="tower-right" class="tower-ctrl" type="button">▶</button>
+        </div>
+        <button id="tower-drop" class="btn btn-red tower-drop" type="button">LERAK!</button>
+        <div class="tower-status" id="tower-status">Várd a köröd…</div>
+      </div>`;
+    const turnEl = $('tower-turn');
+    const timeEl = $('tower-time');
+    const statusEl = $('tower-status');
+    const canvas = $('tower-phone-canvas');
+    const ctx = canvas.getContext('2d');
+    const leftBtn = $('tower-left');
+    const rightBtn = $('tower-right');
+    const dropBtn = $('tower-drop');
+    let moveTimer = null;
+    let localTurnId = 0;
+    let localX = null;
+    let localFalling = null;
+    let smooth = null;
+
+    const stopHold = () => {
+      if (moveTimer) {
+        clearInterval(moveTimer);
+        moveTimer = null;
+      }
+    };
+    const liveNow = () => {
+      const t = serverNow();
+      return t >= mg.startsAt && t <= mg.startsAt + mg.duration;
+    };
+    const currentSnap = () => tiltSnapPhone;
+    const canControl = () => {
+      const s = currentSnap();
+      return !!(s && s.active && s.active.playerId === meId && !s.active.falling && !s.toppling && !localFalling && liveNow());
+    };
+    const landYFor = (s, x, cells) => {
+      const tops = {};
+      for (const p of (s && s.tower) || []) for (const c of p.cells) tops[c[0]] = Math.max(tops[c[0]] || 0, c[1] + 1);
+      let y = 0;
+      for (const [cx, cy] of cells) y = Math.max(y, (tops[x + cx] || 0) - cy);
+      return y;
+    };
+    const moveLocal = (dir) => {
+      if (!canControl()) return;
+      const s = currentSnap();
+      const active = s.active;
+      const cells = active.localCells || [];
+      const maxCx = Math.max(...cells.map((c) => c[0]));
+      const next = Math.max(-6, Math.min(6 - maxCx, localX + dir));
+      if (next === localX) return;
+      localX = next;
+      socket.emit('mg:event', { kind: 'towerMove', dir });
+    };
+    const startHold = (dir) => (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!canControl()) return;
+      moveLocal(dir);
+      stopHold();
+      moveTimer = setInterval(() => moveLocal(dir), 115);
+    };
+    for (const [btn, dir] of [[leftBtn, -1], [rightBtn, 1]]) {
+      btn.addEventListener('pointerdown', startHold(dir));
+      btn.addEventListener('pointerup', stopHold);
+      btn.addEventListener('pointercancel', stopHold);
+      btn.addEventListener('pointerleave', stopHold);
+    }
+    const placeLocal = (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      if (!canControl()) return;
+      const s = currentSnap();
+      const active = s.active;
+      stopHold();
+      const x = localX;
+      const toY = landYFor(s, x, active.localCells || []);
+      localFalling = { turnId: active.turnId, x, fromY: active.y, toY, startPerf: performance.now(), pieceCount: s.tower.length };
+      socket.emit('mg:event', { kind: 'towerDrop', x });
+    };
+    dropBtn.addEventListener('pointerdown', placeLocal);
+    cleanupFns.push(stopHold);
+
+    const roundRectPath = (g, x, y, w, h, r) => {
+      const rad = Math.min(r, w / 2, h / 2);
+      g.beginPath();
+      g.moveTo(x + rad, y);
+      g.arcTo(x + w, y, x + w, y + h, rad);
+      g.arcTo(x + w, y + h, x, y + h, rad);
+      g.arcTo(x, y + h, x, y, rad);
+      g.arcTo(x, y, x + w, y, rad);
+      g.closePath();
+    };
+
+    const drawCell = (g, px, py, size, color, ghost) => {
+      const r = Math.max(2.5, size * 0.14);
+      g.save();
+      if (ghost) {
+        g.globalAlpha = 0.18;
+        g.fillStyle = color;
+        roundRectPath(g, px + 1, py + 1, size - 2, size - 2, r);
+        g.fill();
+        g.globalAlpha = 0.65;
+        g.setLineDash([4, 4]);
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 1.6;
+        g.stroke();
+        g.restore();
+        return;
+      }
+      g.fillStyle = color;
+      roundRectPath(g, px + 1, py + 1, size - 2, size - 2, r);
+      g.fill();
+      g.strokeStyle = 'rgba(8,12,28,.55)';
+      g.lineWidth = Math.max(1.2, size * 0.05);
+      g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.24)';
+      roundRectPath(g, px + 3, py + 3, size - 6, Math.max(2.5, size * 0.2), r * 0.6);
+      g.fill();
+      g.restore();
+    };
+
+    const draw = (s, now) => {
+      const cssW = canvas.clientWidth || 360;
+      const cssH = canvas.clientHeight || 360;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+      const tower = (s && s.tower) || [];
+      const active = s && s.active;
+      const mine = !!(active && active.playerId === meId && !s.toppling && liveNow());
+      const cells = active ? active.localCells || [] : [];
+      let maxY = 8;
+      for (const p of tower) for (const c of p.cells) maxY = Math.max(maxY, c[1] + 3);
+      let drawActive = null;
+      if (active && !s.toppling) {
+        if (localFalling) {
+          const p = Math.min(1, Math.max(0, (performance.now() - localFalling.startPerf) / 460));
+          const y = localFalling.fromY + (localFalling.toY - localFalling.fromY) * (p * p);
+          drawActive = { x: localFalling.x, y, localCells: cells, color: active.color, falling: true };
+          maxY = Math.max(maxY, Math.ceil(y + 3));
+        } else if (mine && localX !== null) {
+          drawActive = { x: localX, y: active.y, localCells: cells, color: active.color, landY: landYFor(s, localX, cells), falling: active.falling };
+          maxY = Math.max(maxY, Math.ceil(active.y + 3));
+        } else {
+          if (!smooth || smooth.turnId !== active.turnId) smooth = { turnId: active.turnId, x: active.x, y: active.y };
+          else {
+            smooth.x += (active.x - smooth.x) * 0.32;
+            smooth.y += (active.y - smooth.y) * 0.36;
+          }
+          drawActive = { x: smooth.x, y: smooth.y, localCells: cells, color: active.color, landY: active.landY, falling: active.falling };
+          maxY = Math.max(maxY, Math.ceil(smooth.y + 3));
+        }
+      } else {
+        smooth = null;
+      }
+      const cols = 13;
+      const padTop = 12, padBottom = 18;
+      const scale = Math.max(8, Math.min((cssW * 0.9) / cols, (cssH - padTop - padBottom) / maxY));
+      const cx = cssW / 2;
+      const groundY = cssH - padBottom;
+      const sx = (x) => cx + (x - 0.5) * scale;
+      const sy = (y) => groundY - (y + 1) * scale;
+      ctx.fillStyle = 'rgba(8, 12, 28, 0.55)';
+      roundRectPath(ctx, cx - cols * scale / 2 - 6, groundY, cols * scale + 12, 10, 5);
+      ctx.fill();
+      const toppleT = s && s.toppling ? Math.max(0, (now - s.toppledAt) / 1000) : 0;
+      for (const p of tower) {
+        if (toppleT > 0) {
+          const cnt = p.cells.length || 1;
+          const mx = p.cells.reduce((a, c) => a + c[0] + 0.5, 0) / cnt;
+          const my = p.cells.reduce((a, c) => a + c[1] + 0.5, 0) / cnt;
+          const pcx = cx + (mx - 0.5) * scale;
+          const pcy = groundY - my * scale;
+          const dir = s.toppleDir || 1;
+          ctx.save();
+          ctx.translate(pcx + dir * scale * toppleT * toppleT * 1.5, pcy + scale * toppleT * toppleT * 1.2);
+          ctx.rotate(dir * (toppleT * toppleT * 0.9 + toppleT * 0.25));
+          ctx.translate(-pcx, -pcy);
+          for (const c of p.cells) drawCell(ctx, sx(c[0]), sy(c[1]), scale, p.color, false);
+          ctx.restore();
+        } else {
+          for (const c of p.cells) drawCell(ctx, sx(c[0]), sy(c[1]), scale, p.color, false);
+        }
+      }
+      if (drawActive) {
+        if (!drawActive.falling && drawActive.landY !== undefined) {
+          for (const [lx, ly] of drawActive.localCells) drawCell(ctx, sx(drawActive.x + lx), sy(drawActive.landY + ly), scale, drawActive.color, true);
+        }
+        for (const [lx, ly] of drawActive.localCells) drawCell(ctx, sx(drawActive.x + lx), sy(drawActive.y + ly), scale, drawActive.color, false);
+      }
+    };
+
+    tickFn = (now) => {
+      const s = tiltSnapPhone;
+      const t = serverNow();
+      const active = s && s.active;
+      const live = t >= mg.startsAt && t <= mg.startsAt + mg.duration;
+      if (active && localTurnId && active.turnId !== localTurnId) {
+        localFalling = null;
+        localTurnId = 0;
+        localX = null;
+      }
+      if (localFalling && s && (s.tower.length > localFalling.pieceCount || !active || active.turnId !== localFalling.turnId || s.toppling)) {
+        localFalling = null;
+      }
+      if (active && active.playerId === meId && !active.falling && !s.toppling && live) {
+        if (localTurnId !== active.turnId) {
+          localTurnId = active.turnId;
+          localX = active.x;
+        }
+      } else if (!active) {
+        localTurnId = 0;
+        localX = null;
+      }
+      const mine = !!(active && active.playerId === meId && !s.toppling && live);
+      const canAct = mine && !localFalling && !active.falling;
+      if (now < mg.startsAt) {
+        turnEl.textContent = 'Készülj…';
+        timeEl.textContent = '';
+        statusEl.textContent = '';
+      } else if (s && s.toppling) {
+        const loser = s.loserId === meId;
+        turnEl.textContent = loser ? 'Ledöntötted a tornyot!' : 'A torony dőlt!';
+        timeEl.textContent = '';
+        statusEl.textContent = loser ? 'Most te veszítettél.' : 'Megúsztad!';
+      } else if (!live) {
+        turnEl.textContent = 'Vége';
+        timeEl.textContent = '';
+        statusEl.textContent = '';
+      } else if (active) {
+        const cur = state && state.players.find((p) => p.id === active.playerId);
+        if (mine) {
+          turnEl.textContent = 'Te rakod le a blokkot';
+          timeEl.textContent = `${Math.max(0, Math.ceil((active.turnEndsAt - t) / 1000))} mp`;
+          statusEl.textContent = localFalling || active.falling ? 'Zuhan…' : 'Mozgasd balra-jobbra, majd rakd le.';
+        } else {
+          turnEl.textContent = cur ? `${cur.name} rak` : 'Következő játékos';
+          timeEl.textContent = '';
+          statusEl.textContent = 'Várd a köröd…';
+        }
+      } else {
+        turnEl.textContent = 'Következő blokk…';
+        timeEl.textContent = '';
+        statusEl.textContent = 'Várd a köröd…';
+      }
+      leftBtn.disabled = !canAct;
+      rightBtn.disabled = !canAct;
+      dropBtn.disabled = !canAct;
+      if (!canAct) stopHold();
+      draw(s, now);
     };
   }
 

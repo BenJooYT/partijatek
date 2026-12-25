@@ -1719,6 +1719,8 @@
   let flagRevealData = null;
   let potatoData = null;
   let tugData = null;
+  let towerSeenCount = -1;
+  let towerSeenTopple = false;
   let bulbPunches = [];
   let raceData = null;
   let heistData = null;
@@ -1748,6 +1750,8 @@
     bulbPunches = [];
     raceData = null;
     heistData = null;
+    towerSeenCount = -1;
+    towerSeenTopple = false;
     introSoundCount = null;
     startSoundCount = null;
     if (snapBuf) snapBuf.reset();
@@ -3342,6 +3346,182 @@
     };
   }
 
+  function buildTowerArena(st, mg) {
+    setupCanvasArena(mg, (now, ctx, canvas) => drawTower(now, ctx, canvas, st, mg));
+  }
+
+  function drawTower(now, ctx, canvas, st, mg) {
+    const W = canvas.clientWidth;
+    const H = canvas.clientHeight;
+    if (!W || !H) return;
+    ctx.clearRect(0, 0, W, H);
+    const snap = tiltSnap;
+    if (snap) {
+      const cnt = (snap.tower || []).length;
+      if (cnt > towerSeenCount && towerSeenCount >= 0) sfx('diceImpact');
+      if (cnt !== towerSeenCount) towerSeenCount = cnt;
+      if (snap.toppling && !towerSeenTopple) {
+        towerSeenTopple = true;
+        sfx('boom');
+      } else if (!snap.toppling) {
+        towerSeenTopple = false;
+      }
+    }
+    const tower = (snap && snap.tower) || [];
+    const active = snap && snap.active;
+    let maxY = 7;
+    for (const p of tower) for (const c of p.cells) if (c[1] + 1 > maxY - 2) maxY = Math.max(maxY, c[1] + 3);
+    if (active) {
+      for (const [, cy] of active.localCells || []) maxY = Math.max(maxY, active.y + cy + 3);
+    }
+    const MIN_X = -6;
+    const MAX_X = 7;
+    const cols = MAX_X - MIN_X;
+    const padX = W * 0.09;
+    const padTop = H * 0.08;
+    const padBottom = H * 0.17;
+    const availW = W - padX * 2;
+    const availH = H - padTop - padBottom;
+    const cellPx = Math.max(10, Math.min(availW / cols, availH / maxY));
+    const cx = W / 2;
+    const groundY = H - padBottom;
+    const gridLeft = cx - (cols * cellPx) / 2;
+    const sx = (x) => cx + (x - 0.5) * cellPx;
+    const sy = (y) => groundY - (y + 1) * cellPx;
+
+    const bg = ctx.createRadialGradient(cx, groundY - Math.min(maxY, 12) * cellPx * 0.45, 20, cx, groundY, Math.max(W, H) * 0.62);
+    bg.addColorStop(0, 'rgba(255,183,77,0.16)');
+    bg.addColorStop(0.55, 'rgba(96,165,250,0.06)');
+    bg.addColorStop(1, 'rgba(5,8,22,0)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+    ctx.lineWidth = 1;
+    for (let gx = MIN_X; gx < MAX_X; gx++) {
+      const x = cx + (gx - 0.5) * cellPx;
+      ctx.beginPath();
+      ctx.moveTo(x, padTop);
+      ctx.lineTo(x, groundY);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.fillStyle = '#1a2444';
+    ctx.strokeStyle = 'rgba(255,215,94,0.55)';
+    ctx.lineWidth = 3;
+    roundRect(ctx, gridLeft - 10, groundY + 2, cols * cellPx + 20, 16, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    const drawCell = (x, y, color, ghost) => {
+      const px = sx(x) + 1.2;
+      const py = sy(y) + 1.2;
+      const sz = Math.max(4, cellPx - 2.4);
+      const r = Math.max(2.5, cellPx * 0.13);
+      if (ghost) {
+        ctx.save();
+        ctx.globalAlpha = 0.2;
+        ctx.fillStyle = color;
+        roundRect(ctx, px, py, sz, sz, r);
+        ctx.fill();
+        ctx.restore();
+        ctx.save();
+        ctx.globalAlpha = 0.65;
+        ctx.setLineDash([Math.max(3, cellPx * 0.16), Math.max(2, cellPx * 0.12)]);
+        ctx.lineWidth = Math.max(1.5, cellPx * 0.055);
+        ctx.strokeStyle = color;
+        roundRect(ctx, px, py, sz, sz, r);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+      ctx.save();
+      ctx.fillStyle = color;
+      roundRect(ctx, px, py, sz, sz, r);
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.4, cellPx * 0.055);
+      ctx.strokeStyle = 'rgba(8,12,28,0.55)';
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
+      roundRect(ctx, px + sz * 0.1, py + sz * 0.08, sz * 0.8, sz * 0.24, r * 0.6);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const isToppling = !!(snap && snap.toppling);
+    const toppleT = isToppling ? Math.max(0, now - snap.toppledAt) / 1000 : 0;
+    const toppleDir = (snap && snap.toppleDir) || 1;
+    for (const p of tower) {
+      if (!isToppling) {
+        for (const [x, y] of p.cells) drawCell(x, y, p.color, false);
+        continue;
+      }
+      let ax = 0;
+      let ay = 0;
+      for (const [x, y] of p.cells) {
+        ax += x + 0.5;
+        ay += y + 0.5;
+      }
+      ax /= Math.max(1, p.cells.length);
+      ay /= Math.max(1, p.cells.length);
+      const pcx = cx + (ax - 0.5) * cellPx;
+      const pcy = groundY - ay * cellPx;
+      const ang = toppleDir * (toppleT * 1.15 + toppleT * toppleT * 1.5);
+      const dx = toppleDir * cellPx * toppleT * toppleT * 2.4;
+      const dy = cellPx * toppleT * toppleT * 1.6;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, toppleT - 1.05) * 2.4);
+      ctx.translate(pcx + dx, pcy + dy);
+      ctx.rotate(ang);
+      ctx.translate(-pcx, -pcy);
+      for (const [x, y] of p.cells) drawCell(x, y, p.color, false);
+      ctx.restore();
+    }
+
+    if (active && !isToppling) {
+      const lc = active.localCells || [];
+      const landY = Number.isFinite(active.landY) ? active.landY : active.y;
+      if (!active.falling) {
+        for (const [lx, ly] of lc) drawCell(active.x + lx, landY + ly, active.color, true);
+      }
+      for (const [lx, ly] of lc) drawCell(active.x + lx, active.y + ly, active.color, false);
+    }
+
+    let cap = '';
+    if (now < mg.startsAt) cap = '';
+    else if (isToppling) {
+      const lo = st.players.find((p) => p.id === snap.loserId);
+      cap = `${lo ? lo.name : '?'} ledöntötte a tornyot!`;
+    } else if (active) {
+      const p = st.players.find((x) => x.id === active.playerId);
+      if (p) cap = `${p.name} rak`;
+    } else if (now >= mg.startsAt) {
+      cap = 'Következő blokk…';
+    }
+    if (cap) {
+      ctx.save();
+      ctx.font = '800 25px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(cap).width;
+      ctx.fillStyle = 'rgba(5,8,22,0.62)';
+      roundRect(ctx, cx - tw / 2 - 18, groundY + 28, tw + 36, 38, 19);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      if (active && !isToppling) {
+        const p = st.players.find((x) => x.id === active.playerId);
+        ctx.fillStyle = (p && COLORS[p.colorIndex]) || '#f8fafc';
+      }
+      ctx.fillText(cap, cx, groundY + 48);
+      ctx.restore();
+    }
+    drawCountdownOverlay(ctx, W, H, now, mg.startsAt);
+  }
+
   function buildArenaFor(st, mg) {
     if (mg.type === 'mash') buildMashArena(st, mg);
     else if (mg.type === 'timing') buildTimingArena(st, mg);
@@ -3362,6 +3542,7 @@
     else if (mg.type === 'rocket') buildRocketArena(st, mg);
     else if (mg.type === 'relay') buildRelayArena(st, mg);
     else if (mg.type === 'heist') buildHeistArena(st, mg);
+    else if (mg.type === 'tower') buildTowerArena(st, mg);
   }
 
   function renderMinigame(st) {

@@ -93,6 +93,19 @@
         out.lanes = lanes;
         continue;
       }
+      if (key === 'active') {
+        if (av && bv && typeof av === 'object' && typeof bv === 'object' && av.playerId === bv.playerId && av.shape === bv.shape) {
+          const o = { ...av };
+          if (Array.isArray(av.localCells)) o.localCells = av.localCells.map((c) => (Array.isArray(c) ? c.slice() : c));
+          if (isNum(av.x) && isNum(bv.x)) o.x = lerp(av.x, bv.x, alpha);
+          if (isNum(av.y) && isNum(bv.y)) o.y = lerp(av.y, bv.y, alpha);
+          out[key] = o;
+        } else {
+          const base = laterDiscrete ? b : a;
+          out[key] = cloneShallow(base[key] !== undefined ? base[key] : av !== undefined ? av : bv);
+        }
+        continue;
+      }
       if (TOP_CONTINUOUS.includes(key) && isNum(av) && isNum(bv)) {
         out[key] = lerp(av, bv, alpha);
         continue;
