@@ -696,8 +696,55 @@ function playerContext(socket) {
   return { room, playerId: socket.data.playerId };
 }
 
+const WATCH_PREFIX = 'watch:';
+
+function emitRoomColors(code) {
+  const room = rooms.get(code);
+  if (!room) return;
+  io.to(WATCH_PREFIX + code).emit('room:colors', {
+    code,
+    takenColors: room.players.map((p) => p.colorIndex),
+    full: room.players.length >= 12,
+    phase: room.phase,
+  });
+}
+
+function leaveWatchRooms(socket) {
+  for (const rm of Array.from(socket.rooms || [])) {
+    if (rm.startsWith(WATCH_PREFIX)) socket.leave(rm);
+  }
+}
+
 io.on('connection', (socket) => {
   socket.emit('server:version', { version: pkg.version });
+  socket.on('room:peek', (data = {}, ack) => {
+    const code = String(data?.code || '').trim().toUpperCase();
+    if (code.length !== 4) {
+      leaveWatchRooms(socket);
+      if (typeof ack === 'function') ack({ ok: false });
+      return;
+    }
+    const room = rooms.get(code);
+    if (!room) {
+      leaveWatchRooms(socket);
+      if (typeof ack === 'function') ack({ ok: false });
+      return;
+    }
+    const watch = WATCH_PREFIX + code;
+    for (const rm of Array.from(socket.rooms || [])) {
+      if (rm.startsWith(WATCH_PREFIX) && rm !== watch) socket.leave(rm);
+    }
+    socket.join(watch);
+    if (typeof ack === 'function') {
+      ack({
+        ok: true,
+        code,
+        takenColors: room.players.map((p) => p.colorIndex),
+        full: room.players.length >= 12,
+        phase: room.phase,
+      });
+    }
+  });
   socket.on('host:create', (data = {}, ack) => {
     const code = makeCode();
     const hostToken = crypto.randomBytes(12).toString('hex');
@@ -738,7 +785,10 @@ io.on('connection', (socket) => {
 
   socket.on('host:again', () => {
     const room = hostRoom(socket);
-    if (room) room.backToLobby();
+    if (room) {
+      room.backToLobby();
+      emitRoomColors(room.code);
+    }
   });
 
   socket.on('player:join', (data = {}, ack) => {
@@ -769,6 +819,7 @@ io.on('connection', (socket) => {
     socket.data.code = code;
     socket.data.playerId = res.player.id;
     socket.join(room.roomName);
+    leaveWatchRooms(socket);
     if (typeof ack === 'function') {
       ack({
         ok: true,
@@ -777,6 +828,7 @@ io.on('connection', (socket) => {
         colorIndex: res.player.colorIndex,
       });
     }
+    emitRoomColors(code);
     room.broadcast();
   });
 
@@ -862,14 +914,19 @@ socket.on('mg:event', (data = {}) => {
       if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
       room.cleanupTimer = setTimeout(() => {
         if (!room.hostConnected) {
+          io.to(WATCH_PREFIX + room.code).emit('room:colors', { code: room.code, takenColors: [], full: false, closed: true });
           room.destroy();
           rooms.delete(room.code);
         }
       }, ROOM_KEEP_MS);
     } else if (socket.data.role === 'player') {
       const room = rooms.get(socket.data.code);
-      if (room) room.onPlayerDisconnect(socket.data.playerId, socket.id);
+      if (room) {
+        room.onPlayerDisconnect(socket.data.playerId, socket.id);
+        emitRoomColors(room.code);
+      }
     }
+    leaveWatchRooms(socket);
   });
 });
 

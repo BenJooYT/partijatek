@@ -535,13 +535,73 @@
     buildColorPicker();
   });
 
+  let peekTimer = null;
+  let peekCode = '';
+
+  function applyTakenColors(list, full) {
+    const next = new Set();
+    for (const v of list || []) {
+      const n = Number(v);
+      if (Number.isInteger(n) && n >= 0 && n < COLORS.length) next.add(n);
+    }
+    if (full) {
+      for (let i = 0; i < COLORS.length; i++) next.add(i);
+    }
+    takenColors = next;
+    if (takenColors.has(selectedColor)) {
+      const free = COLORS.findIndex((_, i) => !takenColors.has(i));
+      if (free >= 0) selectedColor = free;
+    }
+    buildColorPicker();
+  }
+
+  function resetTakenColors() {
+    if (!takenColors.size) return;
+    takenColors = new Set();
+    buildColorPicker();
+  }
+
+  function peekRoom(code) {
+    const c = String(code || '').trim().toUpperCase();
+    if (c.length !== 4) {
+      peekCode = '';
+      resetTakenColors();
+      return;
+    }
+    socket.emit('room:peek', { code: c }, (res) => {
+      if (codeInput.value.trim().toUpperCase() !== c) return;
+      if (!res || !res.ok) {
+        peekCode = '';
+        resetTakenColors();
+        return;
+      }
+      peekCode = c;
+      applyTakenColors(res.takenColors || [], !!res.full);
+    });
+  }
+
+  function schedulePeek() {
+    clearTimeout(peekTimer);
+    const c = codeInput.value.trim().toUpperCase();
+    if (c.length !== 4) {
+      peekCode = '';
+      resetTakenColors();
+      return;
+    }
+    peekTimer = setTimeout(() => peekRoom(c), 180);
+  }
+
   const codeInput = $('inp-code');
   codeInput.addEventListener('input', () => {
     codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    schedulePeek();
   });
 
   const queryCode = new URLSearchParams(location.search).get('code');
-  if (queryCode) codeInput.value = queryCode.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  if (queryCode) {
+    codeInput.value = queryCode.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+    schedulePeek();
+  }
 
   $('join-form').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -566,12 +626,7 @@
       if (!res || !res.ok) {
         err.textContent = (res && res.error) || 'Nem sikerült csatlakozni.';
         if (res && Array.isArray(res.takenColors)) {
-          takenColors = new Set(res.takenColors);
-          if (takenColors.has(selectedColor)) {
-            const free = COLORS.findIndex((_, i) => !takenColors.has(i));
-            if (free >= 0) selectedColor = free;
-          }
-          buildColorPicker();
+          applyTakenColors(res.takenColors, false);
         }
         return;
       }
@@ -598,6 +653,7 @@
     state = null;
     resetPlayUI();
     showView('join');
+    schedulePeek();
   }
 
   /* ---------- socket lifecycle ---------- */
@@ -606,7 +662,10 @@
     $('conn-overlay').classList.add('hidden');
     const code = sessionStorage.getItem('pm_room');
     const pid = sessionStorage.getItem('pm_player');
-    if (!code || !pid) return;
+    if (!code || !pid) {
+      if (!joined) schedulePeek();
+      return;
+    }
     socket.emit('player:join', { code, playerId: pid }, (res) => {
       if (res && res.ok) {
         joined = true;
@@ -622,6 +681,15 @@
 
   socket.on('disconnect', () => $('conn-overlay').classList.remove('hidden'));
   socket.on('connect_error', () => $('conn-overlay').classList.remove('hidden'));
+  socket.on('room:colors', (d) => {
+    if (joined || !d || typeof d.code !== 'string') return;
+    if (codeInput.value.trim().toUpperCase() !== d.code.toUpperCase()) return;
+    if (d.closed) {
+      resetTakenColors();
+      return;
+    }
+    applyTakenColors(d.takenColors || [], !!d.full);
+  });
   socket.on('room:closed', () => {
     bailToJoin();
     $('join-error').textContent = 'A szoba bezárult. Kérj új kódot a tévéről!';
