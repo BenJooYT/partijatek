@@ -282,19 +282,13 @@ const FORMAT_LABELS = {
   solo: '1 mindenki ellen',
 };
 
-const AWARDS = {
-  2: [10, 0],
-  3: [10, 5, 0],
-  4: [10, 6, 3, 0],
-  5: [10, 8, 6, 3, 0],
-  6: [10, 8, 6, 4, 2, 0],
-  7: [10, 9, 7, 5, 3, 1, 0],
-  8: [10, 8, 6, 5, 4, 3, 1, 0],
-  9: [10, 8, 6, 5, 4, 3, 2, 1, 0],
-  10: [10, 8, 6, 5, 4, 3, 2, 1, 1, 0],
-  11: [10, 8, 6, 5, 4, 3, 2, 1, 1, 1, 0],
-  12: [10, 8, 6, 5, 4, 3, 2, 1, 1, 1, 1, 0],
-};
+const AWARDS = {};
+for (let n = 1; n <= 12; n++) {
+  if (n === 1) AWARDS[n] = [6];
+  else if (n === 2) AWARDS[n] = [6, 3];
+  else if (n === 3) AWARDS[n] = [6, 3, 2];
+  else AWARDS[n] = Array.from({ length: n }, (_, i) => (i < 6 ? 6 - i : 0));
+}
 
 function shuffle(arr) {
   const a = [...arr];
@@ -1475,7 +1469,7 @@ class Room {
       const sorted = [...this.players].sort(
         (a, b) => (scores[b.id] || 0) - (scores[a.id] || 0) || a.joinIndex - b.joinIndex
       );
-      const awards = AWARDS[sorted.length] || [10, 0];
+      const awards = AWARDS[sorted.length] || [6, 0];
       let prevScore = null;
       let prevPlace = 0;
       sorted.forEach((p, i) => {

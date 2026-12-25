@@ -145,7 +145,7 @@ Ha nem akarsz helyi CA-t telepíteni (pl. iPhone Safarihoz), használhatsz nyilv
    - **CSŐ:** átcsúszol a páros cső másik kijáratára (a főkörön 4 ↔ 18, a két hosszú kalandúton 72 ↔ 97)
    - **KÁRTYA:** három felforduló eseménykártya közül választasz a telefonon (12 mp) – a kiválasztott módosító az egész társaságra érvényes, amíg egy másik kártyamezőre lépés le nem cseréli
 4. A kör végén mindenki egyszerre játszik egy minijátékot. A játékok három formátumúak lehetnek:
-   - **Mindenki mindenki ellen:** a helyezés érmei (győztes: +10, aztán 8, 6, 5, 4, 3, 1, 0).
+   - **Mindenki mindenki ellen:** a helyezés érmei (2 játékosnál 6, 3; 3 játékosnál 6, 3, 2; 4 vagy több játékosnál 6, 5, 4, 3, 2, 1, majd 0).
    - **Csapat vs csapat:** a két csapatot a játék sorsolja (Piros csapat / Kék csapat); ha az egyik csapat nyer, minden tagja +10 érmét kap, döntetlennél mindkét csapat +5-öt.
    - **1 mindenki ellen:** egy játékos a többiek ellen játszik (pl. Szellem a Szellemvadászok ellen, Tolvaj az Őrök ellen). Ha a magányos játékos nyer, +10 érme jár; ha a többiek nyernek, mindenki +5 érmét kap (egyetlen ellenfél esetén +10).
 5. A játék végén a legtöbb csillaggal (majd a legtöbb érmével) rendelkező játékos nyer. A TV-n az „Új játék” gombbal a csatlakozott játékosokkal újrakezdhető.
@@ -211,7 +211,7 @@ A giroszkóp alapértéke a kör elején kalibrálódik – tartsd egyenesen a t
 - `trust-ca.sh`, `trust-ca.bat` – a helyi PartiMania Local CA megbízhatóvá tétele a házigazda gépén (macOS / Linux, illetve Windows)
 - `game.js` – szoba-/körlogika, 107 mezős elágazó pálya (három hosszú, kifelé kanyarodó, saját témájú kalandúttal), mezőgimmickek (csapda, csere, cső, eseménykártyák), szerencsekártyák, tárgyak, bolt, párbaj, pontozás
 - `public/board-scene.js`, `board-scene.css` – a többvilágú pályavilág (Csillagfény-erdő fő sziget + Fagyos csúcs, Sivatagi karaván és Parázs szurdok elágazó világok; görbe ösvények, tavak, épületek, díszletek és animációk) generálása; ugyanezt használja a TV és az előnézeti térkép
-- `minigames.js` – a huszonegy minijáték szerveroldali logikája (mindenki mindenki ellen, csapat vs csapat és 1 mindenki ellen formátumokkal; a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 10 Hz-es pillanatképekkel futnak)
+- `minigames.js` – a huszonegy minijáték szerveroldali logikája (mindenki mindenki ellen, csapat vs csapat és 1 mindenki ellen formátumokkal; a reakcióidős játékok mérése kliensoldali; a látványos közös-tévés játékok szerveroldali fizikával és 20 Hz-es, interpolált pillanatképekkel futnak)
 - `public/host.html`, `host.js`, `host.css` – TV oldal
 - `public/d10.js` – a 10 oldalú 3D kocka canvases modellje, szögkészlete és interpolálható pörgés-animációja
 - `public/sfx.js` – hangeffektek (Web Audio szintézis, külső hangfájlok nélkül): TV-oldali effektek, valamint a dobó telefon kockarázogató és kocka-megállási hangjai
