@@ -12,32 +12,31 @@ A pálya fő szigete a **Csillagfény-erdő**: hatalmas, szeszélyes formájú z
     <td width="50%" align="center"><img src="docs/screenshots/board-3d-pawns.jpg" alt="3D-s játékosbábuk"><br><sub>3D-s játékosbábuk árnyékkal, fénnyel és aktív körben lebegő animációval</sub></td>
   </tr>
   <tr>
-    <td colspan="2" align="center"><img src="docs/screenshots/tv-board.jpg" alt="TV-s játéktér"><br><sub>A TV-s játéktér: domború mezők, 3D-s bábuk és a téli kalandút</sub></td>
+    <td colspan="2" align="center"><img src="docs/screenshots/tv-board.jpg" alt="Teljes képernyős TV-s játéktér"><br><sub>A teljes képernyős TV-s játéktér: a pálya kitölti a képernyőt, a HUD és a játékoskártyák fölötte lebegnek</sub></td>
   </tr>
 </table>
 
-### TV minigame színpadok
+### TV tutorial-jelenetek
 
 <table>
   <tr>
-    <td width="33%" align="center"><img src="docs/screenshots/mg-timing.jpg" alt="Időzítés"><br><sub>Időzítés, órásműhely</sub></td>
-    <td width="33%" align="center"><img src="docs/screenshots/mg-tug.jpg" alt="Kötélhúzás"><br><sub>Kötélhúzás, kikötő naplementében</sub></td>
-    <td width="33%" align="center"><img src="docs/screenshots/mg-rocket.jpg" alt="Rakétaroham"><br><sub>Rakétaroham, űrállomás</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/mg-timing.jpg" alt="Időzítés tutorial"><br><sub>Időzítés, órásműhely</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/mg-tug.jpg" alt="Kötélhúzás tutorial"><br><sub>Kötélhúzás, kikötő naplementében</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/mg-rocket.jpg" alt="Rakétaroham tutorial"><br><sub>Rakétaroham, űrállomás</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/mg-relay.jpg" alt="Csapatstaféta"><br><sub>Csapatstaféta, stadion</sub></td>
-    <td align="center"><img src="docs/screenshots/mg-heist.jpg" alt="Bankrabló"><br><sub>Bankrabló, trezor és lézersugarak</sub></td>
-    <td align="center"><img src="docs/screenshots/mg-gesture.jpg" alt="Ujjtorna"><br><sub>Ujjtorna, dojo</sub></td>
+    <td align="center"><img src="docs/screenshots/mg-relay.jpg" alt="Csapatstaféta tutorial"><br><sub>Csapatstaféta, stadion</sub></td>
+    <td align="center"><img src="docs/screenshots/mg-heist.jpg" alt="Bankrabló tutorial"><br><sub>Bankrabló, trezor és lézersugarak</sub></td>
+    <td align="center"><img src="docs/screenshots/mg-gesture.jpg" alt="Ujjtorna tutorial"><br><sub>Ujjtorna, dojo</sub></td>
   </tr>
 </table>
 
-### Telefon és kártyák
+### Telefon
 
 <table>
   <tr>
-    <td align="center"><img src="docs/screenshots/phone-dice.jpg" width="210" alt="3D d10 kocka"><br><sub>3D d10 kocka a telefonon, a számok a lapokon</sub></td>
-    <td align="center"><img src="docs/screenshots/phone-heist.jpg" width="210" alt="Bankrabló telefon"><br><sub>Bankrabló, Tolvaj</sub></td>
-    <td align="center"><img src="docs/screenshots/tv-cards.jpg" width="360" alt="Eseménykártyák"><br><sub>Eseménykártya-választás a TV-n</sub></td>
+    <td align="center"><img src="docs/screenshots/phone-dice.jpg" width="230" alt="3D d10 kocka"><br><sub>3D d10 kocka a telefonon, a számok a lapokon</sub></td>
+    <td align="center"><img src="docs/screenshots/phone-colors.jpg" width="230" alt="Színválasztás foglalt színekkel"><br><sub>Színválasztás: a már foglalt színek zárolva</sub></td>
   </tr>
 </table>
 
