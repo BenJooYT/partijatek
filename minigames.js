@@ -1146,7 +1146,8 @@ function startTipsy(room) {
   const duration = 90000;
   const GRID = 5;
   const LAPS = 4;
-  const COVER_R = 0.22;
+  const STEP = 2 / GRID;
+  const CELL_HALF = STEP / 2;
   const SHELL_R = 0.09;
   const ACCEL = 4.6;
   const MAX_SPEED = 1.0;
@@ -1167,10 +1168,9 @@ function startTipsy(room) {
     serverNow: now,
   };
 
-  const gridOff = -((GRID - 1) / 2) * 0.5;
   const tileCenter = (idx) => ({
-    x: gridOff + (idx % GRID) * 0.5,
-    y: gridOff + Math.floor(idx / GRID) * 0.5,
+    x: -1 + ((idx % GRID) + 0.5) * STEP,
+    y: -1 + (Math.floor(idx / GRID) + 0.5) * STEP,
   });
 
   function finishTipsy() {
@@ -1241,7 +1241,7 @@ function startTipsy(room) {
       for (let i = 0; i < GRID * GRID; i++) {
         if (l.mask & (1 << i)) continue;
         const c = tileCenter(i);
-        if (Math.abs(l.x - c.x) <= COVER_R && Math.abs(l.y - c.y) <= COVER_R) {
+        if (Math.abs(l.x - c.x) <= CELL_HALF && Math.abs(l.y - c.y) <= CELL_HALF) {
           l.mask |= (1 << i);
           l.count += 1;
         }
@@ -1258,7 +1258,7 @@ function startTipsy(room) {
       }
     }
     if (allDone) { finishTipsy(); return; }
-    if (t - lastSnap >= 100) {
+    if (t - lastSnap >= 45) {
       lastSnap = t;
       const snap = {};
       for (const p of room.players) {

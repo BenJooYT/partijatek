@@ -43,6 +43,303 @@
     }
   }
 
+  const fxState = { canvas: null, ctx: null, parts: [], w: 0, h: 0, dpr: 1, last: 0, active: false };
+
+  function ensureFx() {
+    if (fxState.canvas) return;
+    const c = $('fx-canvas');
+    if (!c) return;
+    fxState.canvas = c;
+    fxState.ctx = c.getContext('2d');
+    resizeFx();
+  }
+
+  function resizeFx() {
+    ensureFx();
+    if (!fxState.canvas) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    fxState.dpr = dpr;
+    fxState.w = window.innerWidth;
+    fxState.h = window.innerHeight;
+    fxState.canvas.width = Math.max(1, Math.round(fxState.w * dpr));
+    fxState.canvas.height = Math.max(1, Math.round(fxState.h * dpr));
+  }
+  window.addEventListener('resize', resizeFx);
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (b && !b.disabled) sfx('uiTap');
+    },
+    { capture: true, passive: true }
+  );
+
+  function spawnFx(x, y, o) {
+    o = o || {};
+    const spread = o.spread == null ? Math.PI * 2 : o.spread;
+    const base = o.angle == null ? 0 : o.angle;
+    const ang = base + (Math.random() - 0.5) * spread;
+    const sp = (o.speed == null ? 130 : o.speed) * (0.35 + Math.random() * 0.9);
+    const life = (o.life || 0.8) * (0.65 + Math.random() * 0.5);
+    fxState.parts.push({
+      x,
+      y,
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp - (o.up || 0),
+      g: o.gravity == null ? 240 : o.gravity,
+      drag: o.drag == null ? 1.1 : o.drag,
+      life,
+      max: life,
+      size: (o.size || 6) * (0.6 + Math.random() * 0.8),
+      color: Array.isArray(o.colors) ? o.colors[Math.floor(Math.random() * o.colors.length)] : o.color || '#ffd75e',
+      shape: o.shape || 'spark',
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * (o.spin == null ? 8 : o.spin),
+      alpha: o.alpha == null ? 1 : o.alpha,
+      fade: o.fade || 0.45,
+      glow: o.glow || 0,
+    });
+  }
+
+  function spawnBurst(o) {
+    o = o || {};
+    const count = o.count == null ? 16 : o.count;
+    for (let i = 0; i < count; i++) spawnFx(o.x, o.y, o);
+  }
+
+  function fxAtElement(el, o) {
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    spawnBurst({ ...(o || {}), x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  }
+
+  function fxAtTile(tileIdx, o) {
+    if (tileIdx === null || tileIdx === undefined) return;
+    const el = tileEls.get(tileIdx);
+    if (el) fxAtElement(el, o);
+  }
+
+  function fxAtPlayer(o, pid) {
+    if (!state) return;
+    let id = pid;
+    if (!id) {
+      if (state.prompt && state.prompt.playerId) id = state.prompt.playerId;
+      else if (state.lastMove && state.lastMove.playerId) id = state.lastMove.playerId;
+      else id = state.currentPlayerId;
+    }
+    const p = state.players.find((x) => x.id === id);
+    if (!p) return;
+    const tile = localPos[p.id] !== undefined ? localPos[p.id] : p.pos;
+    fxAtTile(tile, o);
+  }
+
+  function fxRing(x, y, color, size, life) {
+    spawnFx(x, y, { shape: 'ring', color: color || '#ffd75e', size: size || 40, speed: 0, gravity: 0, drag: 0, life: life || 0.65, fade: 0.35, glow: 1 });
+  }
+
+  function fxConfetti() {
+    ensureFx();
+    const w = fxState.w || window.innerWidth;
+    const palette = ['#ffd75e', '#ff6b81', '#60a5fa', '#34d399', '#c084fc', '#fb923c', '#ffffff'];
+    for (let i = 0; i < 90; i++) {
+      fxState.parts.push({
+        x: Math.random() * w,
+        y: -20 - Math.random() * 120,
+        vx: (Math.random() - 0.5) * 140,
+        vy: 140 + Math.random() * 240,
+        g: 180,
+        drag: 0.5,
+        life: 2.6 + Math.random() * 0.8,
+        max: 3.4,
+        size: 5 + Math.random() * 6,
+        color: palette[Math.floor(Math.random() * palette.length)],
+        shape: 'confetti',
+        rot: Math.random() * Math.PI * 2,
+        vr: (Math.random() - 0.5) * 12,
+        alpha: 0.95,
+        fade: 1.1,
+        glow: 0,
+      });
+    }
+  }
+
+  function fxFireworks() {
+    const w = fxState.w || window.innerWidth;
+    const h = fxState.h || window.innerHeight;
+    const palette = ['#ffd75e', '#ff6b81', '#60a5fa', '#34d399', '#c084fc', '#fb923c'];
+    for (let k = 0; k < 5; k++) {
+      setTimeout(() => {
+        const x = w * (0.14 + Math.random() * 0.72);
+        const y = h * (0.12 + Math.random() * 0.45);
+        const col = palette[k % palette.length];
+        spawnBurst({ x, y, count: 34, colors: [col, '#fff7d6', '#ffffff'], shape: 'spark', speed: 320, gravity: 170, size: 7, life: 1.15, glow: 1, drag: 1.5 });
+        spawnBurst({ x, y, count: 10, colors: [col, '#fff7d6'], shape: 'star', speed: 180, gravity: 130, size: 11, life: 1.2, spin: 4 });
+        fxRing(x, y, col, 60, 0.8);
+        sfx('firework');
+      }, k * 260);
+    }
+  }
+
+  function drawFxStar(ctx, r) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 ? r * 0.45 : r;
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const x = Math.cos(a) * rad;
+      const y = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function updateFx(now) {
+    ensureFx();
+    const ctx = fxState.ctx;
+    if (!ctx) return;
+    const dt = fxState.last ? Math.min(0.05, Math.max(0.001, (now - fxState.last) / 1000)) : 0.016;
+    fxState.last = now;
+    if (!fxState.parts.length) {
+      if (fxState.active) {
+        ctx.setTransform(fxState.dpr, 0, 0, fxState.dpr, 0, 0);
+        ctx.clearRect(0, 0, fxState.w, fxState.h);
+        fxState.active = false;
+      }
+      return;
+    }
+    fxState.active = true;
+    ctx.setTransform(fxState.dpr, 0, 0, fxState.dpr, 0, 0);
+    ctx.clearRect(0, 0, fxState.w, fxState.h);
+    const parts = fxState.parts;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        parts.splice(i, 1);
+        continue;
+      }
+      const step = 1 - Math.exp(-p.drag * dt);
+      p.vx -= p.vx * step;
+      p.vy -= p.vy * step;
+      p.vy += p.g * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+      const t = p.life / p.max;
+      const alpha = Math.max(0, Math.min(1, t / p.fade)) * p.alpha;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.rot);
+      if (p.shape === 'ring') {
+        const grow = 1 + (1 - t) * 2.6;
+        ctx.globalAlpha = alpha * 0.75;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1.5, p.size * 0.09);
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * grow, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (p.shape === 'confetti') {
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size, -p.size * 0.45, p.size * 2, p.size * 0.9);
+      } else if (p.shape === 'coin') {
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = '#ffb62e';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.beginPath();
+        ctx.arc(-p.size * 0.28, -p.size * 0.28, p.size * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.shape === 'star') {
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 14;
+        drawFxStar(ctx, p.size);
+      } else if (p.shape === 'smoke') {
+        const grow = 1 + (1 - t) * 1.6;
+        ctx.globalAlpha = alpha * 0.35;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * grow, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.shape === 'dust') {
+        const grow = 1 + (1 - t) * 0.9;
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * grow, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.shape === 'dot') {
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 10 + p.size;
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  function fxLogBurst(text) {
+    const s = String(text || '');
+    if (!s) return;
+    if (/megvette a csillagot/.test(s)) {
+      fxAtPlayer({ count: 42, colors: ['#ffd75e', '#fff3b0', '#ffb62e', '#ffffff'], shape: 'star', speed: 280, gravity: 190, size: 12, life: 1.25, glow: 1, spin: 5 });
+      fxAtPlayer({ count: 26, colors: ['#ffd75e', '#ffe08a'], shape: 'coin', speed: 220, gravity: 320, size: 8, life: 1.1 });
+      const star = state && state.starIndex !== undefined ? tileEls.get(state.starIndex) : null;
+      if (star) fxAtElement(star, { count: 20, colors: ['#fff3b0', '#ffd75e'], shape: 'spark', speed: 190, gravity: 80, size: 6, life: 0.9, glow: 1 });
+      return;
+    }
+    if (/elhaladt a csillagmezőn|a csillagmezőn áll/.test(s)) {
+      if (state) fxAtTile(state.starIndex, { count: 16, colors: ['#ffd75e', '#a78bfa'], shape: 'spark', speed: 120, gravity: 50, size: 5, life: 0.85, glow: 1 });
+      return;
+    }
+    if (/nem vette meg a csillagot/.test(s)) {
+      fxAtPlayer({ count: 12, colors: ['#94a3b8', '#cbd5e1'], shape: 'dust', speed: 95, gravity: 80, size: 5, life: 0.7 });
+      return;
+    }
+    if (/\+\d+ érmét kapott|vásárolt a boltban|kiszabadult a csapdából/.test(s)) {
+      fxAtPlayer({ count: 16, colors: ['#ffd75e', '#fff0a8', '#ffb62e'], shape: 'coin', speed: 180, gravity: 300, size: 7, life: 0.95 });
+      return;
+    }
+    if (/-\d+ érmét veszített|balszerencse|kevés az érméje/.test(s)) {
+      fxAtPlayer({ count: 14, colors: ['#ff6b6b', '#f87171', '#7f1d1d'], shape: 'spark', speed: 150, gravity: 220, size: 5, life: 0.8 });
+      return;
+    }
+    if (/szerencsekártyája|szerencsés mező|eseménykártyát/.test(s)) {
+      fxAtPlayer({ count: 24, colors: ['#c084fc', '#35e0ff', '#ffd75e', '#ffffff'], shape: 'spark', speed: 170, gravity: 90, size: 5.5, life: 1.0, glow: 1 });
+      return;
+    }
+    if (/csapdába esett|csapdában ragadt/.test(s)) {
+      fxAtPlayer({ count: 14, colors: ['#6b7280', '#9ca3af'], shape: 'smoke', speed: 80, gravity: -40, size: 11, life: 1.0 });
+      return;
+    }
+    if (/cseremezőre lépett/.test(s)) {
+      fxAtPlayer({ count: 18, colors: ['#60a5fa', '#f472b6', '#ffffff'], shape: 'spark', speed: 170, gravity: 80, size: 5.5, life: 0.9, glow: 1 });
+      return;
+    }
+    if (/beszállt a csőbe/.test(s)) {
+      fxAtPlayer({ count: 20, colors: ['#2dd4bf', '#67e8f9', '#ffffff'], shape: 'dot', speed: 150, gravity: 20, size: 5, life: 0.9 });
+      return;
+    }
+    if (/Párbaj:/.test(s)) {
+      fxAtPlayer({ count: 16, colors: ['#fb7185', '#facc15'], shape: 'spark', speed: 150, gravity: 60, size: 5, life: 0.8, glow: 1 });
+    }
+  }
+
   function boardLogSound(text) {
     const s = String(text || '');
     if (!s) return;
@@ -69,27 +366,31 @@
       return;
     }
     if (/vásárolt a boltban/.test(s)) {
-      sfx('coin');
+      sfx('coinBurst');
       return;
     }
     if (/kiszabadult a csapdából/.test(s)) {
-      sfx('coin');
+      sfx('coinBurst');
       return;
     }
     if (/csapdába esett|csapdában ragadt/.test(s)) {
-      sfx('stun');
+      sfx('trapSnap');
       return;
     }
     if (/cseremezőre lépett/.test(s)) {
-      sfx('chance');
+      sfx('swap');
       return;
     }
     if (/beszállt a csőbe/.test(s)) {
-      sfx('chance');
+      sfx('pipe');
       return;
     }
     if (/eseménykártyát/.test(s)) {
       sfx('chance');
+      return;
+    }
+    if (/elhaladt a csillagmezőn|a csillagmezőn áll/.test(s)) {
+      sfx('beep');
       return;
     }
     if (/továbbállt a boltból/.test(s)) {
@@ -105,15 +406,15 @@
       return;
     }
     if (/\+\d+ érmét kapott/.test(s)) {
-      sfx('coin');
+      sfx('coinBurst');
       return;
     }
     if (/-\d+ érmét veszített/.test(s)) {
-      sfx('coinLoss');
+      sfx('landBad');
       return;
     }
     if (/kevés az érméje/.test(s)) {
-      sfx('coinLoss');
+      sfx('landBad');
       return;
     }
     if (/kiesett/.test(s)) {
@@ -284,6 +585,7 @@
   let moveAnimId = 0;
   let lastBoardPromptSig = '';
   let lastModifierId = null;
+  let lastTurnFxPid = null;
   const SPACING = 128;
 
   const DICE_ANIM_MS = 2400;
@@ -374,6 +676,8 @@
     if (hostDie && hostDie.renderer && window.D10) {
       hostDie.renderer.draw(window.D10.targetQuat(r.value), { value: r.value });
     }
+    sfx('diceImpact');
+    fxAtElement($('center-dice'), { count: 14, colors: ['#dfe6ff', '#9fb0e8', '#ffffff'], shape: 'dust', speed: 130, gravity: 90, size: 5, life: 0.55 });
   }
 
   function updateHostDice(now) {
@@ -534,6 +838,7 @@
     clearBoardReveal();
     lastBoardPromptSig = '';
     lastModifierId = null;
+    lastTurnFxPid = null;
     const badge = $('modifier-badge');
     if (badge) {
       badge.classList.add('hidden');
@@ -754,6 +1059,8 @@
       fx.classList.add('show');
     }
     sfx('starFlash');
+    fxAtTile(starIdx, { count: 34, colors: ['#ffd75e', '#fff3b0', '#ffb62e', '#ffffff'], shape: 'star', speed: 260, gravity: 170, size: 11, life: 1.25, glow: 1, spin: 5 });
+    fxAtTile(starIdx, { count: 22, colors: ['#ffd75e', '#ffbe3d'], shape: 'spark', speed: 190, gravity: 60, size: 6, life: 1.0, glow: 1 });
     boardRevealTimer = setTimeout(() => {
       boardRevealTimer = null;
       if (!boardRevealActive) return;
@@ -811,6 +1118,9 @@
       renderTokens();
       focusTile(path[idx], 'walk');
       sfx('step');
+      const tok = tokenEls.get(pid);
+      if (tok) fxAtElement(tok, { count: 4, colors: ['#d8c7a4', '#a8946c'], shape: 'dust', speed: 55, gravity: 20, size: 4, life: 0.45 });
+      fxAtTile(path[idx], { count: 1, colors: ['#ffffff'], shape: 'ring', speed: 0, gravity: 0, drag: 0, size: 22, life: 0.4 });
       setTimeout(step, MOVE_STEP_MS);
     };
     setTimeout(step, lm.continuation ? 350 : DICE_ANIM_MS + 150);
@@ -946,7 +1256,12 @@
     const wasHidden = el.classList.contains('hidden');
     el.innerHTML = html;
     el.classList.remove('hidden');
-    if (wasHidden && pr.type === 'star') sfx('beep');
+    if (wasHidden && pr.type === 'star') {
+      sfx('beep');
+      fxAtTile(st.starIndex, { count: 18, colors: ['#ffd75e', '#fff3b0'], shape: 'spark', speed: 150, gravity: 70, size: 5.5, life: 0.85, glow: 1 });
+    } else if (wasHidden && changed) {
+      sfx('promptOpen');
+    }
   }
 
   window.addEventListener('resize', refreshCamera);
@@ -1091,6 +1406,16 @@
       turnHtml = `${dot} ${esc(cur.name)} ${txt}`;
     }
     setHTML($('center-turn'), turnHtml);
+
+    if (st.currentPlayerId && st.currentPlayerId !== lastTurnFxPid) {
+      lastTurnFxPid = st.currentPlayerId;
+      const ap = st.players.find((x) => x.id === st.currentPlayerId);
+      if (ap && !revealBoard) {
+        const at = localPos[ap.id] ?? ap.pos;
+        sfx('turnStart');
+        fxAtTile(at, { count: 12, colors: [COLORS[ap.colorIndex] || '#ffd75e', '#ffffff'], shape: 'spark', speed: 130, gravity: 50, size: 4.5, life: 0.75, glow: 1 });
+      }
+    }
 
     const lm = st.lastMove;
     const diceRolling = lm && diceAnimSeq === lm.seq && !diceAnimDone;
@@ -2045,7 +2370,7 @@
     const pad = 14;
     const cellW = (W - pad * (cols + 1)) / cols;
     const cellH = (H - pad * (rows + 1)) / rows;
-    const ageSec = snap ? Math.max(0, Math.min(0.15, (performance.now() - snap.recvPerf) / 1000)) : 0;
+    const ageSec = snap ? Math.max(0, Math.min(0.04, (performance.now() - snap.recvPerf) / 1000)) : 0;
     players.forEach((p, i) => {
       const col = i % cols;
       const row = Math.floor(i / cols);
@@ -2086,13 +2411,14 @@
       const side = Math.max(40, Math.min(availW, availH));
       const gx0 = px + (cellW - side) / 2;
       const gy0 = gridTop + Math.max(0, (availH - side) / 2);
-      const gap = 4;
-      const tile = (side - gap * (GRID - 1)) / GRID;
+      const cellSize = side / GRID;
+      const gap = Math.max(3, cellSize * 0.1);
+      const tile = cellSize - gap;
       for (let t = 0; t < GRID * GRID; t++) {
         const tc = t % GRID;
         const tr = Math.floor(t / GRID);
-        const tx = gx0 + tc * (tile + gap);
-        const ty = gy0 + tr * (tile + gap);
+        const tx = gx0 + tc * cellSize + gap / 2;
+        const ty = gy0 + tr * cellSize + gap / 2;
         const uncovered = lane && (lane.mask & (1 << t));
         roundRect(ctx, tx, ty, tile, tile, 5);
         if (uncovered) {
@@ -3168,17 +3494,38 @@
       lastLobbyCount = -1;
     }
     if (st.phase === 'lobby') {
-      if (prevPhase === 'lobby' && st.players.length > lastLobbyCount) sfx('join');
+      if (prevPhase === 'lobby' && st.players.length > lastLobbyCount) {
+        sfx('join');
+        fxAtElement($('lobby-players'), { count: 16, colors: ['#60a5fa', '#34d399', '#fbbf24', '#f472b6', '#ffffff'], shape: 'confetti', speed: 180, gravity: 220, size: 5, life: 1.4, spin: 9 });
+      }
       lastLobbyCount = st.players.length;
     }
     if (prevPhase !== st.phase) {
-      if (st.phase === 'results') sfx('results');
-      else if (st.phase === 'gameover') sfx('fanfare');
+      if (st.phase === 'results') {
+        sfx('results');
+        fxConfetti();
+      } else if (st.phase === 'gameover') {
+        sfx('fanfare');
+        fxFireworks();
+      }
     }
     const lastLog = st.logs && st.logs.length ? st.logs[st.logs.length - 1] : null;
-    if (st.phase === 'board' && lastLog && lastLog.id !== lastLogSoundId) {
-      lastLogSoundId = lastLog.id;
-      boardLogSound(lastLog.text);
+    let fxLogTexts = [];
+    if (st.phase === 'board' && st.logs && st.logs.length) {
+      const fresh = [];
+      for (let i = st.logs.length - 1; i >= 0; i--) {
+        if (st.logs[i].id <= lastLogSoundId) break;
+        fresh.push(st.logs[i]);
+      }
+      if (fresh.length) {
+        lastLogSoundId = fresh[0].id;
+        fresh.reverse();
+        const play = fresh.length > 3 ? fresh.slice(-3) : fresh;
+        for (const lg of play) {
+          boardLogSound(lg.text);
+          if (!/dobott \d+-t/.test(String(lg.text || ''))) fxLogTexts.push(lg.text);
+        }
+      }
     }
     if (st.prompt && st.prompt.type === 'star' && !(state && state.prompt)) sfx('beep');
     if (st.phase === 'lobby') {
@@ -3198,6 +3545,7 @@
     }
     state = st;
     render(st, prevPhase);
+    for (const txt of fxLogTexts) fxLogBurst(txt);
   });
 
   function render(st, prevPhase) {
@@ -3221,6 +3569,8 @@
 
   function frame() {
     requestAnimationFrame(frame);
+    const perfNow = performance.now();
+    updateFx(perfNow);
     if (!state) return;
     if (state.phase === 'board') {
       updateCamera(performance.now());
@@ -3266,6 +3616,10 @@
             if (startSoundCount !== 0) {
               startSoundCount = 0;
               sfx('go');
+              const cx = window.innerWidth / 2;
+              const cy = window.innerHeight * 0.48;
+              spawnBurst({ x: cx, y: cy, count: 26, colors: ['#35e0ff', '#ffd75e', '#ff6b81', '#ffffff'], shape: 'spark', speed: 260, gravity: 80, size: 6, life: 0.9, glow: 1 });
+              fxRing(cx, cy, '#35e0ff', 90, 0.75);
             }
           }
         } else if (introEl) {

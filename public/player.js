@@ -263,10 +263,6 @@
         resolve(true);
         return;
       }
-      if (orientationPerm === 'denied') {
-        resolve(false);
-        return;
-      }
       if (orientationPermPromise) {
         orientationPermPromise.then(resolve);
         return;
@@ -274,11 +270,11 @@
       orientationPerm = 'asking';
       orientationPermPromise = window.DeviceOrientationEvent.requestPermission()
         .then((s) => {
-          orientationPerm = s === 'granted' ? 'granted' : 'denied';
+          orientationPerm = s === 'granted' ? 'granted' : 'prompt';
           return orientationPerm === 'granted';
         })
         .catch(() => {
-          orientationPerm = 'denied';
+          orientationPerm = 'prompt';
           return false;
         })
         .finally(() => {
@@ -297,6 +293,76 @@
       // ignore
     }
   }
+
+  function spawnTapRipple(x, y, color) {
+    const el = document.createElement('span');
+    el.className = 'tap-ripple';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    if (color) el.style.borderColor = color;
+    document.body.appendChild(el);
+    el.addEventListener('animationend', () => el.remove(), { once: true });
+  }
+
+  function spawnPhoneFx(x, y, colors, count) {
+    const n = count || 7;
+    const palette = colors && colors.length ? colors : ['#93c5fd', '#ffffff'];
+    for (let i = 0; i < n; i++) {
+      const p = document.createElement('span');
+      p.className = 'phone-fx-p';
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 20 + Math.random() * 42;
+      const col = palette[Math.floor(Math.random() * palette.length)];
+      p.style.left = `${x}px`;
+      p.style.top = `${y}px`;
+      p.style.background = col;
+      p.style.color = col;
+      p.style.setProperty('--dx', `${(Math.cos(ang) * dist).toFixed(1)}px`);
+      p.style.setProperty('--dy', `${(Math.sin(ang) * dist - 12).toFixed(1)}px`);
+      p.style.width = p.style.height = `${5 + Math.random() * 5}px`;
+      p.style.animationDelay = `${Math.random() * 0.05}s`;
+      document.body.appendChild(p);
+      p.addEventListener('animationend', () => p.remove(), { once: true });
+    }
+  }
+
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const t = e.target && e.target.closest ? e.target.closest('button, .tilt-pad, .joy-pad, .mash-btn, .tap-fx') : null;
+      if (!t || t.disabled) return;
+      const r = t.getBoundingClientRect();
+      const x = Number.isFinite(e.clientX) && e.clientX ? e.clientX : r.left + r.width / 2;
+      const y = Number.isFinite(e.clientY) && e.clientY ? e.clientY : r.top + r.height / 2;
+      const id = t.id || '';
+      const cls = String(t.className || '');
+      let colors = ['#93c5fd', '#ffffff'];
+      let sfxName = 'uiTap';
+      if (id === 'btn-star-yes') {
+        colors = ['#ffd75e', '#fff3b0', '#ffb62e'];
+        sfxName = 'coinBurst';
+      } else if (id === 'btn-star-no' || id === 'btn-shop-skip') {
+        colors = ['#94a3b8', '#e2e8f0'];
+        sfxName = 'click';
+      } else if (id === 'mash-btn') {
+        colors = ['#ff6b81', '#fecdd3', '#ffffff'];
+        sfxName = 'pop';
+      } else if (/color|flag-color|heist|race|tug|rocket|relay|potato|mole|beat|reaction|timing|gesture/.test(cls) || /color|flag-btn|heist|race|tug|rocket|relay|potato|mole|beat|reaction|timing|gesture/.test(id)) {
+        colors = ['#facc15', '#7dd3fc', '#ffffff'];
+        sfxName = 'beep';
+      } else if (/branch-btn|shop-item|my-item-use/.test(cls)) {
+        colors = ['#a78bfa', '#34d399'];
+        sfxName = 'whoosh';
+      } else if (/bag-action|bulb|punch/.test(cls) || /bulb|punch/.test(id)) {
+        colors = ['#f97316', '#fde047'];
+        sfxName = 'pop';
+      }
+      spawnTapRipple(x, y, colors[0]);
+      spawnPhoneFx(x, y, colors, id === 'btn-star-yes' ? 18 : 7);
+      phoneSfx(sfxName);
+    },
+    { passive: true, capture: true }
+  );
 
   function stopShakeSound() {
     if (shake.stopTimer) {
@@ -1461,7 +1527,7 @@
     const gyroBtn = $('tilt-gyro-btn');
     const updateGyroBtn = () => {
       if (!gyroBtn) return;
-      const needs = orientationNeedsPermission() && orientationPerm !== 'denied';
+      const needs = orientationNeedsPermission();
       gyroBtn.classList.toggle('hidden', !needs);
       gyroBtn.disabled = orientationPerm === 'asking';
     };
@@ -1471,6 +1537,7 @@
       });
     }
     updateGyroBtn();
+    if (orientationNeedsPermission()) requestOrientationPermission().then(updateGyroBtn);
 
     let baseline = null;
     let baseSum = 0;
@@ -1494,7 +1561,11 @@
       gyroVal = Math.max(-1, Math.min(1, (g - baseline) / 24));
     };
     window.addEventListener('deviceorientation', onOrient);
-    addCleanup(() => window.removeEventListener('deviceorientation', onOrient));
+    window.addEventListener('deviceorientationabsolute', onOrient);
+    addCleanup(() => {
+      window.removeEventListener('deviceorientation', onOrient);
+      window.removeEventListener('deviceorientationabsolute', onOrient);
+    });
 
     const setFromPointer = (e) => {
       const rect = pad.getBoundingClientRect();
@@ -1508,7 +1579,7 @@
       } catch (_) {
         // ignore
       }
-      if (orientationNeedsPermission() && orientationPerm !== 'denied') {
+      if (orientationNeedsPermission()) {
         requestOrientationPermission().then(updateGyroBtn);
       }
       setFromPointer(e);
@@ -1949,7 +2020,7 @@
     const gyroBtn = $('catch-gyro-btn');
     const updateGyroBtn = () => {
       if (!gyroBtn) return;
-      const needs = orientationNeedsPermission() && orientationPerm !== 'denied';
+      const needs = orientationNeedsPermission();
       gyroBtn.classList.toggle('hidden', !needs);
       gyroBtn.disabled = orientationPerm === 'asking';
     };
@@ -1959,6 +2030,7 @@
       });
     }
     updateGyroBtn();
+    if (orientationNeedsPermission()) requestOrientationPermission().then(updateGyroBtn);
     let baseline = null;
     let baseSum = 0;
     let baseN = 0;
@@ -1981,7 +2053,11 @@
       gyroVal = Math.max(-1, Math.min(1, (g - baseline) / 24));
     };
     window.addEventListener('deviceorientation', onOrient);
-    addCleanup(() => window.removeEventListener('deviceorientation', onOrient));
+    window.addEventListener('deviceorientationabsolute', onOrient);
+    addCleanup(() => {
+      window.removeEventListener('deviceorientation', onOrient);
+      window.removeEventListener('deviceorientationabsolute', onOrient);
+    });
 
     const setFromPointer = (e) => {
       const rect = pad.getBoundingClientRect();
@@ -1995,7 +2071,7 @@
       } catch (_) {
         // ignore
       }
-      if (orientationNeedsPermission() && orientationPerm !== 'denied') {
+      if (orientationNeedsPermission()) {
         requestOrientationPermission().then(updateGyroBtn);
       }
       setFromPointer(e);

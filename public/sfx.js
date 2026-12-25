@@ -20,6 +20,20 @@
       chance: noop,
       star: noop,
       starFlash: noop,
+      uiTap: noop,
+      pop: noop,
+      sparkle: noop,
+      coinBurst: noop,
+      landSoft: noop,
+      landBad: noop,
+      swap: noop,
+      pipe: noop,
+      trapSnap: noop,
+      diceImpact: noop,
+      turnStart: noop,
+      promptOpen: noop,
+      firework: noop,
+      whoosh: noop,
       diceRoll: noop,
       shakeStart: noop,
       shakeStop: noop,
@@ -176,6 +190,55 @@
       tone({ freq: 1319, dur: 0.11, type: 'triangle', vol: 0.18, delay: 0.08 });
       tone({ freq: 1568, dur: 0.15, type: 'sine', vol: 0.12, delay: 0.16 });
       noise({ dur: 0.16, vol: 0.05, freq: 3400, q: 1.6, delay: 0.02 });
+    },
+    uiTap() {
+      tone({ freq: 740, dur: 0.035, type: 'triangle', vol: 0.13 });
+    },
+    pop() {
+      tone({ freq: 460, to: 900, dur: 0.065, type: 'sine', vol: 0.2 });
+    },
+    sparkle() {
+      [1319, 1568, 1976, 2637].forEach((f, i) => tone({ freq: f, dur: 0.06, type: 'sine', vol: 0.11, delay: i * 0.045 }));
+    },
+    coinBurst() {
+      [988, 1319, 1568].forEach((f, i) => tone({ freq: f, dur: 0.065, type: 'square', vol: 0.12, delay: i * 0.045 }));
+    },
+    landSoft() {
+      tone({ freq: 392, dur: 0.08, type: 'triangle', vol: 0.15 });
+      noise({ dur: 0.07, vol: 0.05, freq: 520, q: 1.4 });
+    },
+    landBad() {
+      tone({ freq: 240, to: 140, dur: 0.17, type: 'sawtooth', vol: 0.15 });
+    },
+    swap() {
+      tone({ freq: 440, to: 880, dur: 0.13, type: 'triangle', vol: 0.15 });
+      tone({ freq: 880, to: 440, dur: 0.13, type: 'triangle', vol: 0.13, delay: 0.1 });
+    },
+    pipe() {
+      tone({ freq: 300, to: 980, dur: 0.19, type: 'sine', vol: 0.15 });
+      noise({ dur: 0.12, vol: 0.05, freq: 1900, q: 2 });
+    },
+    trapSnap() {
+      noise({ dur: 0.1, vol: 0.22, freq: 560, to: 190, q: 1.1 });
+      tone({ freq: 170, to: 85, dur: 0.12, type: 'square', vol: 0.16 });
+    },
+    diceImpact() {
+      noise({ dur: 0.11, vol: 0.18, freq: 280, to: 120, q: 0.9 });
+      tone({ freq: 155, to: 80, dur: 0.11, type: 'triangle', vol: 0.18 });
+    },
+    turnStart() {
+      tone({ freq: 659, dur: 0.075, type: 'triangle', vol: 0.13 });
+      tone({ freq: 880, dur: 0.1, type: 'triangle', vol: 0.13, delay: 0.07 });
+    },
+    promptOpen() {
+      tone({ freq: 600, to: 920, dur: 0.1, type: 'sine', vol: 0.13 });
+    },
+    firework() {
+      noise({ dur: 0.34, vol: 0.16, freq: 1200, to: 260, q: 1.5 });
+      tone({ freq: 540, to: 180, dur: 0.24, type: 'triangle', vol: 0.12, delay: 0.03 });
+    },
+    whoosh() {
+      noise({ dur: 0.18, vol: 0.12, freq: 420, to: 1500, q: 1.8 });
     },
     diceRoll(ms) {
       const sec = Math.max(0.4, (ms || 2400) / 1000);
