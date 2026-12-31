@@ -632,64 +632,105 @@
       waiting(ctx, W, H);
       return;
     }
-    const Z = Math.min(W, H) * 0.32;
+    const st = api.getState();
+    const players = (st && st.players) || [];
+    const arenaR = c.arenaR || 0.9;
     const cx = W / 2;
-    const cy = H / 2;
-    const ringCx = cx - lane.x * Z;
-    const ringCy = cy - lane.y * Z;
-    ctx.fillStyle = 'rgba(10,16,40,0.72)';
+    const cy = H / 2 + 2;
+    const Rpx = Math.min(H * 0.43, W * 0.37);
+    const Z = Rpx / arenaR;
+    ctx.fillStyle = 'rgba(10,16,40,0.78)';
     ctx.beginPath();
-    ctx.arc(ringCx, ringCy, (c.arenaR || 0.9) * Z, 0, Math.PI * 2);
+    ctx.arc(cx, cy, Rpx, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(192,132,252,0.5)';
-    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(192,132,252,0.55)';
+    ctx.lineWidth = 3.5;
     ctx.stroke();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, W, H);
-    ctx.clip();
-    const posOf = (l) => ({ x: l.x + (l.vx || 0) * 0.05 + (ringCx - cx) / Z, y: l.y + (l.vy || 0) * 0.05 + (ringCy - cy) / Z });
-    for (const id of Object.keys(lanes)) {
-      if (id === meId) continue;
-      const o = lanes[id];
-      const p = posOf(o);
-      const x = cx + p.x * Z;
-      const y = cy + p.y * Z;
-      bean(ctx, x, y, 13, colorOf(api, id), { mask: true, look: 0, noLegs: true, outline: o.grabbedBy ? '#ff5b6e' : undefined, phase: now / 130 });
-      const pl = playerOf(api, id);
-      if (pl) pill(ctx, pl.name, x, y + 25, { align: 'center', font: `800 10px ${FONT}`, h: 17, bg: 'rgba(5,8,22,0.6)' });
-    }
-    if (lane.grabbedBy === meId || lane.grabId) {
-      const targetId = lane.grabId && lane.grabbedBy === meId ? null : lane.grabbedBy;
-      if (targetId && lanes[targetId]) {
-        const p = posOf(lanes[targetId]);
-        ctx.strokeStyle = '#ff5b6e';
-        ctx.lineWidth = 4;
-        ctx.setLineDash([7, 6]);
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + p.x * Z, cy + p.y * Z);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-    }
-    const ownP = posOf(lane);
-    const ox = cx + ownP.x * Z;
-    const oy = cy + ownP.y * Z;
-    const sackR = 8 + Math.min(12, (lane.coins || 0) * 0.7);
-    ctx.fillStyle = '#b9854d';
-    ctx.beginPath();
-    ctx.arc(ox + 21, oy + 6, sackR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#f5d08e';
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
     ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 8]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, Rpx * 0.55, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = '#ffe27a';
-    ctx.font = `900 11px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('$', ox + 21, oy + 7);
-    bean(ctx, ox, oy, 18, colorOf(api, meId), { mask: true, look: 0, outline: lane.grabbedBy ? '#ff5b6e' : 'rgba(255,255,255,0.95)', phase: now / 120, noLegs: true });
+    ctx.setLineDash([]);
+    const posOf = (l) => {
+      let x = l.x + (l.vx || 0) * 0.05;
+      let y = l.y + (l.vy || 0) * 0.05;
+      const m = Math.hypot(x, y);
+      const lim = arenaR * 0.94;
+      if (m > lim) {
+        x = (x / m) * lim;
+        y = (y / m) * lim;
+      }
+      return { x, y };
+    };
+    for (const id of Object.keys(lanes)) {
+      const l = lanes[id];
+      const t = l && l.grabId ? lanes[l.grabId] : null;
+      if (!l || !t) continue;
+      const a = posOf(l);
+      const b = posOf(t);
+      ctx.strokeStyle = 'rgba(255,91,110,0.9)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(cx + a.x * Z, cy + a.y * Z);
+      ctx.lineTo(cx + b.x * Z, cy + b.y * Z);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    for (const p of players) {
+      const l = lanes[p.id];
+      if (!l) continue;
+      const pos = posOf(l);
+      const x = cx + pos.x * Z;
+      const y = cy + pos.y * Z;
+      const mine = p.id === meId;
+      const r = mine ? Math.min(16, Math.max(12, Rpx * 0.14)) : Math.min(13, Math.max(9, Rpx * 0.105));
+      if (l.flash) {
+        ctx.fillStyle = 'rgba(255,215,94,0.28)';
+        ctx.beginPath();
+        ctx.arc(x, y, r + 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (mine) {
+        ctx.strokeStyle = 'rgba(255,215,94,0.95)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 5.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (l.grabbedBy) {
+        ctx.strokeStyle = '#ff5b6e';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const sackR = 5 + Math.min(8, (l.coins || 0) * 0.45);
+      ctx.fillStyle = '#b9854d';
+      ctx.beginPath();
+      ctx.arc(x + r + sackR * 0.6, y + r * 0.25, sackR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#f5d08e';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      bean(ctx, x, y, r, colorOf(api, p.id), {
+        mask: true,
+        look: 0,
+        noLegs: true,
+        phase: now / 130 + p.id.length,
+        outline: mine ? '#ffd75e' : l.grabbedBy ? '#ff5b6e' : 'rgba(255,255,255,0.85)',
+      });
+      const ny = y < cy ? y + r + 11 : y - r - 12;
+      pill(ctx, mine ? `${p.name} · TE` : p.name, x, ny, {
+        align: 'center',
+        font: `800 ${mine ? 10 : 9}px ${FONT}`,
+        h: mine ? 18 : 16,
+        bg: mine ? 'rgba(255,215,94,0.92)' : 'rgba(5,8,22,0.62)',
+        fg: mine ? '#1b1233' : '#f4f6ff',
+      });
+    }
     pill(ctx, `Érme: ${lane.coins || 0}`, 16, 24, { fg: '#ffd75e', bg: 'rgba(255,255,255,0.08)', h: 21, font: `800 11px ${FONT}` });
     if (lane.grabbedBy) {
       const need = c.escapeNeed || 3;
@@ -700,7 +741,6 @@
         ctx.fill();
       }
     }
-    ctx.restore();
   };
 
   drawers.tug = function (ctx, W, H, mg, meId, api) {
@@ -794,6 +834,7 @@
         if (own) {
           const p = playerOf(api, id);
           if (p) pill(ctx, p.name, x, ropeY - r * 2.25 - (i % 2 ? 16 : 0), { align: 'center', font: `800 10px ${FONT}`, h: 17, bg: id === meId ? 'rgba(255,215,94,0.85)' : 'rgba(5,8,22,0.62)', fg: id === meId ? '#1b1233' : '#f4f6ff' });
+          if (id === meId) pill(ctx, 'TE', x, ropeY + 15, { align: 'center', font: `900 9px ${FONT}`, h: 15, padX: 5, bg: 'rgba(255,215,94,0.95)', fg: '#1b1233' });
         }
       });
     };
@@ -812,69 +853,117 @@
 
   drawers.bulb = function (ctx, W, H, mg, meId, api) {
     const snap = api.getSnap();
-    const lane = snap && snap.lanes ? snap.lanes[meId] : null;
+    const lanes = snap && snap.lanes;
+    const lane = lanes ? lanes[meId] : null;
     const now = performance.now();
-    if (!lane) {
+    if (!lane || !lanes) {
       waiting(ctx, W, H);
       return;
     }
-    const color = colorOf(api, meId);
-    const trackL = 34;
-    const trackR = W - 34;
-    const trackY = H * 0.62;
-    const px = trackL + clamp(lane.pos || 0, 0, 100) / 100 * (trackR - trackL);
+    const st = api.getState();
+    const players = ((st && st.players) || []).filter((p) => lanes[p.id]);
     ctx.fillStyle = 'rgba(8,13,32,0.78)';
     rr(ctx, 10, 10, W - 20, H - 20, 18);
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,215,94,0.22)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 3;
-    ctx.setLineDash([3, 8]);
-    ctx.beginPath();
-    ctx.moveTo(trackL, trackY);
-    ctx.lineTo(trackR, trackY);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.strokeStyle = '#ffd75e';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(trackL, trackY);
-    ctx.lineTo(px, trackY);
-    ctx.stroke();
-    const gl = ctx.createRadialGradient(trackR, trackY - 12, 1, trackR, trackY - 12, 26);
-    gl.addColorStop(0, 'rgba(255,231,122,0.8)');
-    gl.addColorStop(1, 'rgba(255,231,122,0)');
-    ctx.fillStyle = gl;
-    ctx.beginPath();
-    ctx.arc(trackR, trackY - 12, 26, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffd75e';
-    ctx.beginPath();
-    ctx.arc(trackR, trackY - 18, 8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#64748b';
-    ctx.fillRect(trackR - 4, trackY - 12, 8, 7);
-    drawBoo(ctx, px + 34, trackY - 44, 14, now);
-    const bx = px + 17;
-    const by = trackY - 26;
-    const bg = ctx.createRadialGradient(bx, by, 1, bx, by, 22);
-    bg.addColorStop(0, 'rgba(255,243,196,0.95)');
-    bg.addColorStop(0.45, 'rgba(255,215,94,0.5)');
-    bg.addColorStop(1, 'rgba(255,215,94,0)');
-    ctx.fillStyle = bg;
-    ctx.beginPath();
-    ctx.arc(bx, by, 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffd75e';
-    ctx.beginPath();
-    ctx.arc(bx, by, 6.5, 0, Math.PI * 2);
-    ctx.fill();
-    bean(ctx, px, trackY - 22, 17, color, { phase: now / 90, look: 1, happy: lane.finished, dizzy: lane.stunned, panic: !lane.finished && !lane.stunned, crown: lane.finished, outline: lane.stunned ? '#b08cff' : 'rgba(255,255,255,0.9)' });
-    pill(ctx, `${Math.round(lane.pos || 0)}% · ${lane.punches || 0} ütés`, 18, 25, { font: `800 11px ${FONT}`, h: 22, bg: 'rgba(255,255,255,0.08)' });
-    if (lane.finished) pill(ctx, 'CÉL!', W - 18, 25, { align: 'right', bg: 'rgba(125,255,160,0.9)', fg: '#052e1b', h: 22, font: `900 12px ${FONT}` });
-    else if (lane.stunned) pill(ctx, 'Kábult!', W - 18, 25, { align: 'right', bg: 'rgba(167,139,250,0.85)', fg: '#1b1233', h: 22, font: `900 12px ${FONT}` });
+    const trackL = 86;
+    const trackR = W - 28;
+    const top = 44;
+    const bottom = H - 16;
+    const n = Math.max(1, players.length);
+    const laneH = (bottom - top) / n;
+    players.forEach((p, i) => {
+      const l = lanes[p.id];
+      if (!l) return;
+      const mine = p.id === meId;
+      const y = top + (i + 0.5) * laneH;
+      const col = colorOf(api, p.id);
+      const r = Math.max(5.5, Math.min(mine ? 13 : 11, laneH * 0.31));
+      const px = trackL + (clamp(l.pos || 0, 0, 100) / 100) * (trackR - trackL);
+      if (mine) {
+        ctx.fillStyle = 'rgba(255,215,94,0.1)';
+        rr(ctx, 14, y - laneH / 2 + 2, W - 28, laneH - 4, 10);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,215,94,0.4)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      ctx.strokeStyle = 'rgba(255,255,255,0.13)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([3, 7]);
+      ctx.beginPath();
+      ctx.moveTo(trackL, y + 5);
+      ctx.lineTo(trackR, y + 5);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(trackL, y + 5);
+      ctx.lineTo(px, y + 5);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      const gl = ctx.createRadialGradient(trackR, y - 2, 1, trackR, y - 2, 11);
+      gl.addColorStop(0, 'rgba(255,231,122,0.75)');
+      gl.addColorStop(1, 'rgba(255,231,122,0)');
+      ctx.fillStyle = gl;
+      ctx.beginPath();
+      ctx.arc(trackR, y - 2, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd75e';
+      ctx.beginPath();
+      ctx.arc(trackR, y - 2, 3, 0, Math.PI * 2);
+      ctx.fill();
+      if (l.stunned) drawBoo(ctx, px + 22, y - r - 16, Math.min(11, r), now);
+      const bx = px + r * 0.95;
+      const by = y - r * 0.45;
+      const bg = ctx.createRadialGradient(bx, by, 1, bx, by, r * 1.3);
+      bg.addColorStop(0, 'rgba(255,243,196,0.95)');
+      bg.addColorStop(0.45, 'rgba(255,215,94,0.45)');
+      bg.addColorStop(1, 'rgba(255,215,94,0)');
+      ctx.fillStyle = bg;
+      ctx.beginPath();
+      ctx.arc(bx, by, r * 1.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffd75e';
+      ctx.beginPath();
+      ctx.arc(bx, by, Math.max(2.5, r * 0.34), 0, Math.PI * 2);
+      ctx.fill();
+      bean(ctx, px, y - 2, r, col, {
+        phase: now / 90 + i,
+        look: 1,
+        happy: l.finished,
+        dizzy: l.stunned,
+        panic: !l.finished && !l.stunned,
+        crown: l.finished,
+        outline: mine ? '#ffd75e' : l.stunned ? '#b08cff' : 'rgba(255,255,255,0.88)',
+      });
+      if (laneH >= 24) {
+        const nm = p.name.length > 8 ? `${p.name.slice(0, 7)}…` : p.name;
+        pill(ctx, mine ? `${nm} · TE` : nm, 16, y - 1, {
+          align: 'left',
+          font: `800 ${mine ? 10 : 9}px ${FONT}`,
+          h: mine ? 18 : 16,
+          padX: 6,
+          bg: mine ? 'rgba(255,215,94,0.92)' : 'rgba(5,8,22,0.62)',
+          fg: mine ? '#1b1233' : '#f4f6ff',
+        });
+      } else if (mine) {
+        pill(ctx, 'TE', 16, y - 1, { align: 'left', font: `900 9px ${FONT}`, h: 15, padX: 5, bg: 'rgba(255,215,94,0.92)', fg: '#1b1233' });
+      }
+      if (l.finished) {
+        ctx.fillStyle = '#ffd75e';
+        ctx.font = `900 ${Math.max(9, Math.round(r * 0.9))}px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('★', Math.min(W - 14, px + r + 8), y - r - 5);
+      }
+    });
+    pill(ctx, `${Math.round(lane.pos || 0)}% · ${lane.punches || 0} ütés`, W - 16, 23, { align: 'right', font: `800 11px ${FONT}`, h: 21, bg: 'rgba(255,255,255,0.08)' });
+    if (lane.stunned) pill(ctx, 'Kábult!', 16, 23, { bg: 'rgba(167,139,250,0.85)', fg: '#1b1233', h: 21, font: `900 11px ${FONT}` });
   };
 
   drawers.rocket = function (ctx, W, H, mg, meId, api) {
@@ -1107,11 +1196,13 @@
   drawers.potato = function (ctx, W, H, mg, meId, api) {
     const d = api.getPotato();
     const now = performance.now();
-    const color = colorOf(api, meId);
+    const st = api.getState();
+    const players = (st && st.players) || [];
     const holderId = d && d.holderId;
     const mine = holderId === meId;
     const maxLives = mg.startLives || 5;
-    const myLives = d && d.lives && d.lives[meId] !== undefined ? d.lives[meId] : maxLives;
+    const lives = (d && d.lives) || {};
+    const myLives = lives[meId] !== undefined ? lives[meId] : maxLives;
     const holder = holderId ? playerOf(api, holderId) : null;
     ctx.fillStyle = 'rgba(8,13,32,0.78)';
     rr(ctx, 10, 10, W - 20, H - 20, 18);
@@ -1119,60 +1210,96 @@
     ctx.strokeStyle = 'rgba(255,145,60,0.25)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    const fx = W * 0.5;
-    const fy = H - 38;
-    const fgl = ctx.createRadialGradient(fx, fy - 8, 4, fx, fy - 8, 80);
+    const cx = W / 2;
+    const cy = H * 0.54;
+    const rx = Math.min(W * 0.34, 138);
+    const ry = Math.min(H * 0.27, 58);
+    const fx = cx;
+    const fy = cy + 16;
+    const fgl = ctx.createRadialGradient(fx, fy - 8, 4, fx, fy - 8, 56);
     fgl.addColorStop(0, 'rgba(255,170,70,0.5)');
     fgl.addColorStop(1, 'rgba(255,170,70,0)');
     ctx.fillStyle = fgl;
     ctx.beginPath();
-    ctx.arc(fx, fy - 8, 80, 0, Math.PI * 2);
+    ctx.arc(fx, fy - 8, 56, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#7a4a26';
     ctx.save();
-    ctx.translate(fx, fy);
+    ctx.translate(fx, fy + 8);
     ctx.rotate(-0.35);
-    rr(ctx, -32, -5, 64, 10, 5);
+    rr(ctx, -24, -4, 48, 8, 4);
     ctx.fill();
     ctx.rotate(0.7);
-    rr(ctx, -32, -5, 64, 10, 5);
+    rr(ctx, -24, -4, 48, 8, 4);
     ctx.fill();
     ctx.restore();
     for (let i = 0; i < 3; i++) {
       const fl = 0.75 + Math.sin(now / 90 + i) * 0.25;
-      const gx = fx + (i - 1) * 12;
+      const gx = fx + (i - 1) * 8;
       ctx.fillStyle = i === 1 ? '#ffd75e' : '#ff8a3d';
       ctx.beginPath();
-      ctx.moveTo(gx - 9, fy - 2);
-      ctx.quadraticCurveTo(gx - 11, fy - 26 * fl, gx, fy - 38 * fl);
-      ctx.quadraticCurveTo(gx + 11, fy - 26 * fl, gx + 9, fy - 2);
+      ctx.moveTo(gx - 6, fy + 4);
+      ctx.quadraticCurveTo(gx - 8, fy - 13 * fl, gx, fy - 24 * fl);
+      ctx.quadraticCurveTo(gx + 8, fy - 13 * fl, gx + 6, fy + 4);
       ctx.closePath();
       ctx.fill();
     }
-    const px = mine ? fx - 74 : fx - 86;
-    const py = H - 62;
-    if (mine) {
-      bean(ctx, px, py, 26, color, { panic: true, look: 1, outline: '#ff5b6e', phase: now / 120 });
-      drawBomb(ctx, px + 38, py - 8, 17, now);
-      pill(ctx, 'Nálad a bomba!', px, 28, { bg: 'rgba(255,91,110,0.9)', fg: '#fff', h: 24, font: `900 12px ${FONT}` });
-    } else {
-      bean(ctx, px, py, 25, color, { look: 1, phase: now / 220, outline: 'rgba(255,255,255,0.9)' });
-      drawBomb(ctx, fx + 82, fy - 38 + Math.sin(now / 180) * 4, 18, now);
-      if (holder) {
-        ctx.fillStyle = colorOf(api, holder.id);
+    const n = Math.max(1, players.length);
+    const big = n > 8 ? 11 : 15;
+    players.forEach((p, i) => {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / n;
+      const x = cx + Math.cos(a) * rx;
+      const y = cy + Math.sin(a) * ry;
+      const isMe = p.id === meId;
+      const isHolder = p.id === holderId;
+      const r = isMe ? big + 2 : big;
+      if (isMe) {
+        ctx.fillStyle = 'rgba(255,215,94,0.16)';
         ctx.beginPath();
-        ctx.arc(fx + 82, fy - 4, 14, 0, Math.PI * 2);
+        ctx.arc(x, y, r + 10, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(255,215,94,0.95)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 5.5, 0, Math.PI * 2);
         ctx.stroke();
-        pill(ctx, `${holder.name} tartja`, fx + 82, 28, { align: 'center', bg: 'rgba(5,8,22,0.75)', h: 23, font: `800 11px ${FONT}` });
       }
-    }
-    for (let i = 0; i < maxLives; i++) heart(ctx, 22 + i * 17, 26, 6, i < myLives ? '#ff5b6e' : 'rgba(255,255,255,0.18)');
-    if (d && d.explosion) {
-      pill(ctx, 'BUMM!', fx, py - 36, { align: 'center', bg: 'rgba(255,91,110,0.92)', fg: '#fff', h: 28, font: `900 15px ${FONT}` });
-    }
+      if (isHolder) {
+        ctx.strokeStyle = 'rgba(255,91,110,0.9)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(x, y, r + 4.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      bean(ctx, x, y, r, colorOf(api, p.id), {
+        panic: isHolder,
+        look: 0,
+        phase: now / (isHolder ? 90 : 200) + i,
+        happy: !isHolder && !mine && !!holder,
+        outline: isMe ? '#ffd75e' : isHolder ? '#ff5b6e' : 'rgba(255,255,255,0.85)',
+      });
+      if (isHolder) {
+        const bx = x + (cx - x) * 0.34;
+        const by = y + (cy - y) * 0.34 + 3;
+        drawBomb(ctx, bx, by, n > 8 ? 10 : 13, now);
+      }
+      const nm = p.name.length > 8 ? `${p.name.slice(0, 7)}…` : p.name;
+      const putAbove = Math.sin(a) <= 0.35;
+      const ny = putAbove ? y - r - 12 : y + r + 12;
+      const jitter = Math.cos(a) * (isMe ? 0 : 0);
+      pill(ctx, isMe ? `${nm} · TE` : nm, x + jitter, ny, {
+        align: 'center',
+        font: `800 ${isMe ? 10 : 9}px ${FONT}`,
+        h: isMe ? 18 : 16,
+        padX: 5,
+        bg: isMe ? 'rgba(255,215,94,0.92)' : isHolder ? 'rgba(255,91,110,0.8)' : 'rgba(5,8,22,0.62)',
+        fg: isMe ? '#1b1233' : '#f4f6ff',
+      });
+    });
+    for (let i = 0; i < maxLives; i++) heart(ctx, 22 + i * 17, 25, 6, i < myLives ? '#ff5b6e' : 'rgba(255,255,255,0.18)');
+    if (mine) pill(ctx, 'Nálad a bomba!', W - 16, 25, { align: 'right', bg: 'rgba(255,91,110,0.9)', fg: '#fff', h: 22, font: `900 11px ${FONT}` });
+    else if (holder) pill(ctx, `${holder.name} tartja`, W - 16, 25, { align: 'right', bg: 'rgba(5,8,22,0.75)', h: 21, font: `800 11px ${FONT}` });
+    if (d && d.explosion) pill(ctx, 'BUMM!', fx, cy - 56, { align: 'center', bg: 'rgba(255,91,110,0.92)', fg: '#fff', h: 26, font: `900 14px ${FONT}` });
   };
 
   function mount(canvas, mg, meId, api) {
