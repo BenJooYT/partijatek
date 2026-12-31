@@ -546,6 +546,7 @@ const PUBLIC_FILES = {
   '/board-scene.css': ['board-scene.css', 'text/css; charset=utf-8'],
   '/mg-scenes.js': ['mg-scenes.js', 'application/javascript; charset=utf-8'],
   '/mg-scenes.css': ['mg-scenes.css', 'text/css; charset=utf-8'],
+  '/phone-arena.js': ['phone-arena.js', 'application/javascript; charset=utf-8'],
   '/player.css': ['player.css', 'text/css; charset=utf-8'],
   '/player.js': ['player.js', 'application/javascript; charset=utf-8'],
   '/fullscreen.js': ['fullscreen.js', 'application/javascript; charset=utf-8'],

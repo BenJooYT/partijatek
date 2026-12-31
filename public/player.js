@@ -75,79 +75,90 @@
     return [x / len, y / len];
   }
 
-  function ensureDiePhysics(sim) {
-    if (sim.phys) return sim.phys;
-    const vw = window.innerWidth || 390;
-    const vh = window.innerHeight || 800;
-    const dir = normThrowDir(sim.dirX, sim.dirY);
-    sim.dirX = dir[0];
-    sim.dirY = dir[1];
-    sim.phys = {
+  function startPhoneRollOverlay(sim) {
+    if (!window.D10 || !sim) return;
+    const old = document.getElementById('dice-roll-overlay');
+    if (old) old.remove();
+    const ov = document.createElement('div');
+    ov.id = 'dice-roll-overlay';
+    ov.className = 'pdice-overlay';
+    ov.innerHTML = `<div class="pdice-overlay-inner">
+      <div class="pdice-overlay-die"><canvas class="d10-canvas pdice-overlay-canvas"></canvas></div>
+      <div class="pdice-overlay-result" id="pdice-overlay-result"></div>
+    </div>`;
+    document.body.appendChild(ov);
+    const dieEl = ov.querySelector('.pdice-overlay-die');
+    const canvas = ov.querySelector('canvas');
+    const resultEl = ov.querySelector('.pdice-overlay-result');
+    const renderer = window.D10.create(canvas);
+    const duration = Math.max(400, sim.duration || DICE_ANIM_MS);
+    const size = () => Math.min(230, Math.max(150, (window.innerWidth || 390) * 0.46));
+    const maxX = () => Math.max(18, (window.innerWidth || 390) / 2 - size() / 2 - 10);
+    const maxY = () => Math.max(34, (window.innerHeight || 800) / 2 - size() / 2 - 86);
+    const phys = {
       x: 0,
       y: 0,
-      z: 28,
-      vx: dir[0] * 300,
-      vy: dir[1] * 240,
-      vz: 330,
-      bx: Math.min(118, vw * 0.3),
-      by: Math.min(128, vh * 0.16),
-      lastElapsed: 0,
+      z: 36,
+      vx: (Math.random() < 0.5 ? -1 : 1) * (95 + Math.random() * 75),
+      vy: -190 - Math.random() * 60,
+      vz: 320,
+      last: 0,
       rollSoundAt: 0,
-      away: false,
-      awayVX: dir[0] * (360 + Math.random() * 140),
-      awayVY: dir[1] * (360 + Math.random() * 140) - 160,
     };
-    return sim.phys;
-  }
-
-  function applyDieRollout(canvas, sim, elapsed) {
-    if (!canvas || !sim) return;
-    const d = Math.max(400, sim.duration || DICE_ANIM_MS);
-    const e = Math.min(d, Math.max(0, elapsed));
-    const phys = ensureDiePhysics(sim);
-    const dt = Math.min(0.05, Math.max(0, (e - phys.lastElapsed) / 1000));
-    phys.lastElapsed = e;
-    const awayAt = d - 560;
-    if (!phys.away && e >= awayAt) phys.away = true;
-    if (dt > 0) {
-      if (phys.away) {
-        phys.x += phys.awayVX * dt;
-        phys.y += phys.awayVY * dt;
-        phys.awayVY += 760 * dt;
-        phys.z = 0;
-      } else {
-        phys.vy += 860 * dt;
-        phys.x += phys.vx * dt;
-        phys.y += phys.vy * dt;
-        if (phys.x < -phys.bx) { phys.x = -phys.bx; phys.vx = Math.abs(phys.vx) * 0.72; }
-        if (phys.x > phys.bx) { phys.x = phys.bx; phys.vx = -Math.abs(phys.vx) * 0.72; }
-        if (phys.y < -phys.by) { phys.y = -phys.by; phys.vy = Math.abs(phys.vy) * 0.72; }
-        if (phys.y > phys.by) { phys.y = phys.by; phys.vy = -Math.abs(phys.vy) * 0.72; }
-        phys.vz -= 1700 * dt;
-        phys.z += phys.vz * dt;
-        if (phys.z <= 0) {
-          const impact = Math.abs(phys.vz);
-          phys.z = 0;
-          if (impact > 130) {
-            phys.vz = impact * 0.5;
-            phoneSfx('diceBounce', Math.min(1, 0.62 + impact / 1400));
-            phoneVibrate(Math.max(12, Math.min(40, Math.round(impact / 14))));
-          } else {
-            phys.vz = 0;
+    const started = performance.now();
+    function tickOverlay() {
+      const el = performance.now() - started;
+      if (!document.body.contains(ov)) return;
+      if (el < duration) {
+        const dt = Math.min(0.05, Math.max(0, (el - phys.last) / 1000));
+        phys.last = el;
+        if (dt > 0) {
+          phys.vy += 880 * dt;
+          phys.x += phys.vx * dt;
+          phys.y += phys.vy * dt;
+          if (phys.x < -maxX()) { phys.x = -maxX(); phys.vx = Math.abs(phys.vx) * 0.68; }
+          if (phys.x > maxX()) { phys.x = maxX(); phys.vx = -Math.abs(phys.vx) * 0.68; }
+          if (phys.y < -maxY()) { phys.y = -maxY(); phys.vy = Math.abs(phys.vy) * 0.68; }
+          if (phys.y > maxY()) { phys.y = maxY(); phys.vy = -Math.abs(phys.vy) * 0.68; }
+          phys.vz -= 1680 * dt;
+          phys.z += phys.vz * dt;
+          if (phys.z <= 0) {
+            const impact = Math.abs(phys.vz);
+            phys.z = 0;
+            if (impact > 130) {
+              phys.vz = impact * 0.5;
+              phoneSfx('diceBounce', Math.min(1, 0.62 + impact / 1400));
+              phoneVibrate(Math.max(12, Math.min(40, Math.round(impact / 14))));
+            } else {
+              phys.vz = 0;
+            }
+          }
+          if (phys.z <= 0.5 && performance.now() >= phys.rollSoundAt) {
+            phys.rollSoundAt = performance.now() + 82 + Math.random() * 42;
+            phoneSfx('diceRollTick', 1);
           }
         }
-        if (phys.z <= 0.5 && performance.now() >= phys.rollSoundAt) {
-          phys.rollSoundAt = performance.now() + 82 + Math.random() * 42;
-          phoneSfx('diceRollTick', 1);
-        }
+        renderer.draw(sim.sim.qAt(el));
+        const u = el / duration;
+        const settle = Math.max(0, (u - 0.86) / 0.14);
+        const ease = 1 - Math.pow(1 - settle, 3);
+        const x = phys.x * (1 - ease);
+        const y = (phys.y - phys.z) * (1 - ease);
+        const scale = (1 + phys.z / 900) * (1 - ease) + ease;
+        dieEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+        requestAnimationFrame(tickOverlay);
+        return;
       }
+      renderer.draw(sim.sim.endQ, { value: sim.value });
+      dieEl.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      resultEl.innerHTML = `Dobott: <b>${sim.value}</b>`;
+      resultEl.classList.add('show');
+      setTimeout(() => ov.classList.add('hide'), 1050);
+      setTimeout(() => {
+        if (ov.parentNode) ov.parentNode.removeChild(ov);
+      }, 1500);
     }
-    const awayU = phys.away ? Math.min(1, Math.max(0, (e - awayAt) / 560)) : 0;
-    const fade = Math.max(0, 1 - Math.max(0, (awayU - 0.55) / 0.45));
-    const scale = (1 - awayU * 0.32) * (1 + phys.z / 900);
-    canvas.style.willChange = 'transform, opacity';
-    canvas.style.transform = `translate3d(${phys.x.toFixed(1)}px, ${(phys.y - phys.z).toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
-    canvas.style.opacity = fade.toFixed(3);
+    requestAnimationFrame(tickOverlay);
   }
 
   function stopTurnShakeStream() {
@@ -240,51 +251,14 @@
     }
     socket.emit('player:roll', { value });
     startPhoneRollStream(phoneRollSim);
+    startPhoneRollOverlay(phoneRollSim);
   }
 
   function bindPhoneResultDie(lm) {
     const canvas = document.querySelector('#game-main .phone-roll-canvas');
-    if (!canvas || !window.D10) return;
+    if (!canvas || !window.D10 || !lm) return;
     const renderer = window.D10.create(canvas);
-    const now = performance.now();
-    let sim = null;
-    if (phoneRollSim && phoneRollSim.local && lm.playerId === meId && phoneRollSim.value === lm.dice) {
-      phoneRollSim.key = lm.seq;
-      sim = phoneRollSim;
-    } else if (phoneRollSim && phoneRollSim.key === lm.seq) {
-      sim = phoneRollSim;
-    } else {
-      const fallback = window.D10.makeRoll(window.D10.randomQuat(), lm.dice, DICE_ANIM_MS);
-      const dir = normThrowDir((Math.random() - 0.5) * 1.5, -0.8 - Math.random() * 0.5);
-      sim = {
-        local: false,
-        key: lm.seq,
-        value: lm.dice,
-        startAt: now,
-        duration: DICE_ANIM_MS,
-        sim: fallback,
-        dirX: dir[0],
-        dirY: dir[1],
-        finished: false,
-      };
-      phoneRollSim = sim;
-    }
-    const drawAt = (elapsed) => {
-      const e = Math.max(0, elapsed);
-      if (e >= sim.duration) {
-        sim.finished = true;
-        renderer.draw(sim.sim.endQ, { value: sim.value });
-        canvas.style.opacity = '0';
-        canvas.style.transform = 'translate3d(0, 0, 0) scale(0.6)';
-        return;
-      }
-      renderer.draw(sim.sim.qAt(e));
-      applyDieRollout(canvas, sim, e);
-    };
-    drawAt(now - sim.startAt);
-    tickFn = () => {
-      drawAt(performance.now() - sim.startAt);
-    };
+    renderer.draw(window.D10.targetQuat(lm.dice), { value: lm.dice });
   }
 
   const PAGE_VERSION = (document.querySelector('meta[name="pm-version"]') || {}).content || '';
@@ -855,6 +829,7 @@
   let lastTug = null;
   let lastRace = null;
   let lastHeist = null;
+  let lastProgress = null;
   let bulbUi = null;
   let duelLocalPick = null;
   const DUEL_LABELS = { rock: 'Kő', paper: 'Papír', scissors: 'Olló' };
@@ -864,6 +839,8 @@
   }
 
   function resetPlayUI() {
+    const rollOverlay = document.getElementById('dice-roll-overlay');
+    if (rollOverlay) rollOverlay.remove();
     stopTurnShakeStream();
     turnDice = null;
     shake.active = false;
@@ -901,6 +878,9 @@
     lastTug = null;
     lastRace = null;
     lastHeist = null;
+    lastProgress = null;
+    const gmReset = $('game-main');
+    if (gmReset) gmReset.classList.remove('has-arena');
     bulbUi = null;
     playKey = null;
     const gm = $('game-main');
@@ -1145,7 +1125,7 @@
       let info = 'Választás…';
       if (reveal) {
         const w = reveal.winner === 'player' ? (p1 ? p1.name : '?') : reveal.winner === 'opponent' ? (p2 ? p2.name : '?') : null;
-        info = `${DUEL_LABELS[reveal.choices[pr.playerId]] || '-'} vs ${DUEL_LABELS[reveal.choices[pr.opponentId]] || '-'}${w ? ` · ${w}` : ''}`;
+        info = `${DUEL_LABELS[reveal.choices[pr.playerId]] || '-'} vs ${DUEL_LABELS[reveal.choices[pr.opponentId]] || '-'} · ${w ? `${w} nyert` : 'Döntetlen'}`;
       }
       mainHtml = waitPrompt(
         `Párbaj: ${esc(p1 ? p1.name : '?')} vs ${esc(p2 ? p2.name : '?')}`,
@@ -1180,6 +1160,23 @@
         `<span class="dot" style="background:${COLORS[who?.colorIndex] || '#888'}"></span>${esc(who ? who.name : '?')} választ…`,
         `<div class="prompt-count"><b data-until="${pr.endsAt}">36</b> mp</div>`
       );
+    } else if (!pr && st.lastDuel) {
+      const ld = st.lastDuel;
+      const p1 = st.players.find((x) => x.id === ld.playerId);
+      const p2 = st.players.find((x) => x.id === ld.opponentId);
+      const winner = ld.winnerId ? st.players.find((x) => x.id === ld.winnerId) : null;
+      const loser = ld.loserId ? st.players.find((x) => x.id === ld.loserId) : null;
+      const iWon = ld.winnerId && ld.winnerId === me.id;
+      const iLost = ld.loserId && ld.loserId === me.id;
+      const delta = iWon && ld.take > 0 ? `<div class="duel-coins win">+${ld.take} érme</div>` : iLost && ld.take > 0 ? `<div class="duel-coins lose">-${ld.take} érme</div>` : '';
+      mainHtml = `
+        <div class="prompt-card duel-card duel-final ${iWon ? 'win' : iLost ? 'lose' : ''}">
+          <div class="duel-round">Párbaj vége</div>
+          <h2>${winner ? `${esc(winner.name)} nyert!` : 'Döntetlen'}</h2>
+          <div class="duel-score"><span>${esc(p1 ? p1.name : '?')} ${ld.wins[ld.playerId] || 0}</span><span>${ld.wins[ld.opponentId] || 0} ${esc(p2 ? p2.name : '?')}</span></div>
+          <div class="duel-result">${winner && loser && ld.take > 0 ? `${esc(winner.name)} elvett ${ld.take} érmét ${esc(loser.name)}-tól` : 'Nincs éremcsere.'}</div>
+          ${delta}
+        </div>`;
     } else if (isMyTurn) {
       mainHtml = `
         <div class="turn-card shake-turn">
@@ -1199,7 +1196,10 @@
       const lm = st.lastMove;
       let rollHtml = '';
       if (lm) {
-        rollHtml = `<div class="roll-result">${phoneDiceHtml()}</div>`;
+        rollHtml = `<div class="roll-result">
+          <div class="roll-result-die">${phoneDiceHtml()}</div>
+          <div class="roll-result-text">Dobott: <b>${lm.dice}</b>${lm.bonus ? ` <small>+${lm.bonus} lépés</small>` : ''}</div>
+        </div>`;
       }
       mainHtml = `
         <div class="wait-card">
@@ -1332,10 +1332,7 @@
         const t = performance.now();
         if (turnDice && turnDice.renderer) {
           if (turnDice.locked && phoneRollSim && phoneRollSim.local) {
-            const elapsed = t - phoneRollSim.startAt;
-            const e = Math.max(0, elapsed);
-            turnDice.renderer.draw(e >= phoneRollSim.duration ? phoneRollSim.sim.endQ : phoneRollSim.sim.qAt(e));
-            applyDieRollout(turnDice.renderer.canvas, phoneRollSim, e);
+            turnDice.renderer.draw(phoneRollSim.sim.endQ, { value: phoneRollSim.value });
           } else if (!turnDice.locked) {
             const dt = Math.min(0.05, Math.max(0.004, (t - turnDice.lastT) / 1000));
             turnDice.lastT = t;
@@ -1518,7 +1515,6 @@
     else if (mg.type === 'mole') buildMolePhone(mg, me);
     else if (mg.type === 'gesture') buildGesturePhone(mg, me);
     else if (mg.type === 'catch') buildCatchPhone(mg, me);
-    else if (mg.type === 'bumper') buildArenaPhone(mg, me, 'bumper');
     else if (mg.type === 'brawl') buildArenaPhone(mg, me, 'brawl');
     else if (mg.type === 'flag') buildFlagPhone(mg, me);
     else if (mg.type === 'potato') buildPotatoPhone(mg, me);
@@ -1530,6 +1526,27 @@
     else if (mg.type === 'relay') buildRelayPhone(mg, me);
     else if (mg.type === 'heist') buildHeistPhone(mg, me);
     else if (mg.type === 'tower') buildTowerPhone(mg, me);
+    if (window.PMPhoneArena && window.PMPhoneArena.supports(mg.type)) {
+      const gm = $('game-main');
+      const view = document.createElement('div');
+      view.className = 'phone-arena-view';
+      const cvs = document.createElement('canvas');
+      cvs.className = 'phone-arena-canvas';
+      view.appendChild(cvs);
+      gm.insertBefore(view, gm.firstChild);
+      gm.classList.add('has-arena');
+      const cleanup = window.PMPhoneArena.mount(cvs, mg, me, {
+        getSnap: () => tiltSnapPhone,
+        getTug: () => lastTug,
+        getRace: () => lastRace,
+        getHeist: () => lastHeist,
+        getPotato: () => lastPotato,
+        getProgress: () => lastProgress,
+        getState: () => state,
+        now: serverNow,
+      });
+      if (cleanup) addCleanup(cleanup);
+    }
   }
 
   function buildMashPhone(mg, me) {
@@ -3591,6 +3608,12 @@
   socket.on('mg:race', (d) => {
     syncClock(d.serverNow);
     lastRace = d;
+  });
+
+  socket.on('mg:progress', (d) => {
+    if (!d) return;
+    syncClock(d.serverNow);
+    lastProgress = d;
   });
 
   socket.on('mg:heist', (d) => {

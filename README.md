@@ -131,7 +131,7 @@ Ha nem akarsz helyi CA-t telepíteni (például iPhone Safarihoz), használhatsz
 
 1. A TV létrehoz egy 4 betűs szobakódot. A telefonokon írd be a kódot, válassz nevet és színt. Legfeljebb 12 játékos lehet, és a már foglalt színek zárolva vannak.
 2. A host a TV-n kiválasztja a játék végét: vagy a körök számát (5 / 8 / 10 / 15), vagy a csillagcélt (5 / 10 / 15 / 20 / 30). Csak a kiválasztott feltétel zárja le a játékot.
-3. Minden körben minden játékos dob egy **10 oldalú 3D kockával (d10, 1-10)**, és továbblép a pályán. A saját körödben a kockát **felfelé húzva (swipe)** vagy a telefont **0,5 mp-ig rázva** dobhatod, nincs külön dobás gomb. A kocka valódi 3D modellként pörög a telefonon és a TV-n is, ide-oda pattog, majd elgurul. A kocka hangja csak akkor szól, amikor a földhöz ér és gurul. A dobás a telefonon dől el: a kocka állapotát a telefon 20 Hz-en streameli a TV-nek, ami interpolálva, 60 fps-ben simán jeleníti meg. Ha az eszköz nem támogatja a mozgásérzékelőt, vagy az engedélyt elutasítottad, a swipe mindig működik. A 107 mezős pályán három elágazás van, mindegyiknél választhatsz egy rövid belső út és egy hosszabb, saját témájú kalandút között (+21-23 extra lépés). Ha a bábú elágazáshoz ér, a játékos a telefonján választ irányt (18 mp; időtúllépésnél a rövid út érvényesül). A bábú előbb a megfelelő mezőre lép, aztán jelenik meg a választás. A TV kamerája simán mozog, követi az aktuális játékost, és alapból kicsit távolabbról mutatja a pályát.
+3. Minden körben minden játékos dob egy **10 oldalú 3D kockával (d10, 1-10)**, és továbblép a pályán. A saját körödben a kockát **felfelé húzva (swipe)** vagy a telefont **0,5 mp-ig rázva** dobhatod, nincs külön dobás gomb. A kocka valódi 3D modellként pörög a telefonon és a TV-n is. A telefonon a képernyőn belül pattog, majd megáll, és nagybetűkkel kiírja a dobott értéket. A TV-n a kocka elgurul, majd a középső kocka és a „Dobott: N” felirat mutatja az eredményt. A kocka hangja csak akkor szól, amikor a földhöz ér és gurul. A dobás a telefonon dől el: a kocka állapotát a telefon 20 Hz-en streameli a TV-nek, ami interpolálva, 60 fps-ben simán jeleníti meg. Ha az eszköz nem támogatja a mozgásérzékelőt, vagy az engedélyt elutasítottad, a swipe mindig működik. A 107 mezős pályán három elágazás van, mindegyiknél választhatsz egy rövid belső út és egy hosszabb, saját témájú kalandút között (+21-23 extra lépés). Ha a bábú elágazáshoz ér, a játékos a telefonján választ irányt (18 mp; időtúllépésnél a rövid út érvényesül). A bábú előbb a megfelelő mezőre lép, aztán jelenik meg a választás. A TV kamerája simán mozog, követi az aktuális játékost, és alapból kicsit távolabbról mutatja a pályát.
    - **Kék mező:** +3 érme
    - **Piros mező:** −2 érme
    - **? Szerencsekártya:** véletlen hatás (érmék, csillag, csere, adóbeszedés…)
@@ -177,6 +177,8 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 
 ## Minijátékok
 
+A telefonokon minden játékos lát egy saját játéktérképet: a TV-s aréna rá szabott részét (a saját sávod, karaktered, csapatod vagy szereped).
+
 | Minijáték | Leírás | Vezérlés |
 | --- | --- | --- |
 | **Gombnyomás** | Nyomkodd a gombot, amilyen gyorsan csak tudod, 25 másodpercig | érintés |
@@ -188,7 +190,6 @@ Az aktív kártya a TV fejlécében és a telefon pályaképernyőjén is látha
 | **Vakondütés** | Üsd meg a felbukkanó vakondokat 55 másodperc alatt | érintés |
 | **Ujjtorna** | Kövesd a nyilakat: húzd az ujjad a jelzett irányba, vagy koppints. 40 parancs, 90 mp-es időkeret, rossz mozdulatnál +0,5 mp | érintés (húzás) |
 | **Csillagfogó** | Döntsd a telefont, kapd el a hulló csillagokat, és kerüld a bombákat 55 mp-en át | giroszkóp (vagy használd az ujjad) |
-| **Buborékbunyó** | Lökd ki a többieket a ringből; a ring lassan szűkül, 52 mp-en át kell a porondon maradni | virtuális joystick |
 | **Pörgős bunyó** | Töltsd fel a lökést, és lökd ki a többieket a ringből. Ha már csak egy játékos maradt, a kör azonnal véget ér (48 mp) | joystick + tölthető lökés gomb |
 | **Zászlóparancs** | Figyeld a TV-t, és nyomd meg a zászló színét. 18 kör, aki hibázik vagy elkésik, életet veszít | érintés (4 színes gomb) |
 | **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban. Minden bomba véletlenszerűen 5-20 mp után robban, és az időzítő félidő után eltűnik. Az életek elfogyásával kiestél, és addig megy, amíg csak egy játékos marad (2 fő: 3 élet, 3 fő: 2 élet, 4+ fő: 1 élet) | érintés (nagy TOVÁBB gomb) |

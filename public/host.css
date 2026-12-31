@@ -985,6 +985,21 @@ body.host {
   gap: 10px;
 }
 
+.center-dice-label {
+  font-size: clamp(15px, 1.45vw, 25px);
+  font-weight: 900;
+  color: #fff3c4;
+  background: rgba(5, 8, 22, 0.72);
+  border: 1px solid rgba(255, 215, 94, 0.45);
+  padding: 4px 13px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.center-dice-label.hidden {
+  display: none;
+}
+
 .d10-canvas {
   display: block;
   width: 100%;

@@ -660,7 +660,7 @@
     if (!el) return null;
     let canvas = el.querySelector('canvas.host-d10-canvas');
     if (!canvas) {
-      el.innerHTML = `<div class="d10-scene host-d10-scene"><canvas class="d10-canvas host-d10-canvas"></canvas></div>`;
+      el.innerHTML = `<div class="d10-scene host-d10-scene"><canvas class="d10-canvas host-d10-canvas"></canvas></div><span class="center-dice-label hidden" id="center-dice-label"></span>`;
       el.dataset.html = '';
       canvas = el.querySelector('canvas.host-d10-canvas');
     }
@@ -784,6 +784,13 @@
     if (q) md.renderer.draw(q);
   }
 
+  function setCenterDiceLabel(text) {
+    const el = $('center-dice-label');
+    if (!el) return;
+    el.textContent = text || '';
+    el.classList.toggle('hidden', !text);
+  }
+
   function clearHostDie() {
     hostDie = null;
     hostDieMode = 'none';
@@ -796,6 +803,7 @@
       el.innerHTML = '';
       el.dataset.html = '';
     }
+    setCenterDiceLabel('');
   }
 
   function resetHostDice() {
@@ -827,6 +835,7 @@
     hostDieMode = 'roll';
     hostDiceStatic = null;
     hostMountDie();
+    setCenterDiceLabel('');
     setupMapDie(lm, hostDiceRoll);
     if (diceStream.playerId !== lm.playerId) {
       diceStream = { playerId: lm.playerId, snaps: [], lastRecv: 0, phase: '' };
@@ -845,6 +854,7 @@
     if (hostDie && hostDie.renderer && window.D10) {
       hostDie.renderer.draw(window.D10.targetQuat(r.value), { value: r.value });
     }
+    setCenterDiceLabel(`Dobott: ${r.value}${r.bonus ? ` +${r.bonus}` : ''}`);
     fxAtElement($('center-dice'), { count: 14, colors: ['#dfe6ff', '#9fb0e8', '#ffffff'], shape: 'dust', speed: 130, gravity: 90, size: 5, life: 0.55 });
   }
 
@@ -896,6 +906,7 @@
       if (hostDie && hostDie.renderer && window.D10) {
         hostDie.renderer.draw(window.D10.targetQuat(lm.dice), { value: lm.dice });
       }
+      setCenterDiceLabel(`Dobott: ${lm.dice}${lm.bonus ? ` +${lm.bonus}` : ''}`);
       return;
     }
     if (hostDieMode === 'live' && diceStream.snaps.length && performance.now() - diceStream.lastRecv < 700) return;
@@ -5917,7 +5928,7 @@
     else if (mg.type === 'mole') buildMoleArena(st, mg);
     else if (mg.type === 'gesture') buildGestureArena(st, mg);
     else if (mg.type === 'catch') buildCatchArena(st, mg);
-    else if (mg.type === 'bumper' || mg.type === 'brawl') buildBumperArena(st, mg);
+    else if (mg.type === 'brawl') buildBumperArena(st, mg);
     else if (mg.type === 'flag') buildFlagArena(st, mg);
     else if (mg.type === 'potato') buildPotatoArena(st, mg);
     else if (mg.type === 'tipsy') buildTipsyArena(st, mg);

@@ -327,6 +327,7 @@ class Room {
     this.logSeq = 0;
     this.currentPlayerId = null;
     this.lastMove = null;
+    this.lastDuel = null;
     this.prompt = null;
     this.results = null;
     this.winnerId = null;
@@ -415,6 +416,7 @@ class Room {
       logs: this.logs,
       prompt: this.publicPrompt(),
       lastMove: this.lastMove,
+      lastDuel: this.lastDuel,
       minigame: this.publicMinigame,
       results: this.results,
       winnerId: this.winnerId,
@@ -602,6 +604,7 @@ class Room {
     this.prompt = null;
     this.pendingMove = null;
     this.lastMove = null;
+    this.lastDuel = null;
     this.publicMinigame = null;
     this.mgBag = null;
     this.lastMgType = null;
@@ -645,6 +648,7 @@ class Room {
 
   nextTurn() {
     if (this.phase !== 'board') return;
+    this.lastDuel = null;
     if (this.endMode === 'stars' && this.starGoalReached()) {
       this.gameOver('stars');
       return;
@@ -1305,6 +1309,7 @@ class Room {
     const o = this.getPlayer(pr.opponentId);
     this.prompt = null;
     if (!p || !o) {
+      this.lastDuel = null;
       this.afterResolve(2200);
       return;
     }
@@ -1319,8 +1324,9 @@ class Room {
       w = o;
       l = p;
     }
+    let take = 0;
     if (w && l) {
-      const take = Math.min(pr.stake, Math.max(0, l.coins));
+      take = Math.min(pr.stake, Math.max(0, l.coins));
       l.coins -= take;
       w.coins += take;
       const sw = pr.wins[w.id] || 0;
@@ -1329,6 +1335,16 @@ class Room {
     } else {
       this.logPush('Párbaj: döntetlen, nincs éremcsere.');
     }
+    this.lastDuel = {
+      playerId: p.id,
+      opponentId: o.id,
+      winnerId: w ? w.id : null,
+      loserId: l ? l.id : null,
+      wins: { [p.id]: pw, [o.id]: ow },
+      stake: pr.stake,
+      take,
+      at: Date.now(),
+    };
     this.afterResolve(3200);
   }
 
@@ -1666,6 +1682,7 @@ class Room {
     this.prompt = null;
     this.pendingMove = null;
     this.lastMove = null;
+    this.lastDuel = null;
     this.currentPlayerId = null;
     this.starIndex = STAR_HOME;
     this.modifier = null;

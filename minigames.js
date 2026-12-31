@@ -39,10 +39,6 @@ const MINIGAMES = {
     name: 'Csillagfogó',
     desc: 'Döntsd a telefont, és kapd el a hulló csillagokat, kerüld a bombákat!',
   },
-  bumper: {
-    name: 'Buborékbunyó',
-    desc: 'Lökd ki a többieket a ringből, maradj utolsóként a porondon!',
-  },
   brawl: {
     name: 'Pörgős bunyó',
     desc: 'Töltsd fel a lökést, és zúdítsd a többiekre, maradj a ringben!',
@@ -1148,7 +1144,6 @@ function startBumperGame(room, type) {
   room.broadcast();
 }
 
-function startBumper(room) { startBumperGame(room, 'bumper'); }
 function startBrawl(room) { startBumperGame(room, 'brawl'); }
 
 function startTipsy(room) {
@@ -2348,7 +2343,6 @@ const MINIGAME_START = {
   mole: startMole,
   gesture: startGesture,
   catch: startCatch,
-  bumper: startBumper,
   brawl: startBrawl,
   flag: startFlag,
   potato: startPotato,

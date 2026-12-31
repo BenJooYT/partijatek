@@ -427,37 +427,6 @@
     </div>`;
   };
 
-  scenes.bumper = function () {
-    const rings = [150, 260, 380];
-    return `<div class="mgs mgs--bumper">
-      <div class="mgs-bg"></div>
-      ${svg(
-        '0 0 1280 800',
-        'mgs-svg-far',
-        `<defs><linearGradient id="bumSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#143a6b"/><stop offset=".45" stop-color="#3a6fa8"/><stop offset="1" stop-color="#89d3d6"/></linearGradient><radialGradient id="bumSun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff3c4" stop-opacity=".7"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient></defs>
-        <rect width="1280" height="800" fill="url(#bumSky)"/>
-        <circle cx="1000" cy="170" r="230" fill="url(#bumSun)"/>
-        <circle cx="1000" cy="170" r="70" fill="#fff3c4" opacity=".6"/>
-        ${cloudField([[220, 170, 2.0, '#ffffff', 0.5, 42], [760, 130, 1.6, '#ffffff', 0.4, 36]])}
-        <path d="M0 520 Q 220 430 470 510 T 930 490 T 1280 520 L 1280 800 L0 800Z" fill="#8bd5d2" opacity=".55"/>
-        <path d="${wavePath(610, 26, 140, 0)}" fill="none" stroke="#d8f8f4" stroke-width="5" opacity=".5" class="mgs-wave"/>
-        <path d="${wavePath(660, 30, 160, 80)}" fill="none" stroke="#ffffff" stroke-width="4" opacity=".32" class="mgs-wave mgs-wave--rev"/>
-        <path d="M0 700 Q 320 640 640 690 T 1280 680 L 1280 800 L 0 800Z" fill="#e7f8f4" opacity=".82"/>
-        <g class="mgs-duck">
-          <ellipse cx="960" cy="662" rx="78" ry="24" fill="#ffffff" opacity=".55"/>
-          <path d="M 904 650 Q 900 610 944 602 Q 982 594 988 630 Q 1024 634 1016 656 Q 990 676 936 670 Q 910 666 904 650Z" fill="#ffd23f"/>
-          <circle cx="946" cy="596" r="34" fill="#ffe17a"/>
-          <circle cx="936" cy="588" r="5" fill="#2a1b10"/><path d="M 914 600 L 890 608 L 916 614Z" fill="#ff8a3d"/>
-          <path d="M 930 618 Q 960 642 996 632" fill="none" stroke="#e0a91f" stroke-width="6" opacity=".6"/>
-        </g>
-        <g class="mgs-ripple"><ellipse cx="320" cy="700" rx="150" ry="44" fill="none" stroke="#ffffff" stroke-width="4" opacity=".5"/><ellipse cx="320" cy="700" rx="230" ry="68" fill="none" stroke="#ffffff" stroke-width="2" opacity=".3"/></g>`
-      )}
-      <div class="mgs-foam"></div>
-      <div class="mgs-fx">${particles('bubble', 18, ['#ffffff', '#bfe9ff', '#e0d1ff', '#ffd1e8'], 102, { ymin: 10, ymax: 88, sMin: 10, sMax: 42 })}</div>
-      <div class="mgs-shade"></div>
-    </div>`;
-  };
-
   scenes.brawl = function () {
     let segments = '';
     for (let i = 0; i < 12; i++) {
@@ -966,16 +935,6 @@
         <div class="mgt-falling-items"><span class="fi1">★</span><span class="fi2">💣</span><span class="fi3">★</span></div>
         <div class="mgt-catch-basket"></div>
         <div class="mgt-art-sub">Döntsd a telefont: kapd el a csillagokat!</div>
-      </div>`,
-    },
-    bumper: {
-      accent: '#60a5fa',
-      tag: 'JOYSTICK',
-      steps: ['Húzd az ujjad a joystickon, és lökd ki a többieket a ringből.', 'A ring folyamatosan szűkül, maradj utolsóként a porondon!'],
-      art: `<div class="mgt-art mgt-art--bumper">
-        <div class="mgt-arena-ring"><span class="mb1">●</span><span class="mb2">●</span><span class="mb3">●</span><span class="mgt-you">TE</span></div>
-        <div class="mgt-joystick"><i></i></div>
-        <div class="mgt-art-sub">Lökd ki a többieket a ringből!</div>
       </div>`,
     },
     brawl: {
