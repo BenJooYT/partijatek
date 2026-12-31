@@ -764,12 +764,25 @@
       if (!ids.length) return;
       const own = t === team;
       const side = t === 0 ? -1 : 1;
-      const r = own ? 17 : 12;
-      const base = own ? (t === 0 ? 52 : W - 52) : t === 0 ? W * 0.34 : W * 0.66;
+      const r = own ? (ids.length > 4 ? 13 : 17) : 12;
+      const spacing = r * 2.1;
+      const base = own ? (t === 0 ? r + 8 : W - r - 8) : t === 0 ? W * 0.34 : W * 0.66;
       const dir = t === 0 ? -1 : 1;
+      let ownXs = null;
+      if (own) {
+        ownXs = ids.map((_, i) => base + dir * i * spacing + ropeShift * 0.32);
+        const minX = t === 0 ? r + 8 : W * 0.54;
+        const maxX = t === 0 ? W * 0.46 : W - r - 8;
+        const mn = Math.min(...ownXs);
+        const mx = Math.max(...ownXs);
+        let dx = 0;
+        if (mn < minX) dx = minX - mn;
+        if (mx + dx > maxX) dx -= mx + dx - maxX;
+        ownXs = ownXs.map((x) => x + dx);
+      }
       ids.forEach((id, i) => {
-        const rawX = own ? base + dir * i * r * 2.1 + ropeShift * 0.45 : base + dir * i * r * 2.05 + ropeShift * 0.3;
-        const x = clamp(rawX, r + 8, W - r - 8);
+        const rawX = own ? ownXs[i] : base + dir * i * (r * 2.05) + ropeShift * 0.3;
+        const x = own ? rawX : clamp(rawX, r + 8, W - r - 8);
         const y = ropeY - r * 1.02;
         ctx.save();
         ctx.translate(x, y + r * 1.02);
@@ -780,7 +793,7 @@
         ctx.restore();
         if (own) {
           const p = playerOf(api, id);
-          if (p) pill(ctx, p.name, x, ropeY - r * 2.25, { align: 'center', font: `800 10px ${FONT}`, h: 17, bg: id === meId ? 'rgba(255,215,94,0.85)' : 'rgba(5,8,22,0.62)', fg: id === meId ? '#1b1233' : '#f4f6ff' });
+          if (p) pill(ctx, p.name, x, ropeY - r * 2.25 - (i % 2 ? 16 : 0), { align: 'center', font: `800 10px ${FONT}`, h: 17, bg: id === meId ? 'rgba(255,215,94,0.85)' : 'rgba(5,8,22,0.62)', fg: id === meId ? '#1b1233' : '#f4f6ff' });
         }
       });
     };
