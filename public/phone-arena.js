@@ -578,64 +578,6 @@
     }
   };
 
-  drawers.brawl = function (ctx, W, H, mg, meId, api) {
-    const snap = api.getSnap();
-    const lanes = snap && snap.lanes;
-    const lane = lanes ? lanes[meId] : null;
-    const c = mg.constants || { ballR: 0.085, ringStart: 1.04 };
-    const now = performance.now();
-    if (!lane) {
-      waiting(ctx, W, H);
-      return;
-    }
-    const Z = Math.min(W, H) * 0.3;
-    const cx = W / 2;
-    const cy = H / 2;
-    const ringCx = cx - lane.x * Z;
-    const ringCy = cy - lane.y * Z;
-    const rr0 = (snap.ringRadius || c.ringStart || 1) * Z;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(ringCx, ringCy, rr0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(40,20,86,0.55)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-    ctx.restore();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, W, H);
-    ctx.clip();
-    for (const id of Object.keys(lanes)) {
-      if (id === meId) continue;
-      const o = lanes[id];
-      if (!o || !o.alive) continue;
-      const x = cx + (o.x - lane.x) * Z;
-      const y = cy + (o.y - lane.y) * Z;
-      const col = colorOf(api, id);
-      const p = playerOf(api, id);
-      ctx.globalAlpha = 0.92;
-      bean(ctx, x, y, 15, col, { look: 0, dizzy: false, noLegs: true, outline: o.boost ? '#ffd75e' : undefined, phase: now / 120 });
-      ctx.globalAlpha = 1;
-      if (p) pill(ctx, p.name, x, y + 27, { align: 'center', font: `800 10px ${FONT}`, h: 17, bg: 'rgba(5,8,22,0.6)' });
-    }
-    ctx.restore();
-    if (lane.alive) {
-      const glow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 42);
-      glow.addColorStop(0, 'rgba(255,215,94,0.35)');
-      glow.addColorStop(1, 'rgba(255,215,94,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(cx, cy, 42, 0, Math.PI * 2);
-      ctx.fill();
-      bean(ctx, cx, cy, 21, colorOf(api, meId), { look: Math.abs(lane.vx || 0) > 0.1 ? Math.sign(lane.vx) : 0, noLegs: true, outline: lane.boost ? '#ffd75e' : 'rgba(255,255,255,0.95)', grin: !!lane.boost, phase: now / 100 });
-      pill(ctx, lane.boost ? 'LÖKÉS!' : 'TE', cx, cy + 34, { align: 'center', font: `900 11px ${FONT}`, bg: lane.boost ? '#ffd75e' : 'rgba(5,8,22,0.75)', fg: lane.boost ? '#1b1233' : '#f4f6ff', h: 19 });
-    } else {
-      waiting(ctx, W, H, 'Kiestél');
-    }
-  };
-
   drawers.tipsy = function (ctx, W, H, mg, meId, api) {
     const snap = api.getSnap();
     const lane = snap && snap.lanes ? snap.lanes[meId] : null;

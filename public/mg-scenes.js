@@ -427,35 +427,6 @@
     </div>`;
   };
 
-  scenes.brawl = function () {
-    let segments = '';
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      segments += `<line x1="${f(640 + Math.cos(a) * 310)}" y1="${f(520 + Math.sin(a) * 110)}" x2="${f(640 + Math.cos(a) * 344)}" y2="${f(520 + Math.sin(a) * 122)}" stroke="#ff4d8d" stroke-width="5" opacity=".35"/>`;
-    }
-    return `<div class="mgs mgs--brawl">
-      <div class="mgs-bg"></div>
-      ${svg(
-        '0 0 1280 800',
-        'mgs-svg-far',
-        `<defs><linearGradient id="brSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#170a2c"/><stop offset=".55" stop-color="#31114f"/><stop offset="1" stop-color="#140b2c"/></linearGradient><radialGradient id="brCore" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff4d8d" stop-opacity=".35"/><stop offset="1" stop-color="#ff4d8d" stop-opacity="0"/></radialGradient></defs>
-        <rect width="1280" height="800" fill="url(#brSky)"/>
-        <circle cx="640" cy="520" r="430" fill="url(#brCore)"/>
-        <path d="M0 500 H1280 M0 500 V0 M1280 500 V0" stroke="none"/>
-        <g opacity=".7"><path d="M 170 520 L 170 200 Q 170 130 240 130 L 360 130" fill="none" stroke="#35e0ff" stroke-width="6" opacity=".35"/><path d="M 1110 520 L 1110 200 Q 1110 130 1040 130 L 920 130" fill="none" stroke="#ff4d8d" stroke-width="6" opacity=".35"/></g>
-        <g>${[0, 1, 2, 3, 4].map((i) => `<g transform="translate(${f(190 + i * 225)} ${f(150 + (i % 2) * 20)})"><circle r="7" fill="${i % 2 ? '#35e0ff' : '#ff4d8d'}" class="mgs-bulb" style="animation-delay:-${f(i * 0.3)}s"/><line x1="0" y1="0" x2="${f(-40 + i * 22)}" y2="270" stroke="${i % 2 ? '#35e0ff' : '#ff4d8d'}" stroke-width="3" opacity=".25"/></g>`).join('')}</g>
-        <ellipse cx="640" cy="560" rx="360" ry="150" fill="rgba(10,6,26,.65)" stroke="#ff4d8d" stroke-width="6" opacity=".85"/>
-        <ellipse cx="640" cy="548" rx="360" ry="140" fill="none" stroke="#ff9f6e" stroke-width="2" opacity=".4"/>
-        ${segments}
-        ${starField(44, 112, '#ffd6f2', 2)}
-        <path d="M0 720 Q 640 650 1280 720 L1280 800 L0 800Z" fill="#0d0820"/>`
-      )}
-      <div class="mgs-speed-lines mgs-speed-lines--magenta"></div>
-      <div class="mgs-fx">${particles('twinkle', 20, ['#ff4d8d', '#ffcb3d', '#35e0ff'], 113, { ymin: 8, ymax: 84, sMin: 5, sMax: 12 })}</div>
-      <div class="mgs-shade"></div>
-    </div>`;
-  };
-
   scenes.flag = function () {
     return `<div class="mgs mgs--flag">
       <div class="mgs-bg"></div>
@@ -935,17 +906,6 @@
         <div class="mgt-falling-items"><span class="fi1">★</span><span class="fi2">💣</span><span class="fi3">★</span></div>
         <div class="mgt-catch-basket"></div>
         <div class="mgt-art-sub">Döntsd a telefont: kapd el a csillagokat!</div>
-      </div>`,
-    },
-    brawl: {
-      accent: '#f97316',
-      tag: 'JOYSTICK + TÖLTÉS',
-      steps: ['Tartsd nyomva a TÖLTÉS gombot, célozz a joystickkal.', 'Engedd el a lökést, a teli töltés nagyobbat lök!'],
-      art: `<div class="mgt-art mgt-art--brawl">
-        <div class="mgt-charge"><i></i><span>TÖLTÉS</span></div>
-        <div class="mgt-dash-arrow">➜</div>
-        <div class="mgt-smallbtn mgt-pulse">ELENGED</div>
-        <div class="mgt-art-sub">Tartsd nyomva, célozz, engedd el!</div>
       </div>`,
     },
     flag: {

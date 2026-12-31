@@ -1492,13 +1492,23 @@
             : mg.format === 'solo'
               ? `<div class="mg-intro-format solo">1 mindenki ellen</div>`
               : '';
-      $('game-main').innerHTML = `
-        <div class="mg-intro-phone">
-          <div class="mg-intro-kicker">Minijáték${mg.formatLabel && mg.format !== 'ffa' ? ` · ${esc(mg.formatLabel)}` : ''}</div>
-          <h2 class="mg-p-name">${esc(mg.name)}</h2>
-          ${fmtNote}
-          <div class="mg-big-count" data-until="${mg.introEndsAt}">6</div>
-        </div>`;
+      const tut = window.PMScenes && window.PMScenes.tutorial ? window.PMScenes.tutorial(mg.type) : '';
+      $('game-main').innerHTML = tut
+        ? `<div class="mg-intro-phone mg-intro-phone--tutorial">
+            <div class="mg-intro-kicker">Minijáték${mg.formatLabel && mg.format !== 'ffa' ? ` · ${esc(mg.formatLabel)}` : ''}</div>
+            <h2 class="mg-p-name">${esc(mg.name)}</h2>
+            <div class="mg-intro-meta">
+              ${myTeam !== null ? fmtNote : `<div class="mg-intro-format ${mg.format === 'solo' ? 'solo' : ''}">${mg.format === 'solo' ? '1 mindenki ellen' : 'Mindenki mindenki ellen'}</div>`}
+              <div class="mg-big-count mg-big-count--compact" data-until="${mg.introEndsAt}">6</div>
+            </div>
+            <div class="mg-phone-tutorial">${tut}</div>
+          </div>`
+        : `<div class="mg-intro-phone">
+            <div class="mg-intro-kicker">Minijáték${mg.formatLabel && mg.format !== 'ffa' ? ` · ${esc(mg.formatLabel)}` : ''}</div>
+            <h2 class="mg-p-name">${esc(mg.name)}</h2>
+            ${fmtNote}
+            <div class="mg-big-count" data-until="${mg.introEndsAt}">6</div>
+          </div>`;
       return;
     }
     const key = `${mg.type}:${mg.startsAt}`;
@@ -1515,7 +1525,6 @@
     else if (mg.type === 'mole') buildMolePhone(mg, me);
     else if (mg.type === 'gesture') buildGesturePhone(mg, me);
     else if (mg.type === 'catch') buildCatchPhone(mg, me);
-    else if (mg.type === 'brawl') buildArenaPhone(mg, me, 'brawl');
     else if (mg.type === 'flag') buildFlagPhone(mg, me);
     else if (mg.type === 'potato') buildPotatoPhone(mg, me);
     else if (mg.type === 'tipsy') buildTipsyPhone(mg, me);
@@ -2461,81 +2470,6 @@
       lastSent = now;
       const v = joy.get();
       socket.emit('mg:event', { kind: 'move', x: v.x, y: v.y });
-    };
-  }
-
-  function buildArenaPhone(mg, me, type) {
-    const isBrawl = type === 'brawl';
-    $('game-main').innerHTML = `
-      <div class="arena-phone">
-        <div class="arena-title">${esc(mg.name)}</div>
-        <div class="arena-status" id="arena-status">Készülj…</div>
-        <div class="joy-wrap"><div class="joy-pad" id="joy-pad"><div class="joy-knob" id="joy-knob"></div></div></div>
-        ${isBrawl ? `
-        <div class="charge-wrap">
-          <div class="charge-bar"><div class="charge-fill" id="charge-fill"></div></div>
-          <button id="charge-btn" class="btn btn-red charge-btn">TÖLTÉS</button>
-        </div>` : ''}
-      </div>`;
-    const status = $('arena-status');
-    const joy = createJoystick($('joy-pad'), $('joy-knob'));
-    const sendMove = makeMoveSender(mg, joy);
-    let eliminated = false;
-    let chargeStart = 0;
-    let charging = false;
-    let cooldownUntil = 0;
-    let chargeBtn = null;
-    let chargeFill = null;
-    if (isBrawl) {
-      chargeBtn = $('charge-btn');
-      chargeFill = $('charge-fill');
-      const release = (e) => {
-        if (e && e.preventDefault) e.preventDefault();
-        if (!charging) return;
-        charging = false;
-        const held = performance.now() - chargeStart;
-        const power = Math.max(0, Math.min(1, held / 1100));
-        const v = joy.get();
-        const dir = Math.hypot(v.x, v.y) >= 0.05 ? v : joy.last();
-        socket.emit('mg:event', { kind: 'dash', power: Number(power.toFixed(2)), x: dir.x, y: dir.y });
-        cooldownUntil = performance.now() + 1100;
-        chargeBtn.classList.remove('charging');
-      };
-      chargeBtn.addEventListener('pointerdown', (e) => {
-        if (eliminated) return;
-        if (e && e.preventDefault) e.preventDefault();
-        if (performance.now() < cooldownUntil || charging) return;
-        charging = true;
-        chargeStart = performance.now();
-        chargeBtn.classList.add('charging');
-      });
-      chargeBtn.addEventListener('pointerup', release);
-      chargeBtn.addEventListener('pointercancel', release);
-    }
-    tickFn = (now) => {
-      sendMove(now);
-      if (tiltSnapPhone && tiltSnapPhone.lanes) {
-        const lane = tiltSnapPhone.lanes[me.id];
-        if (lane) {
-          if (!lane.alive && !eliminated) {
-            eliminated = true;
-            status.textContent = 'Kiestél.';
-            if (chargeBtn) chargeBtn.disabled = true;
-          } else if (lane.alive && now >= mg.startsAt) {
-            status.textContent = lane.boost ? 'LÖKÉS!' : 'Maradj a ringben!';
-          }
-        }
-      }
-      if (now < mg.startsAt) status.textContent = 'Készülj…';
-      if (isBrawl && chargeFill && chargeBtn) {
-        if (charging) {
-          chargeFill.style.width = `${Math.min(100, ((performance.now() - chargeStart) / 1100) * 100)}%`;
-        } else {
-          const cd = Math.max(0, cooldownUntil - performance.now());
-          chargeFill.style.width = cd > 0 ? `${100 - (cd / 1100) * 100}%` : '0%';
-          chargeBtn.disabled = eliminated || cd > 0;
-        }
-      }
     };
   }
 

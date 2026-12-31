@@ -190,7 +190,6 @@ A telefonokon minden játékos lát egy saját játéktérképet: a TV-s aréna 
 | **Vakondütés** | Üsd meg a felbukkanó vakondokat 55 másodperc alatt | érintés |
 | **Ujjtorna** | Kövesd a nyilakat: húzd az ujjad a jelzett irányba, vagy koppints. 40 parancs, 90 mp-es időkeret, rossz mozdulatnál +0,5 mp | érintés (húzás) |
 | **Csillagfogó** | Döntsd a telefont, kapd el a hulló csillagokat, és kerüld a bombákat 55 mp-en át | giroszkóp (vagy használd az ujjad) |
-| **Pörgős bunyó** | Töltsd fel a lökést, és lökd ki a többieket a ringből. Ha már csak egy játékos maradt, a kör azonnal véget ér (48 mp) | joystick + tölthető lökés gomb |
 | **Zászlóparancs** | Figyeld a TV-t, és nyomd meg a zászló színét. 18 kör, aki hibázik vagy elkésik, életet veszít | érintés (4 színes gomb) |
 | **Forró krumpli** | Add tovább a bombát, mielőtt rajtad robban. Minden bomba véletlenszerűen 5-20 mp után robban, és az időzítő félidő után eltűnik. Az életek elfogyásával kiestél, és addig megy, amíg csak egy játékos marad (2 fő: 3 élet, 3 fő: 2 élet, 4+ fő: 1 élet) | érintés (nagy TOVÁBB gomb) |
 | **Billegő bajnokság** | Döntsd a keretet, gurítsd a teknőst, és fedd fel az 5×5-ös táblát 4 körben elsőként | virtuális joystick |

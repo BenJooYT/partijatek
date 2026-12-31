@@ -506,11 +506,6 @@
   transform-box: fill-box;
 }
 
-/* ---------- 11. brawl ---------- */
-.mgs--brawl .mgs-bg {
-  background: radial-gradient(ellipse at 50% 50%, #451a70, #120a2c 68%);
-}
-
 /* ---------- 12. flag ---------- */
 .mgs--flag .mgs-bg {
   background: linear-gradient(180deg, #152a4a, #b25a63 46%, #f2a65a 66%, #2b4a66);

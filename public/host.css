@@ -821,9 +821,18 @@ body.host {
   position: absolute;
   left: 50%;
   bottom: 7px;
-  width: 32px;
-  height: 45px;
+  width: 33px;
+  height: 46px;
   transform: translateX(-50%);
+  filter:
+    drop-shadow(2.2px 0 0 #fff)
+    drop-shadow(-2.2px 0 0 #fff)
+    drop-shadow(0 2.2px 0 #fff)
+    drop-shadow(0 -2.2px 0 #fff)
+    drop-shadow(1.6px 1.6px 0 #fff)
+    drop-shadow(-1.6px -1.6px 0 #fff)
+    drop-shadow(1.6px -1.6px 0 #fff)
+    drop-shadow(-1.6px 1.6px 0 #fff);
 }
 
 .token-head {
@@ -835,7 +844,7 @@ body.host {
   transform: translateX(-50%);
   border-radius: 50%;
   background: radial-gradient(circle at 34% 28%, color-mix(in srgb, var(--tc) 35%, #fff), var(--tc) 50%, color-mix(in srgb, var(--tc) 50%, #050912));
-  border: 2px solid rgba(255, 255, 255, 0.58);
+  border: 3px solid #ffffff;
   box-shadow: inset -2px -3px 5px rgba(0, 0, 0, 0.38), 0 2px 4px rgba(0, 0, 0, 0.38);
   z-index: 2;
 }
@@ -868,7 +877,7 @@ body.host {
   transform: translateX(-50%);
   border-radius: 50%;
   background: radial-gradient(ellipse at 45% 28%, color-mix(in srgb, var(--tc) 52%, #fff), color-mix(in srgb, var(--tc) 66%, #050912) 72%);
-  border: 1.5px solid rgba(255, 255, 255, 0.32);
+  border: 2.2px solid #ffffff;
   box-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
   z-index: 3;
 }

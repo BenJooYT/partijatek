@@ -3869,101 +3869,6 @@
     }
   }
 
-  function buildBumperArena(st, mg) {
-    setupCanvasArena(mg, (now, ctx, canvas) => drawBumper(now, ctx, canvas, st, mg));
-  }
-
-  function drawBumper(now, ctx, canvas, st, mg) {
-    const W = canvas.clientWidth;
-    const H = canvas.clientHeight;
-    if (!W || !H) return;
-    ctx.clearRect(0, 0, W, H);
-    const snap = tiltSnap;
-    const c = mg.constants || { ballR: 0.085, ringStart: 1 };
-    const cx = W / 2;
-    const cy = H / 2 + 4;
-    const scale = Math.min(W * 0.43, H * 0.43);
-    const ringR = (snap && snap.ringRadius ? snap.ringRadius : c.ringStart) * scale;
-    const grad = ctx.createRadialGradient(cx, cy, ringR * 0.05, cx, cy, ringR);
-    grad.addColorStop(0, mg.type === 'brawl' ? '#3b2552' : '#222b66');
-    grad.addColorStop(0.72, mg.type === 'brawl' ? '#231a44' : '#141c45');
-    grad.addColorStop(1, '#0a102c');
-    ctx.beginPath();
-    ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = mg.type === 'brawl' ? '#ff7aa8' : '#ffd75e';
-    ctx.shadowColor = mg.type === 'brawl' ? 'rgba(255,122,168,0.6)' : 'rgba(255,215,94,0.55)';
-    ctx.shadowBlur = 22;
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-    ctx.beginPath();
-    ctx.arc(cx, cy, ringR * 0.55, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    if (snap && snap.lanes) {
-      const ageSec = Math.max(0, Math.min(0.15, (performance.now() - snap.recvPerf) / 1000));
-      const R = Math.max(17, c.ballR * scale * 1.12);
-      for (const p of st.players) {
-        const l = snap.lanes[p.id];
-        if (!l || !l.alive) continue;
-        const x = cx + (l.x + l.vx * ageSec) * scale;
-        const y = cy + (l.y + l.vy * ageSec) * scale;
-        const color = COLORS[p.colorIndex] || '#888';
-        const speed = Math.hypot(l.vx || 0, l.vy || 0);
-        const vxDir = (l.vx || 0) >= 0 ? 1 : -1;
-        for (let s = 1; s <= 3; s++) {
-          const tx = x - (l.vx || 0) * scale * s * 0.12;
-          const ty = y - (l.vy || 0) * scale * s * 0.12;
-          ctx.save();
-          ctx.globalAlpha = 0.22 - s * 0.055;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(tx, ty, R * (1 - s * 0.14), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-        }
-        ctx.save();
-        if (l.boost) {
-          ctx.shadowColor = color;
-          ctx.shadowBlur = 30;
-        }
-        if (speed > 0.25) {
-          const p2 = 0.5 + 0.5 * Math.sin(performance.now() / 90);
-          ctx.strokeStyle = `rgba(255,255,255,${0.25 + p2 * 0.3})`;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(x, y, R + 9, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.restore();
-        drawBean(ctx, x, y, R, color, {
-          look: vxDir,
-          phase: performance.now() / 90 + p.colorIndex,
-          grin: l.boost || speed > 0.45,
-          panic: speed < 0.12,
-          sweat: speed > 0.35,
-          arms: l.boost ? 'up' : 'side',
-          crown: l.boost,
-          squash: Math.min(0.15, speed * 0.16),
-          outline: 'rgba(255,255,255,0.92)',
-        });
-        drawPill(ctx, truncateName(p.name, 8), x, y + R + 16, {
-          align: 'center',
-          bg: 'rgba(5,8,22,0.68)',
-          fg: '#f8fafc',
-          font: '800 12px system-ui, sans-serif',
-          h: 21,
-          padX: 8,
-        });
-      }
-    }
-    drawCountdownOverlay(ctx, W, H, now, mg.startsAt);
-  }
-
   function buildTipsyArena(st, mg) {
     setupCanvasArena(mg, (now, ctx, canvas) => drawTipsy(now, ctx, canvas, st, mg));
   }
@@ -5928,7 +5833,6 @@
     else if (mg.type === 'mole') buildMoleArena(st, mg);
     else if (mg.type === 'gesture') buildGestureArena(st, mg);
     else if (mg.type === 'catch') buildCatchArena(st, mg);
-    else if (mg.type === 'brawl') buildBumperArena(st, mg);
     else if (mg.type === 'flag') buildFlagArena(st, mg);
     else if (mg.type === 'potato') buildPotatoArena(st, mg);
     else if (mg.type === 'tipsy') buildTipsyArena(st, mg);
