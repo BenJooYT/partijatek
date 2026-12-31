@@ -636,12 +636,15 @@
     const players = (st && st.players) || [];
     const arenaR = c.arenaR || 0.9;
     const cx = W / 2;
-    const cy = H / 2 + 2;
-    const Rpx = Math.min(H * 0.43, W * 0.37);
-    const Z = Rpx / arenaR;
+    const cy = H / 2 + 3;
+    const rx = Math.min(W * 0.43, 160);
+    const ry = Math.min(H * 0.4, 98);
+    const Zx = rx / arenaR;
+    const Zy = ry / arenaR;
+    const many = players.length > 6;
     ctx.fillStyle = 'rgba(10,16,40,0.78)';
     ctx.beginPath();
-    ctx.arc(cx, cy, Rpx, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = 'rgba(192,132,252,0.55)';
     ctx.lineWidth = 3.5;
@@ -650,7 +653,7 @@
     ctx.lineWidth = 1.5;
     ctx.setLineDash([5, 8]);
     ctx.beginPath();
-    ctx.arc(cx, cy, Rpx * 0.55, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx * 0.55, ry * 0.55, 0, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
     const posOf = (l) => {
@@ -674,8 +677,8 @@
       ctx.lineWidth = 3;
       ctx.setLineDash([6, 5]);
       ctx.beginPath();
-      ctx.moveTo(cx + a.x * Z, cy + a.y * Z);
-      ctx.lineTo(cx + b.x * Z, cy + b.y * Z);
+      ctx.moveTo(cx + a.x * Zx, cy + a.y * Zy);
+      ctx.lineTo(cx + b.x * Zx, cy + b.y * Zy);
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -683,10 +686,10 @@
       const l = lanes[p.id];
       if (!l) continue;
       const pos = posOf(l);
-      const x = cx + pos.x * Z;
-      const y = cy + pos.y * Z;
+      const x = cx + pos.x * Zx;
+      const y = cy + pos.y * Zy;
       const mine = p.id === meId;
-      const r = mine ? Math.min(16, Math.max(12, Rpx * 0.14)) : Math.min(13, Math.max(9, Rpx * 0.105));
+      const r = mine ? (many ? 12 : 16) : many ? 8 : Math.min(13, Math.max(9, rx * 0.105));
       if (l.flash) {
         ctx.fillStyle = 'rgba(255,215,94,0.28)';
         ctx.beginPath();
@@ -707,7 +710,7 @@
         ctx.arc(x, y, r + 4, 0, Math.PI * 2);
         ctx.stroke();
       }
-      const sackR = 5 + Math.min(8, (l.coins || 0) * 0.45);
+      const sackR = (many ? 4 : 5) + Math.min(many ? 5 : 8, (l.coins || 0) * (many ? 0.35 : 0.45));
       ctx.fillStyle = '#b9854d';
       ctx.beginPath();
       ctx.arc(x + r + sackR * 0.6, y + r * 0.25, sackR, 0, Math.PI * 2);
@@ -722,11 +725,15 @@
         phase: now / 130 + p.id.length,
         outline: mine ? '#ffd75e' : l.grabbedBy ? '#ff5b6e' : 'rgba(255,255,255,0.85)',
       });
-      const ny = y < cy ? y + r + 11 : y - r - 12;
+      const useBelow = y < cy + 4;
+      let ny = useBelow ? y + r + 11 : y - r - 12;
+      if (ny < 15) ny = y + r + 11;
+      else if (ny > H - 14) ny = y - r - 11;
       pill(ctx, mine ? `${p.name} · TE` : p.name, x, ny, {
         align: 'center',
-        font: `800 ${mine ? 10 : 9}px ${FONT}`,
-        h: mine ? 18 : 16,
+        font: `800 ${mine ? 10 : many ? 8 : 9}px ${FONT}`,
+        h: mine ? 18 : many ? 15 : 16,
+        padX: many ? 4 : 6,
         bg: mine ? 'rgba(255,215,94,0.92)' : 'rgba(5,8,22,0.62)',
         fg: mine ? '#1b1233' : '#f4f6ff',
       });
@@ -804,15 +811,15 @@
       if (!ids.length) return;
       const own = t === team;
       const side = t === 0 ? -1 : 1;
-      const r = own ? (ids.length > 4 ? 13 : 17) : 12;
+      const r = own ? (ids.length > 4 ? 11 : 17) : 12;
       const spacing = r * 2.1;
-      const base = own ? (t === 0 ? r + 8 : W - r - 8) : t === 0 ? W * 0.34 : W * 0.66;
+      const base = own ? (t === 0 ? r + 26 : W - r - 26) : t === 0 ? W * 0.34 : W * 0.66;
       const dir = t === 0 ? -1 : 1;
       let ownXs = null;
       if (own) {
         ownXs = ids.map((_, i) => base + dir * i * spacing + ropeShift * 0.32);
-        const minX = t === 0 ? r + 8 : W * 0.54;
-        const maxX = t === 0 ? W * 0.46 : W - r - 8;
+        const minX = t === 0 ? r + 26 : W * 0.54;
+        const maxX = t === 0 ? W * 0.46 : W - r - 26;
         const mn = Math.min(...ownXs);
         const mx = Math.max(...ownXs);
         let dx = 0;
@@ -820,6 +827,7 @@
         if (mx + dx > maxX) dx -= mx + dx - maxX;
         ownXs = ownXs.map((x) => x + dx);
       }
+      const ownLabels = [];
       ids.forEach((id, i) => {
         const rawX = own ? ownXs[i] : base + dir * i * (r * 2.05) + ropeShift * 0.3;
         const x = own ? rawX : clamp(rawX, r + 8, W - r - 8);
@@ -831,11 +839,12 @@
         if (!own) ctx.globalAlpha = 0.45;
         bean(ctx, x, y, r, colorOf(api, id), { arms: 'wide', phase: now / 140 + i, look: side, noLegs: false, sweat: own, outline: id === meId ? '#ffd75e' : 'rgba(255,255,255,0.85)' });
         ctx.restore();
-        if (own) {
-          const p = playerOf(api, id);
-          if (p) pill(ctx, p.name, x, ropeY - r * 2.25 - (i % 2 ? 16 : 0), { align: 'center', font: `800 10px ${FONT}`, h: 17, bg: id === meId ? 'rgba(255,215,94,0.85)' : 'rgba(5,8,22,0.62)', fg: id === meId ? '#1b1233' : '#f4f6ff' });
-          if (id === meId) pill(ctx, 'TE', x, ropeY + 15, { align: 'center', font: `900 9px ${FONT}`, h: 15, padX: 5, bg: 'rgba(255,215,94,0.95)', fg: '#1b1233' });
-        }
+        if (own) ownLabels.push({ id, x });
+      });
+      ownLabels.forEach(({ id, x }, i) => {
+        const p = playerOf(api, id);
+        if (p) pill(ctx, p.name, x, ropeY - r * 2.25 - (i % 2 ? 16 : 0), { align: 'center', font: `800 ${ids.length > 4 ? 9 : 10}px ${FONT}`, h: 16, padX: 5, bg: id === meId ? 'rgba(255,215,94,0.85)' : 'rgba(5,8,22,0.62)', fg: id === meId ? '#1b1233' : '#f4f6ff' });
+        if (id === meId) pill(ctx, 'TE', x, ropeY + 15, { align: 'center', font: `900 9px ${FONT}`, h: 15, padX: 5, bg: 'rgba(255,215,94,0.95)', fg: '#1b1233' });
       });
     };
     drawTeam(0);
@@ -868,23 +877,32 @@
     ctx.strokeStyle = 'rgba(255,215,94,0.22)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
-    const trackL = 86;
-    const trackR = W - 28;
+    const n = Math.max(1, players.length);
+    const cols = n > 8 ? 2 : 1;
+    const rows = Math.ceil(n / cols);
     const top = 44;
     const bottom = H - 16;
-    const n = Math.max(1, players.length);
-    const laneH = (bottom - top) / n;
+    const laneH = (bottom - top) / rows;
+    const colGap = 10;
+    const colTotalW = (W - 24 - colGap * (cols - 1)) / cols;
     players.forEach((p, i) => {
       const l = lanes[p.id];
       if (!l) return;
       const mine = p.id === meId;
-      const y = top + (i + 0.5) * laneH;
+      const ci = cols === 1 ? 0 : i < rows ? 0 : 1;
+      const ri = cols === 1 ? i : i % rows;
+      const laneX = 12 + ci * (colTotalW + colGap);
+      const labelW = cols === 1 ? 70 : 50;
+      const trackL = laneX + labelW + 6;
+      const trackR = laneX + colTotalW - 8;
+      const labelX = laneX + 4;
+      const y = top + (ri + 0.5) * laneH;
       const col = colorOf(api, p.id);
-      const r = Math.max(5.5, Math.min(mine ? 13 : 11, laneH * 0.31));
+      const r = Math.max(5.5, Math.min(cols === 1 ? (mine ? 13 : 11) : mine ? 10 : 8.5, laneH * 0.31));
       const px = trackL + (clamp(l.pos || 0, 0, 100) / 100) * (trackR - trackL);
       if (mine) {
         ctx.fillStyle = 'rgba(255,215,94,0.1)';
-        rr(ctx, 14, y - laneH / 2 + 2, W - 28, laneH - 4, 10);
+        rr(ctx, laneX, y - laneH / 2 + 2, colTotalW, laneH - 4, 10);
         ctx.fill();
         ctx.strokeStyle = 'rgba(255,215,94,0.4)';
         ctx.lineWidth = 1.4;
@@ -941,18 +959,19 @@
         crown: l.finished,
         outline: mine ? '#ffd75e' : l.stunned ? '#b08cff' : 'rgba(255,255,255,0.88)',
       });
-      if (laneH >= 24) {
-        const nm = p.name.length > 8 ? `${p.name.slice(0, 7)}…` : p.name;
-        pill(ctx, mine ? `${nm} · TE` : nm, 16, y - 1, {
+      if (cols === 2 || laneH >= 24) {
+        const maxLen = cols === 2 ? (mine ? 5 : 7) : 8;
+        const nm = p.name.length > maxLen ? `${p.name.slice(0, maxLen - 1)}…` : p.name;
+        pill(ctx, mine ? `${nm} · TE` : nm, labelX, y - 1, {
           align: 'left',
-          font: `800 ${mine ? 10 : 9}px ${FONT}`,
-          h: mine ? 18 : 16,
-          padX: 6,
+          font: `800 ${cols === 2 ? 8 : mine ? 10 : 9}px ${FONT}`,
+          h: cols === 2 ? 15 : mine ? 18 : 16,
+          padX: cols === 2 ? 4 : 6,
           bg: mine ? 'rgba(255,215,94,0.92)' : 'rgba(5,8,22,0.62)',
           fg: mine ? '#1b1233' : '#f4f6ff',
         });
       } else if (mine) {
-        pill(ctx, 'TE', 16, y - 1, { align: 'left', font: `900 9px ${FONT}`, h: 15, padX: 5, bg: 'rgba(255,215,94,0.92)', fg: '#1b1233' });
+        pill(ctx, 'TE', labelX, y - 1, { align: 'left', font: `900 9px ${FONT}`, h: 15, padX: 5, bg: 'rgba(255,215,94,0.92)', fg: '#1b1233' });
       }
       if (l.finished) {
         ctx.fillStyle = '#ffd75e';
