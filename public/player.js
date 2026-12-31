@@ -844,6 +844,8 @@
   let colorUi = null;
   let lastColorRound = null;
   let tiltSnapPhone = null;
+  const towerBufPhone = window.PMInterp ? window.PMInterp.createBuffer({ delayMs: 110, maxExtrapMs: 140 }) : null;
+  let towerSnapPhone = null;
   let reactionUi = null;
   let flagUi = null;
   let lastFlagRound = null;
@@ -888,6 +890,8 @@
     colorUi = null;
     lastColorRound = null;
     tiltSnapPhone = null;
+    towerSnapPhone = null;
+    if (towerBufPhone) towerBufPhone.reset();
     reactionUi = null;
     flagUi = null;
     lastFlagRound = null;
@@ -2822,38 +2826,33 @@
     const canvas = $('tower-phone-canvas');
     const ctx = canvas.getContext('2d');
     const dropBtn = $('tower-drop');
+    if (towerBufPhone) towerBufPhone.reset();
+    towerSnapPhone = null;
     let localTurnId = 0;
     let localX = null;
-    let localDisplayX = 0;
-    let autoDir = 1;
-    let autoNextAt = 0;
-    let localFalling = null;
-    let smooth = null;
+    let localDir = 1;
+    let localDropped = false;
+    let lastSendAt = 0;
+    let lastPerf = 0;
+    let flashUntil = 0;
+    let flashOn = false;
+    const solidSeen = new Set();
+    const flashIds = new Set();
+    const SIDE_SPEED = 3.0;
+
     const liveNow = () => {
       const t = serverNow();
       return t >= mg.startsAt && t <= mg.startsAt + mg.duration;
     };
-    const currentSnap = () => tiltSnapPhone;
     const canControl = () => {
-      const s = currentSnap();
-      return !!(s && s.active && s.active.playerId === meId && !s.active.falling && !s.toppling && !localFalling && liveNow());
-    };
-    const landYFor = (s, x, cells) => {
-      const tops = {};
-      for (const p of (s && s.tower) || []) for (const c of p.cells) tops[c[0]] = Math.max(tops[c[0]] || 0, c[1] + 1);
-      let y = 0;
-      for (const [cx, cy] of cells) y = Math.max(y, (tops[x + cx] || 0) - cy);
-      return y;
+      const s = towerSnapPhone;
+      return !!(s && s.phase === 'aim' && s.active && s.active.playerId === meId && !localDropped && liveNow());
     };
     const placeLocal = (e) => {
       if (e && e.preventDefault) e.preventDefault();
       if (!canControl()) return;
-      const s = currentSnap();
-      const active = s.active;
-      const x = localX;
-      const toY = landYFor(s, x, active.localCells || []);
-      localFalling = { turnId: active.turnId, x, fromY: active.y, toY, startPerf: performance.now(), pieceCount: s.tower.length };
-      socket.emit('mg:event', { kind: 'towerDrop', x });
+      localDropped = true;
+      socket.emit('mg:event', { kind: 'towerDrop', x: Math.round(localX * 1000) / 1000 });
     };
     dropBtn.addEventListener('pointerdown', placeLocal);
 
@@ -2868,35 +2867,98 @@
       g.closePath();
     };
 
-    const drawCell = (g, px, py, size, color, ghost) => {
-      const r = Math.max(2.5, size * 0.14);
+    const drawPillPhone = (g, text, x, y, opts) => {
+      opts = opts || {};
+      const font = opts.font || '800 13px system-ui, sans-serif';
       g.save();
-      if (ghost) {
-        g.globalAlpha = 0.18;
-        g.fillStyle = color;
-        roundRectPath(g, px + 1, py + 1, size - 2, size - 2, r);
-        g.fill();
-        g.globalAlpha = 0.65;
-        g.setLineDash([4, 4]);
-        g.strokeStyle = '#ffffff';
-        g.lineWidth = 1.6;
+      g.font = font;
+      const padX = opts.padX == null ? 10 : opts.padX;
+      const h = opts.h || 25;
+      const w = g.measureText(text).width + padX * 2;
+      const bx = opts.align === 'center' ? x - w / 2 : opts.align === 'right' ? x - w : x;
+      g.fillStyle = opts.bg || 'rgba(5,8,22,0.72)';
+      roundRectPath(g, bx, y - h / 2, w, h, h / 2);
+      g.fill();
+      if (opts.border) {
+        g.strokeStyle = opts.border;
+        g.lineWidth = 1.5;
         g.stroke();
-        g.restore();
-        return;
       }
-      g.fillStyle = color;
-      roundRectPath(g, px + 1, py + 1, size - 2, size - 2, r);
-      g.fill();
-      g.strokeStyle = 'rgba(8,12,28,.55)';
-      g.lineWidth = Math.max(1.2, size * 0.05);
-      g.stroke();
-      g.fillStyle = 'rgba(255,255,255,.24)';
-      roundRectPath(g, px + 3, py + 3, size - 6, Math.max(2.5, size * 0.2), r * 0.6);
-      g.fill();
+      g.fillStyle = opts.fg || '#f4f6ff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(text, bx + w / 2, y + 1);
       g.restore();
     };
 
-    const draw = (s, now) => {
+    const drawPiece = (g, body, scale, cx, groundY, opts) => {
+      opts = opts || {};
+      const solid = !!body.solid;
+      const px = cx + body.x * scale;
+      const py = groundY - body.y * scale;
+      const size = Math.max(4, scale - Math.max(1.6, scale * 0.045));
+      const rad = Math.max(1.8, size * 0.12);
+      g.save();
+      g.translate(px, py);
+      g.rotate(-(body.angle || 0));
+      if (opts.glow || opts.flash) {
+        let maxR = 0;
+        for (const [bx, by] of body.boxes || []) maxR = Math.max(maxR, Math.hypot(bx, by) * scale + scale * 0.55);
+        g.save();
+        g.globalAlpha = opts.flash ? 0.55 + 0.35 * Math.sin(performance.now() / 70) : 0.35 + 0.2 * Math.sin(performance.now() / 220);
+        g.strokeStyle = opts.flash ? '#fff7d6' : (body.color || '#fff');
+        g.lineWidth = opts.flash ? 4 : 2.5;
+        g.shadowColor = opts.flash ? '#fff7d6' : (body.color || '#fff');
+        g.shadowBlur = 12;
+        g.beginPath();
+        g.arc(0, 0, maxR, 0, Math.PI * 2);
+        g.stroke();
+        g.restore();
+      }
+      for (const [bx, by] of body.boxes || []) {
+        const sx = bx * scale - size / 2;
+        const sy = -by * scale - size / 2;
+        g.save();
+        if (solid) {
+          g.shadowColor = 'rgba(226,232,240,0.5)';
+          g.shadowBlur = 4;
+        }
+        g.fillStyle = body.color;
+        roundRectPath(g, sx, sy, size, size, rad);
+        g.fill();
+        g.shadowBlur = 0;
+        g.lineWidth = solid ? Math.max(2, size * 0.08) : Math.max(1.1, scale * 0.045);
+        g.strokeStyle = solid ? 'rgba(241,245,249,0.92)' : 'rgba(8,12,28,0.55)';
+        g.stroke();
+        g.fillStyle = solid ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.24)';
+        roundRectPath(g, sx + size * 0.1, sy + size * 0.08, size * 0.8, size * 0.22, rad * 0.6);
+        g.fill();
+        g.restore();
+      }
+      if (solid) {
+        const lr = Math.max(4, Math.min(8.5, scale * 0.2));
+        g.save();
+        g.fillStyle = 'rgba(8,13,32,0.78)';
+        g.beginPath();
+        g.arc(0, 0, lr, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = '#e2e8f0';
+        g.lineWidth = 1.2;
+        g.stroke();
+        g.strokeStyle = '#f8fafc';
+        g.lineWidth = Math.max(1.2, lr * 0.22);
+        g.beginPath();
+        g.arc(0, -lr * 0.16, lr * 0.34, Math.PI, 0);
+        g.stroke();
+        g.fillStyle = '#f8fafc';
+        roundRectPath(g, -lr * 0.46, -lr * 0.08, lr * 0.92, lr * 0.68, lr * 0.16);
+        g.fill();
+        g.restore();
+      }
+      g.restore();
+    };
+
+    const draw = (s, activeBody) => {
       const cssW = canvas.clientWidth || 360;
       const cssH = canvas.clientHeight || 360;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -2907,128 +2969,133 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, cssW, cssH);
       const tower = (s && s.tower) || [];
-      const active = s && s.active;
-      const mine = !!(active && active.playerId === meId && !s.toppling && liveNow());
-      const cells = active ? active.localCells || [] : [];
-      let maxY = 8;
-      for (const p of tower) for (const c of p.cells) maxY = Math.max(maxY, c[1] + 3);
-      let drawActive = null;
-      if (active && !s.toppling) {
-        if (localFalling) {
-          const p = Math.min(1, Math.max(0, (performance.now() - localFalling.startPerf) / 460));
-          const y = localFalling.fromY + (localFalling.toY - localFalling.fromY) * (p * p);
-          drawActive = { x: localFalling.x, y, localCells: cells, color: active.color, falling: true };
-          maxY = Math.max(maxY, Math.ceil(y + 3));
-        } else if (mine && localX !== null && !active.falling) {
-          drawActive = { x: localDisplayX, ghostX: localX, y: active.y, localCells: cells, color: active.color, landY: landYFor(s, localX, cells), falling: false };
-          maxY = Math.max(maxY, Math.ceil(active.y + 3));
-        } else {
-          if (!smooth || smooth.turnId !== active.turnId) smooth = { turnId: active.turnId, x: active.x, y: active.y };
-          else {
-            smooth.x += (active.x - smooth.x) * 0.32;
-            smooth.y += (active.y - smooth.y) * 0.36;
-          }
-          drawActive = { x: smooth.x, y: smooth.y, localCells: cells, color: active.color, landY: active.landY, falling: active.falling };
-          maxY = Math.max(maxY, Math.ceil(smooth.y + 3));
-        }
-      } else {
-        smooth = null;
+      let maxTop = 6.2;
+      for (const b of tower) {
+        let r = 0.5;
+        for (const [bx, by] of b.boxes || []) r = Math.max(r, Math.hypot(bx, by) + 0.65);
+        maxTop = Math.max(maxTop, b.y + r);
       }
-      const cols = 13;
-      const padTop = 12, padBottom = 18;
-      const scale = Math.max(8, Math.min((cssW * 0.9) / cols, (cssH - padTop - padBottom) / maxY));
+      if (activeBody) {
+        let r = 0.5;
+        for (const [bx, by] of activeBody.boxes || []) r = Math.max(r, Math.hypot(bx, by) + 0.65);
+        maxTop = Math.max(maxTop, activeBody.y + r);
+      }
+      const half = (s && s.arena && s.arena.half) || (mg.arena && mg.arena.half) || 6.5;
+      const padTop = 10;
+      const groundY = cssH - 24;
+      const availH = groundY - padTop;
+      const scale = Math.max(9, Math.min((cssW - 16) / (half * 2 + 0.9), availH / (maxTop + 1.0)));
       const cx = cssW / 2;
-      const groundY = cssH - padBottom;
-      const sx = (x) => cx + (x - 0.5) * scale;
-      const sy = (y) => groundY - (y + 1) * scale;
-      ctx.fillStyle = 'rgba(8, 12, 28, 0.55)';
-      roundRectPath(ctx, cx - cols * scale / 2 - 6, groundY, cols * scale + 12, 10, 5);
+      const bg = ctx.createRadialGradient(cx, groundY - Math.min(maxTop, 10) * scale * 0.4, 10, cx, groundY, Math.max(cssW, cssH) * 0.8);
+      bg.addColorStop(0, 'rgba(255,183,77,0.14)');
+      bg.addColorStop(1, 'rgba(5,8,22,0)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, cssW, cssH);
+      const platW = half * 2 * scale + 18;
+      ctx.save();
+      ctx.fillStyle = 'rgba(12,19,45,0.85)';
+      ctx.strokeStyle = 'rgba(255,215,94,0.6)';
+      ctx.lineWidth = 2;
+      roundRectPath(ctx, cx - platW / 2, groundY + 1, platW, 11, 5);
       ctx.fill();
-      const toppleT = s && s.toppling ? Math.max(0, (now - s.toppledAt) / 1000) : 0;
-      for (const p of tower) {
-        if (toppleT > 0) {
-          const cnt = p.cells.length || 1;
-          const mx = p.cells.reduce((a, c) => a + c[0] + 0.5, 0) / cnt;
-          const my = p.cells.reduce((a, c) => a + c[1] + 0.5, 0) / cnt;
-          const pcx = cx + (mx - 0.5) * scale;
-          const pcy = groundY - my * scale;
-          const dir = s.toppleDir || 1;
+      ctx.stroke();
+      ctx.restore();
+      if (s) {
+        if (activeBody) {
           ctx.save();
-          ctx.translate(pcx + dir * scale * toppleT * toppleT * 1.5, pcy + scale * toppleT * toppleT * 1.2);
-          ctx.rotate(dir * (toppleT * toppleT * 0.9 + toppleT * 0.25));
-          ctx.translate(-pcx, -pcy);
-          for (const c of p.cells) drawCell(ctx, sx(c[0]), sy(c[1]), scale, p.color, false);
+          ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+          ctx.setLineDash([4, 8]);
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx + activeBody.x * scale, groundY - 3);
+          ctx.lineTo(cx + activeBody.x * scale, groundY - activeBody.y * scale);
+          ctx.stroke();
           ctx.restore();
-        } else {
-          for (const c of p.cells) drawCell(ctx, sx(c[0]), sy(c[1]), scale, p.color, false);
         }
+        for (const b of tower) {
+          drawPiece(ctx, b, scale, cx, groundY, { flash: flashIds.has(b.id) });
+        }
+        if (activeBody) drawPiece(ctx, activeBody, scale, cx, groundY, { glow: true });
       }
-      if (drawActive) {
-        if (!drawActive.falling && drawActive.landY !== undefined) {
-          const gx = drawActive.ghostX !== undefined ? drawActive.ghostX : drawActive.x;
-          for (const [lx, ly] of drawActive.localCells) drawCell(ctx, sx(gx + lx), sy(drawActive.landY + ly), scale, drawActive.color, true);
-        }
-        for (const [lx, ly] of drawActive.localCells) drawCell(ctx, sx(drawActive.x + lx), sy(drawActive.y + ly), scale, drawActive.color, false);
+      if (flashIds.size && flashOn) {
+        drawPillPhone(ctx, 'Blokkok rögzítve!', cx, 16, {
+          align: 'center',
+          bg: 'rgba(226,232,240,0.2)',
+          border: '#e2e8f0',
+          font: '900 13px system-ui, sans-serif',
+        });
       }
     };
 
     tickFn = (now) => {
-      const s = tiltSnapPhone;
+      if (towerBufPhone) {
+        const sampled = towerBufPhone.sample(now);
+        if (sampled) towerSnapPhone = sampled;
+      }
+      const s = towerSnapPhone;
       const t = serverNow();
       const active = s && s.active;
       const live = t >= mg.startsAt && t <= mg.startsAt + mg.duration;
-      if (active && localTurnId && active.turnId !== localTurnId) {
-        localFalling = null;
-        localTurnId = 0;
-        localX = null;
-      }
-      if (localFalling && s && (s.tower.length > localFalling.pieceCount || !active || active.turnId !== localFalling.turnId || s.toppling)) {
-        localFalling = null;
-      }
-      if (active && active.falling && !localFalling) {
-        localTurnId = 0;
-        localX = null;
-      }
-      if (active && active.playerId === meId && !active.falling && !s.toppling && live) {
-        if (localTurnId !== active.turnId) {
-          localTurnId = active.turnId;
-          localX = active.x;
-          localDisplayX = active.x;
-          autoDir = Math.random() < 0.5 ? -1 : 1;
-          autoNextAt = performance.now() + 240;
-        }
-        const cells = active.localCells || [];
-        const maxCx = cells.length ? Math.max(...cells.map((c) => c[0])) : 0;
-        const minX = -6;
-        const maxX = 6 - maxCx;
-        const nowPerf = performance.now();
-        if (!autoNextAt) autoNextAt = nowPerf + 240;
-        if (nowPerf >= autoNextAt) {
-          autoNextAt = nowPerf + 140;
-          if (maxX > minX) {
-            let next = localX + autoDir;
-            if (next > maxX) {
-              next = maxX;
-              autoDir = -1;
-            } else if (next < minX) {
-              next = minX;
-              autoDir = 1;
-            } else if (next >= maxX) {
-              autoDir = -1;
-            } else if (next <= minX) {
-              autoDir = 1;
-            }
-            if (next !== localX) {
-              localX = next;
-              socket.emit('mg:event', { kind: 'towerMove', x: localX });
-            }
+      const perf = performance.now();
+      const dt = lastPerf ? Math.min(0.1, Math.max(0, (perf - lastPerf) / 1000)) : 0.016;
+      lastPerf = perf;
+
+      if (s && Array.isArray(s.tower)) {
+        for (const b of s.tower) {
+          if (b.solid && !solidSeen.has(b.id)) {
+            solidSeen.add(b.id);
+            flashIds.add(b.id);
+            flashUntil = t + 1300;
           }
         }
-        localDisplayX += (localX - localDisplayX) * 0.34;
-        if (Math.abs(localDisplayX - localX) < 0.02) localDisplayX = localX;
       }
-      const mine = !!(active && active.playerId === meId && !s.toppling && live);
-      const canAct = mine && !localFalling && !active.falling && localX !== null;
+      if (t > flashUntil && flashIds.size) flashIds.clear();
+      flashOn = flashIds.size > 0 && t < flashUntil;
+
+      if (localTurnId) {
+        const sameAim = active && active.turnId === localTurnId && s.phase === 'aim' && active.playerId === meId;
+        if (!sameAim) {
+          localTurnId = 0;
+          localX = null;
+          localDropped = false;
+        }
+      }
+      if (active && s.phase === 'aim' && active.playerId === meId && !s.toppling && live && !localTurnId) {
+        localTurnId = active.turnId;
+        localX = active.x;
+        localDir = Math.random() < 0.5 ? -1 : 1;
+        localDropped = false;
+        lastSendAt = 0;
+      }
+      if (active && s.phase === 'aim' && active.playerId === meId && localTurnId === active.turnId && !localDropped && live) {
+        const half = (s.arena && s.arena.half) || (mg.arena && mg.arena.half) || 6.5;
+        const minX = -half - (active.left || 0);
+        const maxX = half - (active.right || 0);
+        localX += localDir * SIDE_SPEED * dt;
+        if (localX >= maxX) {
+          localX = maxX;
+          localDir = -1;
+        } else if (localX <= minX) {
+          localX = minX;
+          localDir = 1;
+        }
+        if (perf - lastSendAt >= 50) {
+          lastSendAt = perf;
+          socket.emit('mg:event', { kind: 'towerMove', x: Math.round(localX * 1000) / 1000 });
+        }
+      }
+
+      const mineAim = !!(active && s && s.phase === 'aim' && active.playerId === meId && live);
+      let activeBody = null;
+      if (active && s && !s.toppling) {
+        if (mineAim && localTurnId === active.turnId && localX !== null) {
+          activeBody = { ...active, x: localX, y: active.y, angle: 0 };
+        } else {
+          activeBody = active;
+        }
+      }
+      const canAct = mineAim && !localDropped && localX !== null && localTurnId === active.turnId;
+
       if (now < mg.startsAt) {
         turnEl.textContent = 'Készülj…';
         timeEl.textContent = '';
@@ -3042,12 +3109,16 @@
         turnEl.textContent = 'Vége';
         timeEl.textContent = '';
         statusEl.textContent = '';
-      } else if (active) {
+      } else if (s && s.phase === 'falling') {
+        turnEl.textContent = 'Zuhan…';
+        timeEl.textContent = '';
+        statusEl.textContent = 'A torony mozog…';
+      } else if (active && s && s.phase === 'aim') {
         const cur = state && state.players.find((p) => p.id === active.playerId);
-        if (mine) {
+        if (mineAim) {
           turnEl.textContent = 'Te rakod le a blokkot';
           timeEl.textContent = `${Math.max(0, Math.ceil((active.turnEndsAt - t) / 1000))} mp`;
-          statusEl.textContent = localFalling || active.falling ? 'Zuhan…' : 'Nyomd meg a LERAK! gombot.';
+          statusEl.textContent = localDropped ? 'Zuhan…' : 'Nyomd meg a LERAK! gombot.';
         } else {
           turnEl.textContent = cur ? `${cur.name} rak` : 'Következő játékos';
           timeEl.textContent = '';
@@ -3059,7 +3130,7 @@
         statusEl.textContent = 'Várd a köröd…';
       }
       dropBtn.disabled = !canAct;
-      draw(s, now);
+      draw(s, activeBody);
     };
   }
 
@@ -3446,7 +3517,12 @@
 
   socket.on('mg:snapshot', (d) => {
     syncClock(d.serverNow);
-    tiltSnapPhone = d;
+    if (d && (d.towerPhysics || Array.isArray(d.tower))) {
+      if (towerBufPhone) towerBufPhone.push(d);
+      else towerSnapPhone = d;
+    } else {
+      tiltSnapPhone = d;
+    }
   });
 
   socket.on('mg:reactionRound', (d) => {

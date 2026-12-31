@@ -17,7 +17,13 @@
   }
 
   function cloneShallow(v) {
-    if (Array.isArray(v)) return v.map((x) => (x && typeof x === 'object' ? { ...x } : x));
+    if (Array.isArray(v)) {
+      return v.map((x) => {
+        if (Array.isArray(x)) return x.slice();
+        if (x && typeof x === 'object') return { ...x };
+        return x;
+      });
+    }
     if (v && typeof v === 'object') return { ...v };
     return v;
   }
@@ -71,6 +77,20 @@
     return out;
   }
 
+  function interpBody(a, b, alpha) {
+    const o = { ...b };
+    if (isNum(a.x) && isNum(b.x)) o.x = lerp(a.x, b.x, alpha);
+    if (isNum(a.y) && isNum(b.y)) o.y = lerp(a.y, b.y, alpha);
+    if (isNum(a.angle) && isNum(b.angle)) o.angle = lerp(a.angle, b.angle, alpha);
+    if (Array.isArray(b.boxes)) {
+      o.boxes = b.boxes.map((c) => (Array.isArray(c) ? c.slice() : c));
+    }
+    if (Array.isArray(b.localCells)) {
+      o.localCells = b.localCells.map((c) => (Array.isArray(c) ? c.slice() : c));
+    }
+    return o;
+  }
+
   function interpolate(a, b, alpha, laterDiscrete) {
     if (!a) return cloneShallow(b);
     if (!b) return cloneShallow(a);
@@ -93,16 +113,35 @@
         out.lanes = lanes;
         continue;
       }
+      if (key === 'tower' && Array.isArray(av) && Array.isArray(bv)) {
+        const byId = new Map();
+        for (const body of bv) if (body && body.id !== undefined) byId.set(body.id, body);
+        const seen = new Set();
+        const outTower = [];
+        for (const aBody of av) {
+          if (!aBody || aBody.id === undefined) continue;
+          const bBody = byId.get(aBody.id);
+          if (!bBody) {
+            outTower.push(interpBody(aBody, aBody, 0));
+            continue;
+          }
+          seen.add(aBody.id);
+          outTower.push(interpBody(aBody, bBody, alpha));
+        }
+        for (const bBody of bv) {
+          if (!bBody || bBody.id === undefined) continue;
+          if (!seen.has(bBody.id)) outTower.push(interpBody(bBody, bBody, 0));
+        }
+        out.tower = outTower;
+        continue;
+      }
       if (key === 'active') {
-        if (av && bv && typeof av === 'object' && typeof bv === 'object' && av.playerId === bv.playerId && av.shape === bv.shape) {
-          const o = { ...av };
-          if (Array.isArray(av.localCells)) o.localCells = av.localCells.map((c) => (Array.isArray(c) ? c.slice() : c));
-          if (isNum(av.x) && isNum(bv.x)) o.x = lerp(av.x, bv.x, alpha);
-          if (isNum(av.y) && isNum(bv.y)) o.y = lerp(av.y, bv.y, alpha);
-          out[key] = o;
+        if (av && bv && typeof av === 'object' && typeof bv === 'object' && av.turnId === bv.turnId) {
+          out[key] = interpBody(av, bv, alpha);
         } else {
           const base = laterDiscrete ? b : a;
-          out[key] = cloneShallow(base[key] !== undefined ? base[key] : av !== undefined ? av : bv);
+          const val = base[key] !== undefined ? base[key] : av !== undefined ? av : bv;
+          out[key] = val && typeof val === 'object' ? interpBody(val, val, 0) : val;
         }
         continue;
       }

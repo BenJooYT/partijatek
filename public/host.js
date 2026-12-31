@@ -5667,10 +5667,79 @@
   }
 
   function buildTowerArena(st, mg) {
-    setupCanvasArena(mg, (now, ctx, canvas) => drawTower(now, ctx, canvas, st, mg));
+    const mem = { solidSeen: new Set(), flashIds: new Set(), flashUntil: 0, bodyFlashAt: 0 };
+    setupCanvasArena(mg, (now, ctx, canvas) => drawTower(now, ctx, canvas, st, mg, mem));
   }
 
-  function drawTower(now, ctx, canvas, st, mg) {
+  function drawTowerPiece(ctx, body, scale, cx, groundY, opts) {
+    opts = opts || {};
+    const solid = !!body.solid;
+    const px = cx + body.x * scale;
+    const py = groundY - body.y * scale;
+    const size = Math.max(5, scale - Math.max(2, scale * 0.045));
+    const rad = Math.max(2, size * 0.12);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(-(body.angle || 0));
+    if (opts.glow || opts.flash) {
+      let maxR = 0;
+      for (const [bx, by] of body.boxes || []) maxR = Math.max(maxR, Math.hypot(bx, by) * scale + scale * 0.7);
+      ctx.save();
+      ctx.globalAlpha = opts.flash ? 0.55 + 0.35 * Math.sin(performance.now() / 70) : 0.35 + 0.2 * Math.sin(performance.now() / 220);
+      ctx.strokeStyle = opts.flash ? '#fff7d6' : (body.color || '#fff');
+      ctx.lineWidth = opts.flash ? 5 : 3;
+      ctx.shadowColor = opts.flash ? '#fff7d6' : (body.color || '#fff');
+      ctx.shadowBlur = 18;
+      ctx.beginPath();
+      ctx.arc(0, 0, maxR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    for (const [bx, by] of body.boxes || []) {
+      const sx = bx * scale - size / 2;
+      const sy = -by * scale - size / 2;
+      ctx.save();
+      if (solid) {
+        ctx.shadowColor = 'rgba(226,232,240,0.5)';
+        ctx.shadowBlur = 6;
+      }
+      ctx.fillStyle = body.color;
+      roundRect(ctx, sx, sy, size, size, rad);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.lineWidth = solid ? Math.max(2.4, size * 0.08) : Math.max(1.4, scale * 0.04);
+      ctx.strokeStyle = solid ? 'rgba(241,245,249,0.92)' : 'rgba(8,12,28,0.55)';
+      ctx.stroke();
+      ctx.fillStyle = solid ? 'rgba(255,255,255,0.34)' : 'rgba(255,255,255,0.24)';
+      roundRect(ctx, sx + size * 0.1, sy + size * 0.08, size * 0.8, size * 0.22, rad * 0.6);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (solid) {
+      const lr = Math.max(5, Math.min(11, scale * 0.21));
+      ctx.save();
+      ctx.translate(0, 0);
+      ctx.fillStyle = 'rgba(8,13,32,0.78)';
+      ctx.beginPath();
+      ctx.arc(0, 0, lr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = Math.max(1.6, lr * 0.22);
+      ctx.beginPath();
+      ctx.arc(0, -lr * 0.16, lr * 0.34, Math.PI, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      roundRect(ctx, -lr * 0.46, -lr * 0.08, lr * 0.92, lr * 0.68, lr * 0.16);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawTower(now, ctx, canvas, st, mg, mem) {
     const W = canvas.clientWidth;
     const H = canvas.clientHeight;
     if (!W || !H) return;
@@ -5686,158 +5755,127 @@
       } else if (!snap.toppling) {
         towerSeenTopple = false;
       }
+      for (const b of snap.tower || []) {
+        if (b.solid && !mem.solidSeen.has(b.id)) {
+          mem.solidSeen.add(b.id);
+          mem.flashIds.add(b.id);
+          mem.flashUntil = now + 1400;
+          mem.bodyFlashAt = now;
+        }
+      }
+      if (now > mem.flashUntil && mem.flashIds.size) mem.flashIds.clear();
     }
     const tower = (snap && snap.tower) || [];
     const active = snap && snap.active;
-    let maxY = 7;
-    for (const p of tower) for (const c of p.cells) if (c[1] + 1 > maxY - 2) maxY = Math.max(maxY, c[1] + 3);
-    if (active) {
-      for (const [, cy] of active.localCells || []) maxY = Math.max(maxY, active.y + cy + 3);
+    const half = (snap && snap.arena && snap.arena.half) || (mg.arena && mg.arena.half) || 6.5;
+    let maxTop = 6.2;
+    for (const b of tower) {
+      let r = 0.5;
+      for (const [bx, by] of b.boxes || []) r = Math.max(r, Math.hypot(bx, by) + 0.65);
+      maxTop = Math.max(maxTop, b.y + r);
     }
-    const MIN_X = -6;
-    const MAX_X = 7;
-    const cols = MAX_X - MIN_X;
-    const padX = W * 0.09;
-    const padTop = H * 0.08;
-    const padBottom = H * 0.17;
-    const availW = W - padX * 2;
-    const availH = H - padTop - padBottom;
-    const cellPx = Math.max(10, Math.min(availW / cols, availH / maxY));
+    if (active) {
+      let r = 0.5;
+      for (const [bx, by] of active.boxes || []) r = Math.max(r, Math.hypot(bx, by) + 0.65);
+      maxTop = Math.max(maxTop, active.y + r);
+    }
+    const padTop = 16;
+    const groundY = H - 62;
+    const availH = groundY - padTop;
+    const scale = Math.max(12, Math.min((W - 52) / (half * 2 + 1), availH / (maxTop + 0.9)));
     const cx = W / 2;
-    const groundY = H - padBottom;
-    const gridLeft = cx - (cols * cellPx) / 2;
-    const sx = (x) => cx + (x - 0.5) * cellPx;
-    const sy = (y) => groundY - (y + 1) * cellPx;
 
-    const bg = ctx.createRadialGradient(cx, groundY - Math.min(maxY, 12) * cellPx * 0.45, 20, cx, groundY, Math.max(W, H) * 0.62);
+    const bg = ctx.createRadialGradient(cx, groundY - Math.min(maxTop, 12) * scale * 0.45, 20, cx, groundY, Math.max(W, H) * 0.62);
     bg.addColorStop(0, 'rgba(255,183,77,0.16)');
     bg.addColorStop(0.55, 'rgba(96,165,250,0.06)');
     bg.addColorStop(1, 'rgba(5,8,22,0)');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
+    const platformW = half * 2 * scale + 48;
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,0.07)';
-    ctx.lineWidth = 1;
-    for (let gx = MIN_X; gx < MAX_X; gx++) {
-      const x = cx + (gx - 0.5) * cellPx;
-      ctx.beginPath();
-      ctx.moveTo(x, padTop);
-      ctx.lineTo(x, groundY);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    ctx.save();
-    ctx.fillStyle = '#1a2444';
+    ctx.fillStyle = 'rgba(12,19,45,0.82)';
     ctx.strokeStyle = 'rgba(255,215,94,0.55)';
     ctx.lineWidth = 3;
-    roundRect(ctx, gridLeft - 10, groundY + 2, cols * cellPx + 20, 16, 8);
+    ctx.shadowColor = 'rgba(255,215,94,0.25)';
+    ctx.shadowBlur = 16;
+    roundRect(ctx, cx - platformW / 2, groundY + 2, platformW, 16, 8);
     ctx.fill();
+    ctx.shadowBlur = 0;
     ctx.stroke();
     ctx.restore();
 
-    const drawCell = (x, y, color, ghost) => {
-      const px = sx(x) + 1.2;
-      const py = sy(y) + 1.2;
-      const sz = Math.max(4, cellPx - 2.4);
-      const r = Math.max(2.5, cellPx * 0.13);
-      if (ghost) {
+    if (snap) {
+      if (active) {
+        const ax = cx + active.x * scale;
         ctx.save();
-        ctx.globalAlpha = 0.2;
-        ctx.fillStyle = color;
-        roundRect(ctx, px, py, sz, sz, r);
-        ctx.fill();
-        ctx.restore();
-        ctx.save();
-        ctx.globalAlpha = 0.65;
-        ctx.setLineDash([Math.max(3, cellPx * 0.16), Math.max(2, cellPx * 0.12)]);
-        ctx.lineWidth = Math.max(1.5, cellPx * 0.055);
-        ctx.strokeStyle = color;
-        roundRect(ctx, px, py, sz, sz, r);
+        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.setLineDash([5, 10]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(ax, groundY - 4);
+        ctx.lineTo(ax, groundY - active.y * scale);
         ctx.stroke();
         ctx.restore();
-        return;
       }
-      ctx.save();
-      ctx.fillStyle = color;
-      roundRect(ctx, px, py, sz, sz, r);
-      ctx.fill();
-      ctx.lineWidth = Math.max(1.4, cellPx * 0.055);
-      ctx.strokeStyle = 'rgba(8,12,28,0.55)';
-      ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.24)';
-      roundRect(ctx, px + sz * 0.1, py + sz * 0.08, sz * 0.8, sz * 0.24, r * 0.6);
-      ctx.fill();
-      ctx.restore();
-    };
-
-    const isToppling = !!(snap && snap.toppling);
-    const toppleT = isToppling ? Math.max(0, now - snap.toppledAt) / 1000 : 0;
-    const toppleDir = (snap && snap.toppleDir) || 1;
-    for (const p of tower) {
-      if (!isToppling) {
-        for (const [x, y] of p.cells) drawCell(x, y, p.color, false);
-        continue;
+      for (const b of tower) {
+        const flash = mem.flashIds.has(b.id);
+        drawTowerPiece(ctx, b, scale, cx, groundY, { flash });
       }
-      let ax = 0;
-      let ay = 0;
-      for (const [x, y] of p.cells) {
-        ax += x + 0.5;
-        ay += y + 0.5;
+      if (active) {
+        drawTowerPiece(ctx, active, scale, cx, groundY, { glow: true });
       }
-      ax /= Math.max(1, p.cells.length);
-      ay /= Math.max(1, p.cells.length);
-      const pcx = cx + (ax - 0.5) * cellPx;
-      const pcy = groundY - ay * cellPx;
-      const ang = toppleDir * (toppleT * 1.15 + toppleT * toppleT * 1.5);
-      const dx = toppleDir * cellPx * toppleT * toppleT * 2.4;
-      const dy = cellPx * toppleT * toppleT * 1.6;
-      ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - Math.max(0, toppleT - 1.05) * 2.4);
-      ctx.translate(pcx + dx, pcy + dy);
-      ctx.rotate(ang);
-      ctx.translate(-pcx, -pcy);
-      for (const [x, y] of p.cells) drawCell(x, y, p.color, false);
-      ctx.restore();
-    }
-
-    if (active && !isToppling) {
-      const lc = active.localCells || [];
-      const landY = Number.isFinite(active.landY) ? active.landY : active.y;
-      if (!active.falling) {
-        for (const [lx, ly] of lc) drawCell(active.x + lx, landY + ly, active.color, true);
-      }
-      for (const [lx, ly] of lc) drawCell(active.x + lx, active.y + ly, active.color, false);
+    } else {
+      drawPill(ctx, 'Készülj…', cx, groundY - 24, {
+        align: 'center',
+        bg: 'rgba(5,8,22,0.65)',
+        fg: '#f8fafc',
+        font: '900 22px system-ui, sans-serif',
+        h: 38,
+        padX: 18,
+      });
     }
 
     let cap = '';
     if (now < mg.startsAt) cap = '';
-    else if (isToppling) {
+    else if (snap && snap.toppling) {
       const lo = st.players.find((p) => p.id === snap.loserId);
       cap = `${lo ? lo.name : '?'} ledöntötte a tornyot!`;
     } else if (active) {
       const p = st.players.find((x) => x.id === active.playerId);
       if (p) cap = `${p.name} rak`;
+    } else if (snap && snap.phase === 'falling') {
+      cap = 'Zuhan…';
     } else if (now >= mg.startsAt) {
       cap = 'Következő blokk…';
     }
     if (cap) {
       ctx.save();
-      ctx.font = '800 25px system-ui, sans-serif';
+      ctx.font = '800 24px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const tw = ctx.measureText(cap).width;
-      ctx.fillStyle = 'rgba(5,8,22,0.62)';
-      roundRect(ctx, cx - tw / 2 - 18, groundY + 28, tw + 36, 38, 19);
+      ctx.fillStyle = 'rgba(5,8,22,0.68)';
+      roundRect(ctx, cx - tw / 2 - 18, groundY + 28, tw + 36, 36, 18);
       ctx.fill();
       ctx.fillStyle = '#f8fafc';
-      if (active && !isToppling) {
+      if (active && !(snap && snap.toppling)) {
         const p = st.players.find((x) => x.id === active.playerId);
         ctx.fillStyle = (p && COLORS[p.colorIndex]) || '#f8fafc';
       }
-      ctx.fillText(cap, cx, groundY + 48);
+      ctx.fillText(cap, cx, groundY + 47);
       ctx.restore();
+    }
+    if (mem.flashIds.size && now < mem.flashUntil) {
+      drawPill(ctx, 'Blokkok rögzítve!', cx, 26, {
+        align: 'center',
+        bg: 'rgba(226,232,240,0.18)',
+        border: '#e2e8f0',
+        fg: '#f8fafc',
+        font: '900 16px system-ui, sans-serif',
+        h: 30,
+        padX: 14,
+      });
     }
     drawCountdownOverlay(ctx, W, H, now, mg.startsAt);
   }

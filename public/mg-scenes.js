@@ -1085,7 +1085,7 @@
     tower: {
       accent: '#fbbf24',
       tag: 'EGY GOMB • TÚLÉLŐ',
-      steps: ['A blokk magától mozog ide-oda. Nyomd meg a LERAK! gombot: megáll, és lezuhan a toronyra.', 'Aki ledönti a tornyot, veszít. Mindenki más 3 érmét kap.'],
+      steps: ['A blokk magától mozog ide-oda. Nyomd meg a LERAK! gombot: megáll, és valódi fizikával lezuhan a toronyra.', 'Aki ledönti a tornyot, veszít. Mindenki más 3 érmét kap. Minden 5. kör után a régi blokkok megszilárdulnak.'],
       art: `<div class="mgt-art mgt-art--tower">
         <div class="mgt-tower-stack"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="mgt-tower-crane">🏗️</div>
