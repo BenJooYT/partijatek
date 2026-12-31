@@ -130,7 +130,7 @@ Ha nem akarsz helyi CA-t telepíteni (például iPhone Safarihoz), használhatsz
 ## Játékmenet
 
 1. A TV létrehoz egy 4 betűs szobakódot. A telefonokon írd be a kódot, válassz nevet és színt. Legfeljebb 12 játékos lehet, és a már foglalt színek zárolva vannak.
-2. A host a TV-n kiválasztja a körök számát (5 / 8 / 10 / 15), majd elindítja a játékot.
+2. A host a TV-n kiválasztja a körök számát (5 / 8 / 10 / 15) és a csillagcélt (5 / 10 / 15 / 20 / 30), majd elindítja a játékot. A játék akkor ér véget, ha elfogynak a körök, vagy valaki eléri a csillagcélt (a kettő közül bármelyik elég).
 3. Minden körben minden játékos dob egy **10 oldalú 3D kockával (d10, 1-10)**, és továbblép a pályán. A saját körödben a kockát **felfelé húzva (swipe)** vagy a telefont **0,5 mp-ig rázva** dobhatod, nincs külön dobás gomb. A kocka valódi 3D modellként pörög a telefonon és a TV-n is, ide-oda pattog, majd elgurul. A kocka hangja csak akkor szól, amikor a földhöz ér és gurul. A dobás a telefonon dől el: a kocka állapotát a telefon 20 Hz-en streameli a TV-nek, ami interpolálva, 60 fps-ben simán jeleníti meg. Ha az eszköz nem támogatja a mozgásérzékelőt, vagy az engedélyt elutasítottad, a swipe mindig működik. A 107 mezős pályán három elágazás van, mindegyiknél választhatsz egy rövid belső út és egy hosszabb, saját témájú kalandút között (+21-23 extra lépés). Ha a bábú elágazáshoz ér, a játékos a telefonján választ irányt (18 mp; időtúllépésnél a rövid út érvényesül). A bábú előbb a megfelelő mezőre lép, aztán jelenik meg a választás. A TV kamerája simán mozog, követi az aktuális játékost, és alapból kicsit távolabbról mutatja a pályát.
    - **Kék mező:** +3 érme
    - **Piros mező:** −2 érme
@@ -146,7 +146,7 @@ Ha nem akarsz helyi CA-t telepíteni (például iPhone Safarihoz), használhatsz
    - **KÁRTYA:** három eseménykártya közül választasz a telefonon (36 mp). A kiválasztott módosító az egész társaságra érvényes, amíg valaki más kártyamezőre nem lép és le nem cseréli.
 4. A kör végén mindenki egyszerre játszik egy minijátékot. Három formátum létezik:
    - **Mindenki mindenki ellen:** a helyezés érmei (2 játékosnál 6, 3; 3 játékosnál 6, 3, 2; 4 vagy több játékosnál 6, 5, 4, 3, 2, 1, majd 0).
-   - **Csapat vs csapat:** a két csapatot a játék sorsolja (Piros csapat / Kék csapat). Ha az egyik csapat nyer, minden tagja +10 érmét kap; döntetlennél mindkét csapat +5-öt.
+   - **Csapat vs csapat:** a két csapatot a játék sorsolja (Piros csapat / Kék csapat), és a betöltő képernyőn minden játékos látja, melyik csapatba került. Ha az egyik csapat nyer, minden tagja +10 érmét kap; döntetlennél mindkét csapat +5-öt.
    - **1 mindenki ellen:** egy játékos a többiek ellen játszik (pl. Tolvaj az Őrök ellen). Ha a magányos játékos nyer, +10 érme jár; ha a többiek nyernek, mindenki +5 érmét kap (egyetlen ellenfél esetén +10).
 5. A játék végén a legtöbb csillaggal, majd a legtöbb érmével rendelkező játékos nyer. A TV-n az „Új játék” gombbal a csatlakozott játékosokkal újrakezdhető.
 

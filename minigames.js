@@ -1774,7 +1774,7 @@ function startTug(room) {
   const duration = ROUNDS * ROUND_MS;
   const TAP_PULL = 0.12;
   const players = room.players;
-  const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
+  const { teams, teamIds, teamNames, teamColors } = room.minigameTeams || buildTeams(players);
   const teamSize = teamIds.map((t) => Math.max(1, t.length));
   const teamPulls = [0, 0];
   const pulls = {};
@@ -2031,7 +2031,7 @@ function startRocket(room) {
   const duration = 90000;
   const TARGET = 540;
   const players = room.players;
-  const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
+  const { teams, teamIds, teamNames, teamColors } = room.minigameTeams || buildTeams(players);
   const teamSize = teamIds.map((t) => Math.max(1, t.length));
   const progress = [0, 0];
   const taps = {};
@@ -2126,7 +2126,7 @@ function startRelay(room) {
   const TARGET = 540;
   const LEG_TAPS = 45;
   const players = room.players;
-  const { teams, teamIds, teamNames, teamColors } = buildTeams(players);
+  const { teams, teamIds, teamNames, teamColors } = room.minigameTeams || buildTeams(players);
   const progress = [0, 0];
   const taps = {};
   for (const p of players) taps[p.id] = 0;
@@ -2362,4 +2362,4 @@ const MINIGAME_START = {
   tower: towerGame.startTower,
 };
 
-module.exports = { MINIGAMES, MINIGAME_START, COLOR_PALETTE };
+module.exports = { MINIGAMES, MINIGAME_START, COLOR_PALETTE, buildTeams };

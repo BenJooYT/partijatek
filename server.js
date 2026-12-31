@@ -748,7 +748,7 @@ io.on('connection', (socket) => {
   socket.on('host:create', (data = {}, ack) => {
     const code = makeCode();
     const hostToken = crypto.randomBytes(12).toString('hex');
-    const room = new Room({ code, hostToken, io, rounds: data?.rounds });
+    const room = new Room({ code, hostToken, io, rounds: data?.rounds, starGoal: data?.starGoal });
     rooms.set(code, room);
     socket.data.role = 'host';
     socket.data.code = code;
@@ -776,6 +776,11 @@ io.on('connection', (socket) => {
   socket.on('host:setRounds', (data = {}) => {
     const room = hostRoom(socket);
     if (room) room.setRounds(data?.rounds);
+  });
+
+  socket.on('host:setStarGoal', (data = {}) => {
+    const room = hostRoom(socket);
+    if (room) room.setStarGoal(data?.starGoal);
   });
 
   socket.on('host:start', () => {

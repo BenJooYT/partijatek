@@ -295,6 +295,23 @@ body.host {
   border-color: transparent;
 }
 
+.star-goal-btn.active {
+  background: linear-gradient(135deg, #ffe066, #ff9f1c);
+}
+
+.star-goal-hint {
+  margin-top: -0.6vh;
+  font-size: clamp(12px, 1.05vw, 17px);
+  color: var(--muted);
+}
+
+.winner-reason {
+  margin-top: 1vh;
+  font-size: clamp(15px, 1.6vw, 24px);
+  font-weight: 800;
+  color: var(--muted);
+}
+
 #start-btn {
   align-self: flex-start;
 }

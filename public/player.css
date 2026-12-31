@@ -2542,6 +2542,43 @@ body.player {
   background: rgba(176, 125, 149, 0.18);
 }
 
+.mg-intro-team {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 13px 28px 15px;
+  border-radius: 20px;
+  border: 2px solid var(--tc, #b06a63);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.03));
+  box-shadow: 0 0 30px -10px var(--tc, #b06a63);
+}
+
+.mg-intro-team-kicker {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mg-intro-team-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff;
+}
+
+.mg-intro-team-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--tc, #b06a63);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.1);
+}
+
 .res-item-team {
   font-size: 10.5px;
   font-weight: 900;

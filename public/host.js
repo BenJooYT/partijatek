@@ -3,6 +3,7 @@
 
   const COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#ec4899', '#14b8a6', '#84cc16', '#06b6d4', '#a16207', '#cbd5e1'];
   const ROUND_OPTIONS = [5, 8, 10, 15];
+  const STAR_GOAL_OPTIONS = [5, 10, 15, 20, 30];
   const BOARD_LEN = 32;
 
   const $ = (id) => document.getElementById(id);
@@ -596,6 +597,12 @@
     const btn = e.target.closest('[data-rounds]');
     if (!btn || !state || state.phase !== 'lobby') return;
     socket.emit('host:setRounds', { rounds: Number(btn.dataset.rounds) });
+  });
+
+  $('star-goal-buttons').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-star-goal]');
+    if (!btn || !state || state.phase !== 'lobby') return;
+    socket.emit('host:setStarGoal', { starGoal: Number(btn.dataset.starGoal) });
   });
 
   $('start-btn').addEventListener('click', () => {
@@ -1513,6 +1520,12 @@
         (n) => `<button class="round-btn ${st.roundsTotal === n ? 'active' : ''}" data-rounds="${n}">${n} kör</button>`
       ).join('')
     );
+    setHTML(
+      $('star-goal-buttons'),
+      STAR_GOAL_OPTIONS.map(
+        (n) => `<button class="round-btn star-goal-btn ${st.starGoal === n ? 'active' : ''}" data-star-goal="${n}">★ ${n}</button>`
+      ).join('')
+    );
     const active = st.players.filter((p) => p.connected).length;
     const startBtn = $('start-btn');
     startBtn.disabled = active < 2;
@@ -1521,7 +1534,8 @@
 
   function renderBoard(st, revealBoard) {
     showScreen('board');
-    $('board-round').textContent = `${st.round} / ${st.roundsTotal}. kör`;
+    const leaderStars = Math.max(0, ...st.players.map((p) => p.stars || 0));
+    $('board-round').textContent = `${st.round} / ${st.roundsTotal}. kör${st.starGoal ? ` · ★ ${leaderStars} / ${st.starGoal}` : ''}`;
     $('board-code').textContent = st.code;
     if (!boardBuilt || !st.board || tileEls.size !== st.board.tiles.length) {
       buildBoard(st.board, st.starIndex);
@@ -1678,6 +1692,16 @@
     const winner = st.players.find((p) => p.id === st.winnerId) || ranked[0];
     const nameEl = $('winner-name');
     nameEl.textContent = winner ? winner.name : '-';
+    const reasonEl = $('winner-reason');
+    if (reasonEl) {
+      const reason = st.endReason === 'stars'
+        ? `Csillagcél teljesítve: ★ ${st.starGoal}`
+        : st.endReason === 'rounds'
+          ? `${st.roundsTotal} kör vége`
+          : '';
+      reasonEl.textContent = reason;
+      reasonEl.classList.toggle('hidden', !reason);
+    }
     if (winner) {
       const wc = COLORS[winner.colorIndex] || '#ffcb3d';
       nameEl.style.background = `linear-gradient(100deg, #fff3c4, ${wc} 75%)`;

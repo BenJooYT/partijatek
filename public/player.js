@@ -913,7 +913,9 @@
   }
 
   function renderHeader(st, me) {
-    $('gh-round').textContent = st.round ? `${st.round} / ${st.roundsTotal}. kör` : '';
+    $('gh-round').textContent = st.round
+      ? `${st.round} / ${st.roundsTotal}. kör${st.starGoal ? ` · ★ ${st.starGoal}` : ''}`
+      : '';
     $('gh-coins').textContent = String(me.coins);
     $('gh-stars').textContent = String(me.stars);
   }
@@ -963,7 +965,7 @@
     const av = $('lob-avatar');
     av.textContent = (me.name[0] || '?').toUpperCase();
     av.style.background = COLORS[me.colorIndex] || '#888';
-    $('lob-rounds').textContent = `${st.roundsTotal} kör`;
+    $('lob-rounds').textContent = `${st.roundsTotal} kör${st.starGoal ? ` · ★ ${st.starGoal} cél` : ''}`;
     $('lob-players').innerHTML = st.players
       .map(
         (p) => `<div class="lob-player ${p.id === meId ? 'me' : ''}">
@@ -1466,12 +1468,29 @@
     if (!mg) return;
     if (mg.intro) {
       resetPlayUI();
+      const myTeam =
+        mg.format === 'team' && mg.teams && (mg.teams[me.id] === 0 || mg.teams[me.id] === 1)
+          ? mg.teams[me.id]
+          : null;
+      const teamName =
+        myTeam !== null
+          ? (mg.teamNames && mg.teamNames[myTeam]) || (myTeam === 0 ? 'Piros csapat' : 'Kék csapat')
+          : '';
+      const teamColor =
+        myTeam !== null
+          ? (mg.teamColors && mg.teamColors[myTeam]) || (myTeam === 0 ? '#b06a63' : '#4f78a8')
+          : '';
       const fmtNote =
-        mg.format === 'team'
-          ? `<div class="mg-intro-format team">Csapat vs csapat</div>`
-          : mg.format === 'solo'
-            ? `<div class="mg-intro-format solo">1 mindenki ellen</div>`
-            : '';
+        myTeam !== null
+          ? `<div class="mg-intro-team" style="--tc:${teamColor}">
+              <span class="mg-intro-team-kicker">A csapatod</span>
+              <span class="mg-intro-team-name"><span class="mg-intro-team-dot"></span>${esc(teamName)}</span>
+            </div>`
+          : mg.format === 'team'
+            ? `<div class="mg-intro-format team">Csapat vs csapat</div>`
+            : mg.format === 'solo'
+              ? `<div class="mg-intro-format solo">1 mindenki ellen</div>`
+              : '';
       $('game-main').innerHTML = `
         <div class="mg-intro-phone">
           <div class="mg-intro-kicker">Minijáték${mg.formatLabel && mg.format !== 'ffa' ? ` · ${esc(mg.formatLabel)}` : ''}</div>
@@ -3473,9 +3492,15 @@
         </div>`
       )
       .join('');
+    const endNote =
+      st.endReason === 'stars'
+        ? `Csillagcél: ★ ${st.starGoal}`
+        : st.endReason === 'rounds'
+          ? `${st.roundsTotal} kör vége`
+          : '';
     $('game-main').innerHTML = `
       <div class="res-wrap">
-        <div class="over-kicker">Játék vége!</div>
+        <div class="over-kicker">Játék vége!${endNote ? ` · ${endNote}` : ''}</div>
         <div class="over-winner-label">A győztes</div>
         <div class="over-winner">${esc(winner ? winner.name : '-')}</div>
         <div class="over-you">Te: ${myPlace}. hely · ★ ${me.stars} · ${me.coins} érme</div>

@@ -1,7 +1,7 @@
 'use strict';
 
 const crypto = require('crypto');
-const { MINIGAMES, MINIGAME_START } = require('./minigames');
+const { MINIGAMES, MINIGAME_START, buildTeams } = require('./minigames');
 
 const MAX_PLAYERS = 12;
 const STAR_COST = 20;
@@ -26,6 +26,8 @@ const MODIFIER_CARDS = [
   { id: 'calm', name: 'Csendes zóna', short: 'Piros −1 · ☠ −2', desc: 'A piros mezők csak −1, a balszerencse csak −2 érmét vesz el.', color: '#8f82a8', icon: '☮' },
 ];
 const ROUND_OPTIONS = [5, 8, 10, 15];
+const STAR_GOAL_OPTIONS = [5, 10, 15, 20, 30];
+const DEFAULT_STAR_GOAL = 15;
 const INTRO_MS = 6400;
 const RESULTS_MS = 14000;
 const STAR_PROMPT_MS = 36000;
@@ -301,7 +303,7 @@ function shuffle(arr) {
 }
 
 class Room {
-  constructor({ code, hostToken, io, rounds }) {
+  constructor({ code, hostToken, io, rounds, starGoal }) {
     this.code = code;
     this.hostToken = hostToken;
     this.io = io;
@@ -314,6 +316,9 @@ class Room {
     this.phase = 'lobby';
     this.step = null;
     this.roundsTotal = ROUND_OPTIONS.includes(Number(rounds)) ? Number(rounds) : 10;
+    this.starGoal = STAR_GOAL_OPTIONS.includes(Number(starGoal)) ? Number(starGoal) : DEFAULT_STAR_GOAL;
+    this.endReason = null;
+    this.minigameTeams = null;
     this.round = 0;
     this.spaces = [...BOARD_SPACES];
     this.starIndex = STAR_HOME;
@@ -381,6 +386,8 @@ class Room {
       phase: this.phase,
       step: this.step,
       roundsTotal: this.roundsTotal,
+      starGoal: this.starGoal,
+      endReason: this.endReason,
       round: this.round,
       serverNow: Date.now(),
       spaces: this.spaces,
@@ -559,6 +566,14 @@ class Room {
     this.broadcast();
   }
 
+  setStarGoal(starGoal) {
+    if (this.phase !== 'lobby') return;
+    const s = Number(starGoal);
+    if (!STAR_GOAL_OPTIONS.includes(s)) return;
+    this.starGoal = s;
+    this.broadcast();
+  }
+
   startGame() {
     if (this.phase !== 'lobby') return;
     const active = this.players.filter((p) => p.connected);
@@ -578,6 +593,8 @@ class Room {
     this.logs = [];
     this.results = null;
     this.winnerId = null;
+    this.endReason = null;
+    this.minigameTeams = null;
     this.prompt = null;
     this.pendingMove = null;
     this.lastMove = null;
@@ -589,9 +606,13 @@ class Room {
 
   startNextRound() {
     this.clearTimers();
+    if (this.starGoalReached()) {
+      this.gameOver('stars');
+      return;
+    }
     this.round += 1;
     if (this.round > this.roundsTotal) {
-      this.gameOver();
+      this.gameOver('rounds');
       return;
     }
     this.startRound();
@@ -620,6 +641,10 @@ class Room {
 
   nextTurn() {
     if (this.phase !== 'board') return;
+    if (this.starGoalReached()) {
+      this.gameOver('stars');
+      return;
+    }
     for (;;) {
       this.turnIndex += 1;
       if (this.turnIndex >= this.turnOrder.length) {
@@ -1356,12 +1381,22 @@ class Room {
     const type = this.pickMinigame();
     const meta = MINIGAMES[type];
     const format = meta.format || 'ffa';
+    const teamSetup = format === 'team' ? buildTeams(this.players) : null;
+    this.minigameTeams = teamSetup;
     this.publicMinigame = {
       type,
       name: meta.name,
       desc: meta.desc,
       format,
       formatLabel: FORMAT_LABELS[format] || FORMAT_LABELS.ffa,
+      ...(teamSetup
+        ? {
+            teams: teamSetup.teams,
+            teamIds: teamSetup.teamIds,
+            teamNames: teamSetup.teamNames,
+            teamColors: teamSetup.teamColors,
+          }
+        : {}),
       intro: true,
       introEndsAt: Date.now() + INTRO_MS,
       serverNow: Date.now(),
@@ -1379,6 +1414,7 @@ class Room {
     this.clearTimers();
     this.mgHandler = null;
     this.publicMinigame = null;
+    this.minigameTeams = null;
     const meta = MINIGAMES[type];
     const format = meta.format || 'ffa';
     const formatLabel = FORMAT_LABELS[format] || FORMAT_LABELS.ffa;
@@ -1577,16 +1613,22 @@ class Room {
     }, RESULTS_MS);
   }
 
+  starGoalReached() {
+    return !!this.starGoal && this.players.some((p) => (p.stars || 0) >= this.starGoal);
+  }
+
   rankPlayers() {
     return [...this.players].sort(
       (a, b) => b.stars - a.stars || b.coins - a.coins || a.joinIndex - b.joinIndex
     );
   }
 
-  gameOver() {
+  gameOver(reason) {
     this.clearTimers();
     this.phase = 'gameover';
     this.step = 'gameover';
+    this.endReason = reason || null;
+    this.minigameTeams = null;
     this.currentPlayerId = null;
     this.results = null;
     this.publicMinigame = null;
@@ -1614,6 +1656,8 @@ class Room {
     this.round = 0;
     this.results = null;
     this.winnerId = null;
+    this.endReason = null;
+    this.minigameTeams = null;
     this.publicMinigame = null;
     this.prompt = null;
     this.pendingMove = null;
