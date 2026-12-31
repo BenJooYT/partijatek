@@ -6,7 +6,7 @@ const COUNTDOWN_MS = 2400;
 const ARENA_HALF = 6.5;
 const TURN_MS = 5000;
 const TOPPLE_MS = 1800;
-const SOLIDIFY_EVERY = 5;
+const SOLIDIFY_AT = 5;
 const KEEP_RECENT_TURNS = 2;
 
 const SHAPE_DEFS = [
@@ -112,7 +112,7 @@ function startTower(room) {
     startsAt,
     duration,
     turnMs: TURN_MS,
-    solidEvery: SOLIDIFY_EVERY,
+    solidAt: SOLIDIFY_AT,
     pool: 3,
     arena: { half: ARENA_HALF },
     serverNow: now,
@@ -288,7 +288,8 @@ function startTower(room) {
     world.sleepAll();
     completedTurns += 1;
     let solidified = false;
-    if (completedTurns % SOLIDIFY_EVERY === 0) {
+    const nonSolidCount = world.bodies.reduce((n, b) => n + (b.solid ? 0 : 1), 0);
+    if (nonSolidCount >= SOLIDIFY_AT) {
       solidifyOldBlocks(t);
       solidified = lastSolidIds.length > 0;
     }

@@ -89,7 +89,7 @@ const MINIGAMES = {
   },
   tower: {
     name: 'Toronyépítő',
-    desc: 'Rakjátok egymásra a blokkokat valódi fizikával. Minden 5. kör után a régi blokkok megszilárdulnak. Aki ledönti a tornyot, veszít!',
+    desc: 'Rakjátok egymásra a blokkokat valódi fizikával. Ha 5 mozgó blokk van a tornyon, a legutóbbi kettő kivételével minden blokk megszilárdul. Aki ledönti a tornyot, veszít!',
     format: 'tower',
   },
 };
