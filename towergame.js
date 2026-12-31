@@ -10,13 +10,13 @@ const SOLIDIFY_EVERY = 5;
 const KEEP_RECENT_TURNS = 2;
 
 const SHAPE_DEFS = [
-  { name: 'I', color: '#38bdf8', cells: [[0, 0], [1, 0], [2, 0], [3, 0]] },
+  { name: 'I', color: '#38bdf8', cells: [[0, 0], [0, 1], [0, 2], [0, 3]] },
   { name: 'O', color: '#facc15', cells: [[0, 0], [1, 0], [0, 1], [1, 1]] },
-  { name: 'T', color: '#c084fc', cells: [[0, 0], [1, 0], [2, 0], [1, 1]] },
+  { name: 'T', color: '#c084fc', cells: [[1, 0], [0, 1], [1, 1], [2, 1]] },
   { name: 'S', color: '#4ade80', cells: [[1, 0], [2, 0], [0, 1], [1, 1]] },
   { name: 'Z', color: '#fb7185', cells: [[0, 0], [1, 0], [1, 1], [2, 1]] },
-  { name: 'J', color: '#60a5fa', cells: [[0, 0], [0, 1], [1, 1], [2, 1]] },
-  { name: 'L', color: '#fb923c', cells: [[2, 0], [0, 1], [1, 1], [2, 1]] },
+  { name: 'J', color: '#60a5fa', cells: [[0, 0], [1, 0], [1, 1], [1, 2]] },
+  { name: 'L', color: '#fb923c', cells: [[0, 2], [1, 0], [1, 1], [1, 2]] },
 ];
 
 function rotations(cells) {
