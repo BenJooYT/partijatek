@@ -914,7 +914,9 @@
 
   function renderHeader(st, me) {
     $('gh-round').textContent = st.round
-      ? `${st.round} / ${st.roundsTotal}. kör${st.starGoal ? ` · ★ ${st.starGoal}` : ''}`
+      ? st.endMode === 'stars'
+        ? `${st.round}. kör · ★ ${st.starGoal} cél`
+        : `${st.round} / ${st.roundsTotal}. kör`
       : '';
     $('gh-coins').textContent = String(me.coins);
     $('gh-stars').textContent = String(me.stars);
@@ -965,7 +967,9 @@
     const av = $('lob-avatar');
     av.textContent = (me.name[0] || '?').toUpperCase();
     av.style.background = COLORS[me.colorIndex] || '#888';
-    $('lob-rounds').textContent = `${st.roundsTotal} kör${st.starGoal ? ` · ★ ${st.starGoal} cél` : ''}`;
+    $('lob-rounds').textContent = st.endMode === 'stars'
+      ? `★ ${st.starGoal} csillagcél`
+      : `${st.roundsTotal} kör`;
     $('lob-players').innerHTML = st.players
       .map(
         (p) => `<div class="lob-player ${p.id === meId ? 'me' : ''}">

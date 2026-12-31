@@ -1514,16 +1514,17 @@
           .join('')
       );
     }
+    const starMode = st.endMode === 'stars';
     setHTML(
       $('rounds-buttons'),
       ROUND_OPTIONS.map(
-        (n) => `<button class="round-btn ${st.roundsTotal === n ? 'active' : ''}" data-rounds="${n}">${n} kör</button>`
+        (n) => `<button class="round-btn ${!starMode && st.roundsTotal === n ? 'active' : ''} ${starMode ? 'inactive-mode' : ''}" data-rounds="${n}">${n} kör</button>`
       ).join('')
     );
     setHTML(
       $('star-goal-buttons'),
       STAR_GOAL_OPTIONS.map(
-        (n) => `<button class="round-btn star-goal-btn ${st.starGoal === n ? 'active' : ''}" data-star-goal="${n}">★ ${n}</button>`
+        (n) => `<button class="round-btn star-goal-btn ${starMode && st.starGoal === n ? 'active' : ''} ${starMode ? '' : 'inactive-mode'}" data-star-goal="${n}">★ ${n}</button>`
       ).join('')
     );
     const active = st.players.filter((p) => p.connected).length;
@@ -1535,7 +1536,9 @@
   function renderBoard(st, revealBoard) {
     showScreen('board');
     const leaderStars = Math.max(0, ...st.players.map((p) => p.stars || 0));
-    $('board-round').textContent = `${st.round} / ${st.roundsTotal}. kör${st.starGoal ? ` · ★ ${leaderStars} / ${st.starGoal}` : ''}`;
+    $('board-round').textContent = st.endMode === 'stars'
+      ? `${st.round}. kör · ★ ${leaderStars} / ${st.starGoal}`
+      : `${st.round} / ${st.roundsTotal}. kör`;
     $('board-code').textContent = st.code;
     if (!boardBuilt || !st.board || tileEls.size !== st.board.tiles.length) {
       buildBoard(st.board, st.starIndex);

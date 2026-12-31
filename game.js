@@ -317,6 +317,7 @@ class Room {
     this.step = null;
     this.roundsTotal = ROUND_OPTIONS.includes(Number(rounds)) ? Number(rounds) : 10;
     this.starGoal = STAR_GOAL_OPTIONS.includes(Number(starGoal)) ? Number(starGoal) : DEFAULT_STAR_GOAL;
+    this.endMode = 'rounds';
     this.endReason = null;
     this.minigameTeams = null;
     this.round = 0;
@@ -387,6 +388,7 @@ class Room {
       step: this.step,
       roundsTotal: this.roundsTotal,
       starGoal: this.starGoal,
+      endMode: this.endMode,
       endReason: this.endReason,
       round: this.round,
       serverNow: Date.now(),
@@ -563,6 +565,7 @@ class Room {
     const r = Number(rounds);
     if (!ROUND_OPTIONS.includes(r)) return;
     this.roundsTotal = r;
+    this.endMode = 'rounds';
     this.broadcast();
   }
 
@@ -571,6 +574,7 @@ class Room {
     const s = Number(starGoal);
     if (!STAR_GOAL_OPTIONS.includes(s)) return;
     this.starGoal = s;
+    this.endMode = 'stars';
     this.broadcast();
   }
 
@@ -606,12 +610,12 @@ class Room {
 
   startNextRound() {
     this.clearTimers();
-    if (this.starGoalReached()) {
+    if (this.endMode === 'stars' && this.starGoalReached()) {
       this.gameOver('stars');
       return;
     }
     this.round += 1;
-    if (this.round > this.roundsTotal) {
+    if (this.endMode === 'rounds' && this.round > this.roundsTotal) {
       this.gameOver('rounds');
       return;
     }
@@ -641,7 +645,7 @@ class Room {
 
   nextTurn() {
     if (this.phase !== 'board') return;
-    if (this.starGoalReached()) {
+    if (this.endMode === 'stars' && this.starGoalReached()) {
       this.gameOver('stars');
       return;
     }

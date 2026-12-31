@@ -299,8 +299,21 @@ body.host {
   background: linear-gradient(135deg, #ffe066, #ff9f1c);
 }
 
+.round-btn.inactive-mode {
+  opacity: 0.42;
+}
+
+.rounds-or {
+  margin: -1vh 0 -0.7vh;
+  font-size: clamp(11px, 0.95vw, 15px);
+  font-weight: 900;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 .star-goal-hint {
-  margin-top: -0.6vh;
+  margin-top: -0.4vh;
   font-size: clamp(12px, 1.05vw, 17px);
   color: var(--muted);
 }
